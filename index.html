@@ -295,6 +295,7 @@ body.immersive.tools-peek .read-tools { opacity: 1; pointer-events: auto; }
 .pen-palette .fly-row { display: flex; gap: 6px; justify-content: center; align-items: center; }
 .pen-palette .btn { min-width: 40px; min-height: 40px; }
 .pen-palette .swatch { width: 28px; height: 28px; }
+.hl.side { background: transparent !important; pointer-events: none; }
 .page-mask { position: absolute; z-index: 4; background: var(--paper); pointer-events: none; }
 .side-head .side-close { margin-left: 2px; }
 .loading { display: grid; place-items: center; height: 100%; color: var(--muted); text-align: center; padding: 24px; }
@@ -1387,7 +1388,7 @@ async function PdfEngine(book, blob, pane) {
     const hl = p.div.querySelector('.hl-layer');
     if (!hl) return;
     hl.replaceChildren();
-    for (const n of Store.all('note', (x) => x.bookId === book.id && x.rects)) {
+    for (const n of Store.all('note', (x) => x.bookId === book.id && x.rects && x.style !== 'side')) {
       for (const r of n.rects) {
         if (r.p !== p.i) continue;
         if (n.style === 'u') hl.append(el('div', { class: 'ul', style: { left: r.x * 100 + '%', top: r.y * 100 + '%', width: r.w * 100 + '%', height: r.h * 100 + '%', '--uc': COLORS[n.color]?.solid } }));
@@ -1416,7 +1417,7 @@ async function PdfEngine(book, blob, pane) {
     if (!pageDiv) return null;
     const i = +pageDiv.dataset.i, pr = pageDiv.getBoundingClientRect();
     const x = (cx - pr.left) / pr.width, y = (cy - pr.top) / pr.height;
-    return Store.all('note', (n) => n.bookId === book.id && n.rects).find((n) => n.rects.some((r) => r.p === i && x >= r.x && x <= r.x + r.w && y >= r.y - (n.style === 'u' ? 0.004 : 0) && y <= r.y + r.h + (n.style === 'u' ? 0.006 : 0))) || null;
+    return Store.all('note', (n) => n.bookId === book.id && n.rects && n.style !== 'side').find((n) => n.rects.some((r) => r.p === i && x >= r.x && x <= r.x + r.w && y >= r.y - (n.style === 'u' ? 0.004 : 0) && y <= r.y + r.h + (n.style === 'u' ? 0.006 : 0))) || null;
   }
   pagesEl.addEventListener('click', (e) => {
     if (Date.now() < Read.suppressClick) return;
@@ -1581,7 +1582,9 @@ async function PdfEngine(book, blob, pane) {
   return {
     contains: (node) => pagesEl.contains(node),
     cacheSelection(range) {
-      const quote = range.toString().replace(/\s+/g, ' ').trim();
+      // The text layer has no spaces between lines: join its pieces with one.
+      const parts = []; range.cloneContents().childNodes.forEach((n) => parts.push(n.textContent));
+      const quote = parts.join(' ').replace(/\s+/g, ' ').trim();
       if (!quote) return;
       const rects = [];
       for (const r of range.getClientRects()) {
@@ -1622,7 +1625,7 @@ async function FlowEngine(book, blob, pane) {
   const article = el('article', { class: 'flow', lang: 'it' });
   article.style.setProperty('--fs', fontScale);
   applySpacing(article);
-  const mk = (side) => makeMargin({ book, side, pos: () => index, label: () => src.chapters[index]?.title || `Sezione ${index + 1}`, scroller });
+  const mk = (side) => makeMargin({ book, side, pos: () => index, label: () => src.chapters[index]?.title || `Sezione ${index + 1}`, scroller, anchor: () => article });
   const margins = [mk('l'), mk('r')];
   const inks = new Map();
   let ink = null;
@@ -1792,7 +1795,7 @@ async function FlowEngine(book, blob, pane) {
         ink?.flush();
         article.replaceChildren(...frag2.childNodes);
         index = i;
-        if (!inks.has(i)) inks.set(i, makeInk(book, i));
+        if (!inks.has(i)) inks.set(i, makeInk(book, i, { anchor: () => article }));
         ink = inks.get(i);
         ink.attach(article);
         select.value = String(i);
@@ -1841,7 +1844,7 @@ async function FlowEngine(book, blob, pane) {
       if (b < node.nodeValue.length) node.splitText(b);
       if (a > 0) node = node.splitText(a);
       const mark = document.createElement('mark');
-      mark.className = note.style === 'u' ? 'hl ul' : 'hl';
+      mark.className = note.style === 'u' ? 'hl ul' : note.style === 'side' ? 'hl side' : 'hl';
       mark.dataset.note = note.id;
       markColor(mark, note);
       node.parentNode.insertBefore(mark, node);
@@ -1881,7 +1884,8 @@ async function FlowEngine(book, blob, pane) {
   }
 
   function markColor(m, n) {
-    if (n.style === 'u') { m.style.background = 'transparent'; m.style.setProperty('--uc', COLORS[n.color]?.solid); }
+    if (n.style === 'side') m.style.background = 'transparent';
+    else if (n.style === 'u') { m.style.background = 'transparent'; m.style.setProperty('--uc', COLORS[n.color]?.solid); }
     else m.style.background = COLORS[n.color]?.css;
   }
   // Pinch zooms the page as a picture (like a PDF or Concepts): the lines stay as
@@ -2821,7 +2825,7 @@ function makeMargin(opts) {
   const inks = new Map();
   let ink = null;
   const inkFor = (pos) => {
-    if (!inks.has(pos)) inks.set(pos, makeInk(opts.book, pos, { key: `${pos}-m${side}`, units: MU }));
+    if (!inks.has(pos)) inks.set(pos, makeInk(opts.book, pos, { key: `${pos}-m${side}`, units: MU, anchor: opts.anchor }));
     return inks.get(pos);
   };
   let cur = null, curPath = null, mode = null, erased = null, drawId = null;
@@ -2843,7 +2847,7 @@ function makeMargin(opts) {
     const note = {
       id: 'n' + uid().replace(/-/g, '').slice(0, 16), type: 'note', bookId: opts.book.id, quote: '', comment: '', color: 'blue',
       pos: opts.pos(), label: opts.label(), rects: null, occ: null, created: now(),
-      mark: { side, y: +(y0 / hu).toFixed(5), x: Math.round(x0), w: Math.max(4, Math.round(x1 - x0)), h: Math.max(4, Math.round(y1 - y0)), s: strokes },
+      mark: { side, y: +(y0 / hu).toFixed(5), x: Math.round(x0), w: Math.max(4, Math.round(x1 - x0)), h: Math.max(4, Math.round(y1 - y0)), s: strokes, a: symAnchor(m, opts.anchor?.(), y0 * scale()) },
       sketch: [],
     };
     Store.put(note);
@@ -2899,8 +2903,10 @@ function makeMargin(opts) {
     if (e.type === 'pointercancel') { ink.remove(s2); return; }
     const loops = symbolLoops(ink.all(), s2);
     if (loops && circleToSymbol(loops)) return;
+    const kind = sideMarkKind(s2.p, ink.unitsPerPx());
     ink.commit();
     Read.undo.push({ kind: 'ink', ink, s: s2 });
+    if (kind) sideNoteFrom(kind, ink, s2, false);
   };
   m.addEventListener('pointerup', end);
   m.addEventListener('pointercancel', end);
@@ -2915,7 +2921,8 @@ function makeMargin(opts) {
       const mk = n.mark;
       // At least 44px to tap, even for a thin "i".
       const bw = Math.max(44, (mk.w + 12) * k), bh = Math.max(44, (mk.h + 12) * k);
-      const cx = (mk.x + mk.w / 2) * k, cy = (mk.y * hu + mk.h / 2) * k;
+      const top = symTop(m, opts.anchor?.(), mk.a);
+      const cx = (mk.x + mk.w / 2) * k, cy = (top ?? mk.y * hu * k) + (mk.h / 2) * k;
       const sym = el('button', { class: 'symbol', type: 'button', title: 'Apri la nota', 'aria-label': `Nota a mano, ${n.label}`,
         style: { left: cx - bw / 2 + 'px', top: cy - bh / 2 + 'px', width: bw + 'px', height: bh + 'px', '--sw': (mk.w + 12) * k + 'px', '--sh': (mk.h + 12) * k + 'px' } });
       sym.append(symbolSVG(mk.s, mk.w, mk.h, 'var(--accent)'));
@@ -3269,12 +3276,13 @@ function makeInk(book, pos, opt = {}) {
   const renderSyms = () => {
     if (!symLayer || !host) return;
     const k = (host.clientWidth || U) / U;
+    const art = opt.anchor?.();
     symLayer.replaceChildren();
     for (const n of Store.all('note', (x) => x.bookId === book.id && x.pos === pos && x.mark?.side === 'page')) {
       const mk = n.mark;
       const bw = Math.max(44, (mk.w + 12) * k), bh = Math.max(44, (mk.h + 12) * k);
       const sym = el('button', { class: 'symbol', type: 'button', title: 'Apri la nota', 'aria-label': `Nota a mano, ${n.label}`,
-        style: { left: (mk.x + mk.w / 2) * k - bw / 2 + 'px', top: (mk.y + mk.h / 2) * k - bh / 2 + 'px', width: bw + 'px', height: bh + 'px', '--sw': (mk.w + 12) * k + 'px', '--sh': (mk.h + 12) * k + 'px' } });
+        style: { left: (mk.x + mk.w / 2) * k - bw / 2 + 'px', top: (symTop(host, art, mk.a) ?? mk.y * k) + (mk.h / 2) * k - bh / 2 + 'px', width: bw + 'px', height: bh + 'px', '--sw': (mk.w + 12) * k + 'px', '--sh': (mk.h + 12) * k + 'px' } });
       sym.append(symbolSVG(mk.s, mk.w, mk.h, 'var(--accent)'));
       sym.addEventListener('click', (e) => { e.stopPropagation(); if (Date.now() < Read.suppressClick) return; sketchEditor(Store.get(n.id) || n); });
       symLayer.append(sym);
@@ -3288,6 +3296,34 @@ function makeInk(book, pos, opt = {}) {
   };
   const setPath = paintStroke;
   const draw = () => svg.replaceChildren(...strokes.map(pathFor));
+  // EPUB text reflows (window width, text size): each stroke is tied to the text it was
+  // drawn next to (a paragraph and a point inside it), and follows it when lines move.
+  let layoutSig = '';
+  const reanchor = () => {
+    const art = opt.anchor?.();
+    if (!art || !host || !loaded || !host.isConnected) return;
+    const hr = host.getBoundingClientRect(), ar = art.getBoundingClientRect();
+    if (!hr.width || !ar.height) return;
+    const sig = `${Math.round(hr.width)}x${Math.round(ar.width)}x${Math.round(ar.height)}`;
+    if (sig === layoutSig) return;
+    layoutSig = sig;
+    const k = U / hr.width, blocks = textBlocks(art), off = (ar.top - hr.top);
+    if (!blocks.length) return;
+    const toPx = (y) => y / k - off, toU = (y) => (y + off) * k;
+    let moved = false;
+    for (const s of strokes) {
+      let y0 = Infinity, y1 = -Infinity;
+      for (let i = 1; i < s.p.length; i += 3) { if (s.p[i] < y0) y0 = s.p[i]; if (s.p[i] > y1) y1 = s.p[i]; }
+      if (!s.a) { s.a = [anchorOf(blocks, toPx(y0)), anchorOf(blocks, toPx(y1))]; moved = true; continue; }
+      const n0 = toU(yOfAnchor(blocks, s.a[0])), n1 = toU(yOfAnchor(blocks, s.a[1]));
+      if (!isFinite(n0) || !isFinite(n1) || (Math.abs(n0 - y0) < 0.5 && Math.abs(n1 - y1) < 0.5)) continue;
+      // Short marks just move; tall ones (brackets, lines along a passage) also stretch.
+      const tall = y1 - y0 > 60 * k, sc = tall && y1 > y0 ? (n1 - n0) / (y1 - y0) : 1;
+      for (let i = 1; i < s.p.length; i += 3) s.p[i] = Math.round((n0 + (s.p[i] - y0) * sc) * 10) / 10;
+      moved = true;
+    }
+    if (moved) { draw(); changed(); }
+  };
   const save = debounce(() => {
     if (!dirty) return;
     if (Read.penDown) { save(); return; } // never save in the middle of a stroke: wait for the Pencil to lift
@@ -3313,6 +3349,7 @@ function makeInk(book, pos, opt = {}) {
           strokes = [...old, ...strokes];
           loaded = true;
           draw();
+          requestAnimationFrame(reanchor);
         })();
       } else draw();
     },
@@ -3320,17 +3357,21 @@ function makeInk(book, pos, opt = {}) {
       if (!host) return;
       const w = host.clientWidth || 1;
       svg.setAttribute('viewBox', `0 0 ${U} ${Math.max(1, (host.clientHeight * U) / w)}`);
+      reanchor();
       renderSyms();
     },
     renderSyms,
+    /** Text anchor for a y in ink units (EPUB only). */
+    anchorAt(yU) { const art = opt.anchor?.(); return art && host ? symAnchor(host, art, yU * (host.clientWidth || U) / U) : undefined; },
     detach() { svg.remove(); symLayer?.remove(); PageInks.delete(this); host = null; },
     all() { return strokes; },
+    hostRect() { return host?.getBoundingClientRect(); },
     toUnits(cx, cy) { const r = host.getBoundingClientRect(); const k = U / r.width; return [(cx - r.left) * k, (cy - r.top) * k]; },
     unitsPerPx() { return U / (host?.getBoundingClientRect().width || U); },
     removeMany(list) { strokes = strokes.filter((s) => !list.includes(s)); draw(); changed(); },
     begin(s) { strokes.push(s); const p = pathFor(s); svg.append(p); return p; },
     update(path, s) { setPath(path, s); },
-    commit() { changed(); },
+    commit() { layoutSig = ''; reanchor(); changed(); },
     remove(s) { const i = strokes.indexOf(s); if (i >= 0) { strokes.splice(i, 1); draw(); changed(); } },
     restore(list) { strokes.push(...list); draw(); changed(); },
     eraseAt(x, y, r, prev) {
@@ -3343,6 +3384,121 @@ function makeInk(book, pos, opt = {}) {
 }
 
 const PageInks = new Set();
+
+// ---- Brackets beside the text become notes ----
+// A tall bracket ( [ or a vertical line ) beside some lines makes a note quoting them.
+// For a long passage: ┌ where it starts, └ where it ends (the quote is shortened).
+function sideMarkKind(p, upp = 1) {
+  const n = p.length / 3;
+  if (n < 5) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, len = 0;
+  for (let i = 0; i < p.length; i += 3) {
+    x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]);
+    if (i) len += Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2]);
+  }
+  const w = (x1 - x0) / upp, h = (y1 - y0) / upp, L = len / upp;
+  if (h < 12 || L > 1.7 * (w + h) + 20) return null; // not a scribble or handwriting
+  let s = [p[0], p[1]], e = [p[p.length - 3], p[p.length - 2]];
+  if (s[1] > e[1]) [s, e] = [e, s];
+  const right = (q) => q[0] > x0 + 0.55 * (x1 - x0);
+  const near = (cx, cy) => { let d = Infinity; for (let i = 0; i < p.length; i += 3) d = Math.min(d, Math.hypot(p[i] - cx, p[i + 1] - cy)); return d / upp; };
+  const line = S.book?.format === 'pdf' ? 18 : 24 * (typeof fontScale === 'number' ? fontScale : 1);
+  if (h >= 1.6 * line && (w < 0.12 * h || (right(s) && right(e) && w <= 0.5 * h && near(x0, (y0 + y1) / 2) < 0.2 * h))) return 'bracket';
+  if (h <= 4 * line && w >= 7) {
+    const tol = 0.35 * Math.max(w, h);
+    if (right(s) && !right(e) && near(x0, y0) < tol) return 'open';
+    if (!right(s) && right(e) && near(x0, y1) < tol) return 'close';
+  }
+  return null;
+}
+/** Left and right edges of the text lines around a y (client px). */
+function textEdges(y) {
+  const sc = S.engine?.scroller;
+  const pg = sc && [...sc.querySelectorAll('.flow, .pdf-page')].find((d) => { const r = d.getBoundingClientRect(); return y >= r.top && y <= r.bottom; });
+  if (!pg) return null;
+  const blocks = pg.classList.contains('flow') ? pg.querySelectorAll('p, li, h1, h2, h3, h4, blockquote') : pg.querySelectorAll('.textLayer span');
+  let l = Infinity, r = -Infinity;
+  for (const b of blocks) { const q = b.getBoundingClientRect(); if (!q.width) continue; l = Math.min(l, q.left); r = Math.max(r, q.right); }
+  return isFinite(l) ? { l, r } : null;
+}
+function sideNoteFrom(kind, ink, s, onPage) {
+  const hr = ink.hostRect?.(), upp = ink.unitsPerPx();
+  if (!hr || !S.engine?.cacheSelection) return;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < s.p.length; i += 3) { x0 = Math.min(x0, s.p[i]); x1 = Math.max(x1, s.p[i]); y0 = Math.min(y0, s.p[i + 1]); y1 = Math.max(y1, s.p[i + 1]); }
+  const top = hr.top + y0 / upp, bot = hr.top + y1 / upp, left = hr.left + x0 / upp, right = hr.left + x1 / upp;
+  const ed = textEdges((top + bot) / 2) || textEdges(top) || textEdges(bot);
+  if (!ed) return;
+  // On the page itself only marks beside the text count (not ones drawn over the lines).
+  if (onPage && !(right < ed.l + 10 || left > ed.r - 10)) return;
+  // Start: the beginning of the first line; end: the last word of the last line (probing from the right).
+  const lineAtY = (y, atEnd) => {
+    for (const dy of [8, 4, 12, 0, 16]) {
+      const yy = atEnd ? y - dy : y + dy;
+      if (!atEnd) { const c = caretAt1(ed.l + 2, yy); if (c) return c; continue; }
+      for (let x = ed.r - 2; x > ed.l; x -= 24) { const c = caretAt1(x, yy); if (c && c.node.nodeValue.trim()) return c; }
+    }
+    return null;
+  };
+  if (kind === 'open') {
+    const c = lineAtY(top, false);
+    if (!c) return;
+    Read.openMark = { c, pos: S.engine.location().pos, at: Date.now() };
+    toast('Inizio segnato: ora segna la fine con └');
+    return;
+  }
+  let a, b, long = false;
+  if (kind === 'close') {
+    const o = Read.openMark; Read.openMark = null;
+    if (!o || o.pos !== S.engine.location().pos || !o.c.node.isConnected) return;
+    a = o.c; b = lineAtY(bot, true); long = true;
+  } else { a = lineAtY(top, false); b = lineAtY(bot, true); }
+  if (!a || !b) return;
+  const range = rangeBetween(a, b);
+  // Keep the closing punctuation of the last line (. ! ? » ” …).
+  { const t = range.endContainer.nodeValue || ''; let o = range.endOffset; while (o < t.length && /[.,;:!?…»”"'’)\]]/.test(t[o])) o++; range.setEnd(range.endContainer, o); }
+  if (!range.toString().trim()) return;
+  S.engine.cacheSelection(range);
+  const cap = S.engine.capture();
+  if (!cap) return;
+  noteEditor({ bookId: S.book.id, quote: cap.quote, comment: '', color: 'yellow', style: 'side', short: long || cap.quote.length > 400 || undefined, pos: cap.pos, label: cap.label, rects: cap.rects || null, occ: cap.occ ?? null });
+}
+
+/** Ties a symbol's top (y px from the host top) to the text, if the host shows reflowing text. */
+function symAnchor(host, art, yPx) {
+  if (!art || !host) return undefined;
+  const off = art.getBoundingClientRect().top - host.getBoundingClientRect().top;
+  const bl = textBlocks(art);
+  return bl.length ? anchorOf(bl, yPx - off) : undefined;
+}
+/** The symbol's top in px from the host top now, following the text; null if not anchored. */
+function symTop(host, art, a) {
+  if (!a || !art || !host) return null;
+  const bl = textBlocks(art);
+  const y = bl.length ? yOfAnchor(bl, a) : NaN;
+  return isFinite(y) ? y + art.getBoundingClientRect().top - host.getBoundingClientRect().top : null;
+}
+
+/** The text blocks of a chapter (paragraphs, headings…), with their place in px from its top. */
+function textBlocks(art) {
+  const ar = art.getBoundingClientRect();
+  return [...art.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, blockquote, pre, figure, img, table, hr')]
+    .filter((b) => !b.parentElement.closest('p, li, blockquote, table, figure'))
+    .map((b) => { const r = b.getBoundingClientRect(); return { t: r.top - ar.top, h: r.height }; })
+    .filter((b) => b.h > 0);
+}
+/** A y (px from the chapter top) as {k: block, f: fraction inside it, d: px outside it}. */
+function anchorOf(blocks, y) {
+  let k = blocks.findIndex((b) => y < b.t + b.h);
+  if (k === -1) { const b = blocks[blocks.length - 1]; return { k: blocks.length - 1, f: 1, d: Math.round(y - b.t - b.h) }; }
+  const b = blocks[k];
+  if (y < b.t) return { k, f: 0, d: Math.round(y - b.t) };
+  return { k, f: +((y - b.t) / b.h).toFixed(4), d: 0 };
+}
+function yOfAnchor(blocks, a) {
+  const b = blocks[Math.min(a.k, blocks.length - 1)];
+  return b ? b.t + a.f * b.h + a.d : NaN;
+}
 
 /** Change tool, color or size from anywhere (the floating palette), and refresh the toolbars. */
 function applyTool(patch) {
@@ -3434,7 +3590,7 @@ function pageSymbol(ink, loops) {
   const note = {
     id: 'n' + uid().replace(/-/g, '').slice(0, 16), type: 'note', bookId: S.book.id, quote: '', comment: '', color: 'blue',
     pos: ink.pos, label: loc.pos === ink.pos ? loc.label : (S.book.format === 'pdf' ? `p. ${ink.pos + 1}` : loc.label), rects: null, occ: null, created: now(),
-    mark: { side: 'page', x: Math.round(x0), y: Math.round(y0), w: Math.max(4, Math.round(x1 - x0)), h: Math.max(4, Math.round(y1 - y0)), s: strokes },
+    mark: { side: 'page', x: Math.round(x0), y: Math.round(y0), w: Math.max(4, Math.round(x1 - x0)), h: Math.max(4, Math.round(y1 - y0)), s: strokes, a: ink.anchorAt?.(y0) },
     sketch: [],
   };
   Store.put(note);
@@ -3718,8 +3874,10 @@ function bindReaderPen(scroller, api) {
       // A circle around marks on the page turns them into a symbol, like in the margins.
       const loops = e.type !== 'pointercancel' && symbolLoops(curInk.all(), cur, curInk.unitsPerPx());
       if (loops && pageSymbol(curInk, loops)) { cur = null; curInk = null; curPath = null; return; }
+      const kind = e.type !== 'pointercancel' && sideMarkKind(cur.p, curInk.unitsPerPx());
       curInk.commit();
       Read.undo.push({ kind: 'ink', ink: curInk, s: cur });
+      if (kind) sideNoteFrom(kind, curInk, cur, true);
       cur = null; curInk = null; curPath = null;
     } else if (m === 'erase') {
       delete erased.last;
@@ -4477,7 +4635,7 @@ const Canvas = {
       if (n?.q) card.classList.add('question');
       if (n?.mark) card.append(el('span', { class: 'sym-preview' }, symbolSVG(n.mark.s, n.mark.w, n.mark.h, 'var(--accent)')));
       const txt = el('div', { class: 'cv-card-text' }, el('strong', { text: n ? n.label : 'Nota eliminata' }));
-      if (n?.comment || n?.quote) txt.append(el('span', { text: (n.comment || n.quote).slice(0, 80) }));
+      if (n?.comment || n?.quote) txt.append(el('span', { text: (n.comment || quoteShown(n)).slice(0, 80) }));
       if (n?.tags?.length) txt.append(el('span', { class: 'cv-tags', text: n.tags.map((t) => '#' + t).join(' ') }));
       if (this.tag && !n?.tags?.includes(this.tag)) card.classList.add('dim');
       card.append(txt, el('span', { class: 'cv-grip', title: 'Trascina per spostare', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>' }));
@@ -5272,7 +5430,7 @@ function questionFromSelection() {
 function saveNote(d) {
   const rec = d.id ? Store.get(d.id) : null;
   if (rec) { rec.comment = d.comment; rec.color = d.color; rec.q = !!d.q; if (d.sketch?.length) rec.sketch = d.sketch; else delete rec.sketch; if (d.tags?.length) rec.tags = d.tags; else delete rec.tags; Store.put(rec); return rec; }
-  const n = { id: 'n' + uid().replace(/-/g, '').slice(0, 16), type: 'note', bookId: d.bookId, quote: d.quote, comment: d.comment, color: d.color, style: d.style || null, q: !!d.q || undefined, pos: d.pos, label: d.label, rects: d.rects, occ: d.occ, created: now() };
+  const n = { id: 'n' + uid().replace(/-/g, '').slice(0, 16), type: 'note', bookId: d.bookId, quote: d.quote, comment: d.comment, color: d.color, style: d.style || null, short: d.short || undefined, q: !!d.q || undefined, pos: d.pos, label: d.label, rects: d.rects, occ: d.occ, created: now() };
   if (d.sketch?.length) n.sketch = d.sketch;
   if (d.tags?.length) n.tags = d.tags;
   Store.put(n);
@@ -5304,6 +5462,12 @@ function tagEditor(d) {
   input.addEventListener('blur', () => { if (input.value.trim()) add(); });
   sync();
   return wrap;
+}
+/** The quote as shown: in quotes for bracket notes, shortened (start … end) for long passages. */
+function quoteShown(n) {
+  let q = (n.quote || '').replace(/\s+/g, ' ').trim();
+  if (n.short) { const w = q.split(' '); if (w.length > 30) q = w.slice(0, 14).join(' ') + ' … ' + w.slice(-14).join(' '); }
+  return n.style === 'side' ? `“${q}”` : q;
 }
 const tagChips = (n) => n.tags?.length ? el('div', { class: 'tags' }, ...n.tags.map((t) => el('span', { class: 'tag', text: '#' + t }))) : null;
 let notesTag = null;
@@ -5450,7 +5614,7 @@ function noteRow(n) {
   const row = el('div', { class: 'note', tabindex: '0' });
   row.append(el('div', { class: 'loc' }, n.q ? el('span', { class: 'qbadge', text: '?' }) : null, el('span', { text: n.label }), el('time', { text: fmtDate(n.updated || n.created) })));
   if (n.q) row.classList.add('question');
-  if (n.quote) row.append(el('div', { class: 'quote', text: n.quote, style: { '--qc': COLORS[n.color]?.solid || '#ffd633' } }));
+  if (n.quote) row.append(el('div', { class: 'quote', text: quoteShown(n), style: { '--qc': COLORS[n.color]?.solid || '#ffd633' } }));
   if (n.mark || n.sketch?.length) row.append(sketchThumb(n));
   if (n.comment) row.append(el('div', { class: 'rich', html: richText(n.comment) }));
   const tc = tagChips(n); if (tc) row.append(tc);
@@ -5471,7 +5635,7 @@ function noteRow(n) {
 function noteEditor(d) {
   modal((box, close) => {
     box.append(el('h3', { text: d.q ? (d.id ? 'Modifica domanda' : 'Nuova domanda') : d.id ? 'Modifica nota' : d.quote ? 'Nuova nota sulla citazione' : 'Nuova nota' }), el('div', { class: 'small', text: d.label }));
-    const quote = d.quote ? el('div', { class: 'quote', text: d.quote, style: { '--qc': COLORS[d.color].solid } }) : null;
+    const quote = d.quote ? el('div', { class: 'quote', text: quoteShown(d), style: { '--qc': COLORS[d.color].solid } }) : null;
     if (quote) box.append(quote);
     const ta = el('textarea', { id: 'note-text', placeholder: d.q ? 'Domanda' : 'Nota' });
     ta.value = d.comment || '';
@@ -5518,7 +5682,7 @@ async function exportNotes() {
   }
   for (const n of notesOf(b.id).filter((x) => !x.q)) {
     md += `\n---\n\n### ${n.label}\n\n`;
-    if (n.quote) md += n.quote.split('\n').map((l) => '> ' + l).join('\n') + '\n\n';
+    if (n.quote) md += quoteShown(n).split('\n').map((l) => '> ' + l).join('\n') + '\n\n';
     if (n.recap) md += '*(riassunto del paragrafo' + (n.sketch?.length ? ', con disegno a mano' : '') + ')*\n\n';
     else if (n.mark) md += '*(simbolo nel margine' + (n.sketch?.length ? ', con disegno a mano' : '') + ')*\n\n';
     if (n.comment) md += n.comment + '\n';
