@@ -3284,7 +3284,18 @@ function makeInk(book, pos, opt = {}) {
       const sym = el('button', { class: 'symbol', type: 'button', title: 'Apri la nota', 'aria-label': `Nota a mano, ${n.label}`,
         style: { left: (mk.x + mk.w / 2) * k - bw / 2 + 'px', top: (symTop(host, art, mk.a) ?? mk.y * k) + (mk.h / 2) * k - bh / 2 + 'px', width: bw + 'px', height: bh + 'px', '--sw': (mk.w + 12) * k + 'px', '--sh': (mk.h + 12) * k + 'px' } });
       sym.append(symbolSVG(mk.s, mk.w, mk.h, 'var(--accent)'));
-      sym.addEventListener('click', (e) => { e.stopPropagation(); if (Date.now() < Read.suppressClick) return; sketchEditor(Store.get(n.id) || n); });
+      // Opened on pointer up, not click: a Pencil tap never produces a click here
+      // (the reader cancels the Pencil's touches so the page doesn't scroll).
+      let down = null;
+      sym.addEventListener('pointerdown', (e) => { e.stopPropagation(); down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; });
+      sym.addEventListener('pointerup', (e) => {
+        e.stopPropagation();
+        const d = down; down = null;
+        if (!d || d.id !== e.pointerId || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12 || performance.now() - d.t > 700) return;
+        Read.suppressClick = Date.now() + 400;
+        sketchEditor(Store.get(n.id) || n);
+      });
+      sym.addEventListener('click', (e) => e.stopPropagation());
       symLayer.append(sym);
     }
   };
