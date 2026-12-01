@@ -2903,6 +2903,7 @@ function makeMargin(opts) {
     if (e.type === 'pointercancel') { ink.remove(s2); return; }
     const loops = symbolLoops(ink.all(), s2);
     if (loops && circleToSymbol(loops)) return;
+    if (scribbleErase(ink, s2)) return;
     const kind = sideMarkKind(s2.p, ink.unitsPerPx());
     ink.commit();
     Read.undo.push({ kind: 'ink', ink, s: s2 });
@@ -3425,6 +3426,49 @@ function sideMarkKind(p, upp = 1) {
   if (h >= 1.5 * line && w <= Math.max(0.6 * h, 2 * line) && (w < 0.15 * h || near(x0, mid) < 0.25 * h || near(x1, mid) < 0.25 * h)) return 'bracket';
   return null;
 }
+/** Scratch to erase, like Notes on iPad: a dense zig-zag over strokes deletes them and itself.
+ *  Returns true when it erased something (the scribble is then gone too). */
+function scribbleErase(ink, s) {
+  const p = s.p, upp = ink.unitsPerPx();
+  if (p.length / 3 < 8) return false;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, len = 0;
+  for (let i = 0; i < p.length; i += 3) {
+    x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]);
+    if (i) len += Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2]);
+  }
+  const diag = Math.hypot(x1 - x0, y1 - y0);
+  if (diag < 8 * upp || len < 2.5 * diag) return false;
+  // Resample every few px and count the sharp turns back.
+  const step = 4 * upp, q = [[p[0], p[1]]];
+  for (let i = 3; i < p.length; i += 3) { const l = q[q.length - 1]; if (Math.hypot(p[i] - l[0], p[i + 1] - l[1]) >= step) q.push([p[i], p[i + 1]]); }
+  let turns = 0, last = -9;
+  for (let i = 2; i < q.length - 2; i++) {
+    const ax = q[i][0] - q[i - 2][0], ay = q[i][1] - q[i - 2][1], bx = q[i + 2][0] - q[i][0], by = q[i + 2][1] - q[i][1];
+    const d = (ax * bx + ay * by) / ((Math.hypot(ax, ay) * Math.hypot(bx, by)) || 1);
+    if (d < -0.3 && i - last > 2) { turns++; last = i; }
+  }
+  if (turns < 4) return false;
+  // The strokes it crosses: some point of theirs close to the scribble's path.
+  const tol = Math.max(6 * upp, s.w);
+  const segD = (x, y, i) => {
+    const ax = p[i], ay = p[i + 1], bx = p[i + 3], by = p[i + 4], dx = bx - ax, dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / ((dx * dx + dy * dy) || 1)));
+    return Math.hypot(x - ax - t * dx, y - ay - t * dy);
+  };
+  const hit = (st) => {
+    for (let j = 0; j < st.p.length; j += 3) {
+      const x = st.p[j], y = st.p[j + 1];
+      if (x < x0 - tol || x > x1 + tol || y < y0 - tol || y > y1 + tol) continue;
+      for (let i = 0; i + 3 < p.length; i += 3) if (segD(x, y, i) < tol) return true;
+    }
+    return false;
+  };
+  const victims = ink.all().filter((st) => st !== s && hit(st));
+  if (!victims.length) return false;
+  ink.removeMany([...victims, s]);
+  Read.undo.push({ kind: 'erase', inks: [{ ink, list: victims, added: [] }], notes: [] });
+  return true;
+}
 /** Left and right edges of the text lines around a y (client px). */
 function textEdges(y) {
   const sc = S.engine?.scroller;
@@ -3889,6 +3933,7 @@ function bindReaderPen(scroller, api) {
       // A circle around marks on the page turns them into a symbol, like in the margins.
       const loops = e.type !== 'pointercancel' && symbolLoops(curInk.all(), cur, curInk.unitsPerPx());
       if (loops && pageSymbol(curInk, loops)) { cur = null; curInk = null; curPath = null; return; }
+      if (e.type !== 'pointercancel' && scribbleErase(curInk, cur)) { cur = null; curInk = null; curPath = null; return; }
       const kind = e.type !== 'pointercancel' && sideMarkKind(cur.p, curInk.unitsPerPx());
       curInk.commit();
       Read.undo.push({ kind: 'ink', ink: curInk, s: cur });
