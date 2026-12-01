@@ -3414,12 +3414,15 @@ function sideMarkKind(p, upp = 1) {
   const right = (q) => q[0] > x0 + 0.55 * (x1 - x0);
   const near = (cx, cy) => { let d = Infinity; for (let i = 0; i < p.length; i += 3) d = Math.min(d, Math.hypot(p[i] - cx, p[i + 1] - cy)); return d / upp; };
   const line = S.book?.format === 'pdf' ? 18 : 24 * (typeof fontScale === 'number' ? fontScale : 1);
-  if (h >= 1.6 * line && (w < 0.12 * h || (right(s) && right(e) && w <= 0.5 * h && near(x0, (y0 + y1) / 2) < 0.2 * h))) return 'bracket';
-  if (h <= 4 * line && w >= 7) {
-    const tol = 0.35 * Math.max(w, h);
-    if (right(s) && !right(e) && near(x0, y0) < tol) return 'open';
-    if (!right(s) && right(e) && near(x0, y1) < tol) return 'close';
+  // Short corner marks: ┌ opens a passage, └ closes it (the two ends on different sides).
+  if (h <= 2.2 * line && w >= 7 && right(s) !== right(e)) {
+    const tol = 0.4 * Math.max(w, h);
+    if (right(s) && near(x0, y0) < tol) return 'open';
+    if (right(e) && near(x0, y1) < tol) return 'close';
   }
+  // A tall, narrow mark with a vertical side: [ ] or a plain line, drawn in any direction.
+  const mid = (y0 + y1) / 2;
+  if (h >= 1.5 * line && w <= Math.max(0.6 * h, 2 * line) && (w < 0.15 * h || near(x0, mid) < 0.25 * h || near(x1, mid) < 0.25 * h)) return 'bracket';
   return null;
 }
 /** Left and right edges of the text lines around a y (client px). */
@@ -3441,7 +3444,8 @@ function sideNoteFrom(kind, ink, s, onPage) {
   const ed = textEdges((top + bot) / 2) || textEdges(top) || textEdges(bot);
   if (!ed) return;
   // On the page itself only marks beside the text count (not ones drawn over the lines).
-  if (onPage && !(right < ed.l + 10 || left > ed.r - 10)) return;
+  // (its arms may reach a little into the text, as a real bracket does).
+  if (onPage && !(left < ed.l - 2 && (left + right) / 2 < ed.l + 12) && !(right > ed.r + 2 && (left + right) / 2 > ed.r - 12)) return;
   // Start: the beginning of the first line; end: the last word of the last line (probing from the right).
   const lineAtY = (y, atEnd) => {
     for (const dy of [8, 4, 12, 0, 16]) {
