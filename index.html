@@ -540,6 +540,7 @@ function el(tag, attrs = {}, ...kids) {
 
 const ICON = {
   words: '<path d="M3 19l4.5-13 4.5 13M4.6 15h5.8"/><path d="M14.5 12.5a3 3 0 015.5 1.5v5M20 16.5c-3.5-.5-6 .2-6 1.6 0 1.5 3.4 1.6 6-.6"/>',
+  quote: '<path d="M8 4H5v16h3"/><path d="M11 8h8M11 12h8M11 16h5"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
   more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -3036,6 +3037,7 @@ function makeMargin(opts) {
     const s2 = cur; cur = null; curPath = null;
     // A Pencil stroke ended by the system (pointercancel) is still a whole stroke: keep it.
     if (e.type === 'pointercancel' && !(e.pointerType === 'pen' && s2.p.length >= 15)) { PenHold.end(); ink.remove(s2); return; }
+    if (Read.tool === 'quote') { PenHold.end(); ink.remove(s2); sideNoteFrom('bracket', ink, s2, false); return; }
     if (scribbleErase(ink, s2)) { PenHold.end(); return; }
     const loops = symbolLoops(ink.all(), s2, ink.unitsPerPx());
     PenHold.end();
@@ -3376,7 +3378,7 @@ try {
   Read.eraseWhole = localStorage.getItem('appunti-erase') === 'whole';
   const t = localStorage.getItem('appunti-tool');
   // The Pencil always writes: there is no "read" tool any more (the finger selects text).
-  if (['hl', 'ul', 'pen', 'lasso'].includes(t)) Read.tool = t;
+  if (['hl', 'ul', 'pen', 'lasso', 'quote'].includes(t)) Read.tool = t;
   Read.color = localStorage.getItem('appunti-hlc') || 'yellow';
   Read.pen = localStorage.getItem('appunti-penc') || 'red';
   Read.size = localStorage.getItem('appunti-size') || 'm';
@@ -3553,15 +3555,15 @@ function sideMarkKind(p, upp = 1) {
     if (i) len += Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2]);
   }
   const w = (x1 - x0) / upp, h = (y1 - y0) / upp, L = len / upp;
-  if (h < 12 || L > 1.7 * (w + h) + 20) return null; // not a scribble or handwriting
+  if (h < 10 || L > 2 * (w + h) + 24) return null; // not a scribble or handwriting
   let s = [p[0], p[1]], e = [p[p.length - 3], p[p.length - 2]];
   if (s[1] > e[1]) [s, e] = [e, s];
-  const right = (q) => q[0] > x0 + 0.55 * (x1 - x0);
+  const right = (q) => q[0] > x0 + 0.5 * (x1 - x0);
   const near = (cx, cy) => { let d = Infinity; for (let i = 0; i < p.length; i += 3) d = Math.min(d, Math.hypot(p[i] - cx, p[i + 1] - cy)); return d / upp; };
   const line = S.book?.format === 'pdf' ? 18 : 24 * (typeof fontScale === 'number' ? fontScale : 1);
   // Short corner marks: ┌ opens a passage, └ closes it (the two ends on different sides).
-  if (h <= 2.2 * line && w >= 7 && right(s) !== right(e)) {
-    const tol = 0.4 * Math.max(w, h);
+  if (h <= 3 * line && w >= 6 && right(s) !== right(e)) {
+    const tol = 0.6 * Math.max(w, h);
     if (right(s) && near(x0, y0) < tol) return 'open';
     if (right(e) && near(x0, y1) < tol) return 'close';
   }
@@ -3680,8 +3682,19 @@ function sideNoteFrom(kind, ink, s, onPage) {
   // On the page itself only marks beside the text count (not ones drawn over the lines).
   // (its arms may reach a little into the text, as a real bracket does).
   if (onPage && !(left < ed.l - 2 && (left + right) / 2 < ed.l + 12) && !(right > ed.r + 2 && (left + right) / 2 > ed.r - 12)) return;
+  // The lines of text beside the mark, found from their boxes (a bracket is never drawn exactly
+  // on the lines: it may start above the first one and end in the space after the last one).
+  const lines = textLineBoxes(top - 60, bot + 60);
+  const lh = lines.length ? Math.min(...lines.map((q) => q.height)) : 20;
+  const firstIn = (a, b) => { const c = lines.filter((q) => q.cy >= a && q.cy <= b); if (!c.length) return null; const m = Math.min(...c.map((q) => q.cy)); return c.filter((q) => q.cy - m < 4).sort((u, v) => u.left - v.left)[0]; };
+  const lastIn = (a, b) => { const c = lines.filter((q) => q.cy >= a && q.cy <= b); if (!c.length) return null; const m = Math.max(...c.map((q) => q.cy)); return c.filter((q) => m - q.cy < 4).sort((u, v) => v.right - u.right)[0]; };
+  const startOf = (q) => q && (caretAt1(q.left + 1, q.cy) || caretAt1(q.left + 3, q.cy));
+  const endOf = (q) => { if (!q) return null; for (const dx of [1, 3, 8]) { const c = caretAt1(q.right - dx, q.cy); if (c && c.node.nodeValue.trim()) return c; } return null; };
   // Start: the beginning of the first line; end: the last word of the last line (probing from the right).
   const lineAtY = (y, atEnd) => {
+    const q = atEnd ? lastIn(y - 2.5 * lh, y + 8) : firstIn(y - 8, y + 2.5 * lh);
+    const c = atEnd ? endOf(q) : startOf(q);
+    if (c) return c;
     for (const dy of [8, 4, 12, 0, 16]) {
       const yy = atEnd ? y - dy : y + dy;
       if (!atEnd) { const c = caretAt1(ed.l + 2, yy); if (c) return c; continue; }
@@ -3701,8 +3714,11 @@ function sideNoteFrom(kind, ink, s, onPage) {
     const o = Read.openMark; Read.openMark = null;
     if (!o || o.pos !== S.engine.location().pos || !o.c.node.isConnected) return;
     a = o.c; b = lineAtY(bot, true); long = true;
-  } else { a = lineAtY(top, false); b = lineAtY(bot, true); }
-  if (!a || !b) return;
+  } else {
+    a = startOf(firstIn(top - 8, bot + 8)) || lineAtY(top, false);
+    b = endOf(lastIn(top - 8, bot + 8)) || lineAtY(bot, true);
+  }
+  if (!a || !b) { toast('Non trovo le righe accanto al segno'); return; }
   const range = rangeBetween(a, b);
   // Keep the closing punctuation of the last line (. ! ? » ” …).
   { const t = range.endContainer.nodeValue || ''; let o = range.endOffset; while (o < t.length && /[.,;:!?…»”"'’)\]]/.test(t[o])) o++; range.setEnd(range.endContainer, o); }
@@ -3713,6 +3729,34 @@ function sideNoteFrom(kind, ink, s, onPage) {
   noteEditor({ bookId: S.book.id, quote: cap.quote, comment: '', color: 'yellow', style: 'side', short: long || cap.quote.length > 400 || undefined, pos: cap.pos, label: cap.label, rects: cap.rects || null, occ: cap.occ ?? null });
 }
 
+/** Boxes of the book's text lines between two heights (client px), with their middle (cy). */
+function textLineBoxes(y0, y1) {
+  const sc = S.engine?.scroller, out = [];
+  if (!sc) return out;
+  const skip = '.margin, .page-syms, button, .ov, .overview, .hl-layer';
+  for (const d of sc.querySelectorAll('.flow, .pdf-page')) {
+    const dr = d.getBoundingClientRect();
+    if (dr.bottom < y0 || dr.top > y1) continue;
+    if (d.classList.contains('pdf-page')) {
+      for (const s of d.querySelectorAll('.textLayer span')) {
+        const q = s.getBoundingClientRect();
+        if (q.width > 1 && q.bottom >= y0 && q.top <= y1 && s.textContent.trim()) out.push({ left: q.left, right: q.right, top: q.top, height: q.height, cy: q.top + q.height / 2 });
+      }
+      continue;
+    }
+    const tw = document.createTreeWalker(d, NodeFilter.SHOW_TEXT);
+    const rg = document.createRange();
+    let n;
+    while ((n = tw.nextNode())) {
+      if (!n.nodeValue.trim() || n.parentElement?.closest(skip)) continue;
+      const pr = n.parentElement.getBoundingClientRect();
+      if (pr.bottom < y0 || pr.top > y1) continue;
+      rg.selectNodeContents(n);
+      for (const q of rg.getClientRects()) if (q.width > 1 && q.height > 1 && q.bottom >= y0 && q.top <= y1) out.push({ left: q.left, right: q.right, top: q.top, height: q.height, cy: q.top + q.height / 2 });
+    }
+  }
+  return out;
+}
 /** Ties a symbol's top (y px from the host top) to the text, if the host shows reflowing text. */
 function symAnchor(host, art, yPx) {
   if (!art || !host) return undefined;
@@ -4016,7 +4060,7 @@ function bindReaderPen(scroller, api) {
     if (mode === 'pan' || mode === 'fsel') { clearTimeout(holdTimer); scroller.classList.remove('fsel'); mode = null; } // a finger was down: the Pencil wins
     drawId = e.pointerId;
     Chrome.hide();
-    if (Read.tool === 'pen') {
+    if (Read.tool === 'pen' || Read.tool === 'quote') {
       curInk = api.inkAt(e.clientX, e.clientY);
       if (!curInk) return;
       const [x, y] = curInk.toUnits(e.clientX, e.clientY);
@@ -4133,6 +4177,8 @@ function bindReaderPen(scroller, api) {
       // iPadOS sometimes ends a Pencil stroke with pointercancel (a long vertical line looks
       // like a scroll to it): the stroke is complete, so read the gestures all the same.
       const cancel = e.type === 'pointercancel' && !(e.pointerType === 'pen' && cur.p.length >= 15);
+      // The quote tool: any line beside the text quotes the lines it spans; the line itself goes.
+      if (Read.tool === 'quote') { PenHold.end(); curInk.remove(cur); if (!cancel || cur.p.length > 6) sideNoteFrom('bracket', curInk, cur, false); cur = null; curInk = null; curPath = null; return; }
       // A circle around marks on the page turns them into a symbol, like in the margins.
       if (!cancel && scribbleErase(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
       if (!cancel && penUnderline(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
@@ -4294,10 +4340,11 @@ function readerToolbar(opts = {}) {
       t('pen', 'pen', 'Penna'),
       t('hl', 'hl', 'Evidenzia'),
       t('ul', 'underline', 'Sottolinea'),
+      t('quote', 'quote', 'Citazione: traccia una riga accanto al testo'),
       t('eraser', 'eraser', 'Gomma'),
       lassoHere ? t('lasso', 'lasso', 'Lazo') : null,
     ].filter(Boolean);
-    if (Read.tool !== 'lasso') {
+    if (Read.tool !== 'lasso' && Read.tool !== 'quote') {
       const sw = el('button', { type: 'button', class: 'btn style-btn', title: 'Colore e spessore', 'aria-label': 'Colore e spessore', onclick: () => openFly() });
       if (Read.tool === 'eraser') sw.innerHTML = icon(Read.eraseWhole ? 'eraseWhole' : 'erasePart');
       else {
