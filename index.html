@@ -140,6 +140,7 @@ mark.hl.wd { background: transparent; color: var(--word, #2f5fd0); text-decorati
 .word-row .q { font-family: var(--font-read); font-size: 16px; line-height: 1.45; }
 .word-row .src { font-size: 12px; color: var(--muted); }
 .hold-ring { position: fixed; z-index: 90; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 2px solid var(--accent); border-radius: 50%; pointer-events: none; animation: holdring .25s ease-out; }
+.hold-ring.erase-flash { border-color: var(--danger, #c8372d); }
 @keyframes holdring { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
 /* Reader layout */
@@ -3514,6 +3515,7 @@ function makeInk(book, pos, opt = {}) {
       host = h;
       h.append(svg);
       if (symLayer) { h.append(symLayer); PageInks.add(this); }
+      AllInks.add(this);
       this.fit();
       renderSyms();
       if (!loaded && !loading) {
@@ -3537,7 +3539,7 @@ function makeInk(book, pos, opt = {}) {
     renderSyms,
     /** Text anchor for a y in ink units (EPUB only). */
     anchorAt(yU) { const art = opt.anchor?.(); return art && host ? symAnchor(host, art, yU * (host.clientWidth || U) / U) : undefined; },
-    detach() { svg.remove(); symLayer?.remove(); PageInks.delete(this); host = null; },
+    detach() { svg.remove(); symLayer?.remove(); PageInks.delete(this); AllInks.delete(this); host = null; },
     all() { return strokes; },
     hostRect() { return host?.getBoundingClientRect(); },
     toUnits(cx, cy) { const r = host.getBoundingClientRect(); const k = U / r.width; return [(cx - r.left) * k, (cy - r.top) * k]; },
@@ -3633,15 +3635,23 @@ function penUnderline(ink, s) {
   return true;
 }
 function scribbleErase(ink, s) {
-  const p = s.p, upp = ink.unitsPerPx();
-  if (p.length / 3 < 8) return false;
+  const victims = scribbleVictims(ink, s.p, s.w, 6, s);
+  if (!victims) return false;
+  ink.removeMany([...victims, s]);
+  Read.undo.push({ kind: 'erase', inks: [{ ink, list: victims, added: [] }], notes: [] });
+  return true;
+}
+/** The strokes of an ink a zig-zag path (units, x/y/pressure triples) scribbles over, or null. */
+function scribbleVictims(ink, p, w, minTurns, self) {
+  const upp = ink.unitsPerPx();
+  if (p.length / 3 < 8) return null;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, len = 0;
   for (let i = 0; i < p.length; i += 3) {
     x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]);
     if (i) len += Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2]);
   }
   const diag = Math.hypot(x1 - x0, y1 - y0);
-  if (diag < 8 * upp || len < 3.5 * diag) return false;
+  if (diag < 8 * upp || len < 3.5 * diag) return null;
   // Resample every few px and count the sharp turns back.
   const step = 4 * upp, q = [[p[0], p[1]]];
   for (let i = 3; i < p.length; i += 3) { const l = q[q.length - 1]; if (Math.hypot(p[i] - l[0], p[i + 1] - l[1]) >= step) q.push([p[i], p[i + 1]]); }
@@ -3651,9 +3661,9 @@ function scribbleErase(ink, s) {
     const d = (ax * bx + ay * by) / ((Math.hypot(ax, ay) * Math.hypot(bx, by)) || 1);
     if (d < -0.3 && i - last > 2) { turns++; last = i; }
   }
-  if (turns < 6) return false;
+  if (turns < minTurns) return null;
   // The strokes it crosses: some point of theirs close to the scribble's path.
-  const tol = Math.max(6 * upp, s.w);
+  const tol = Math.max(6 * upp, w || 0);
   const segD = (x, y, i) => {
     const ax = p[i], ay = p[i + 1], bx = p[i + 3], by = p[i + 4], dx = bx - ax, dy = by - ay;
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / ((dx * dx + dy * dy) || 1)));
@@ -3670,12 +3680,44 @@ function scribbleErase(ink, s) {
     }
     return false;
   };
-  const victims = ink.all().filter((st) => st !== s && hit(st));
-  if (!victims.length) return false;
-  ink.removeMany([...victims, s]);
-  Read.undo.push({ kind: 'erase', inks: [{ ink, list: victims, added: [] }], notes: [] });
-  return true;
+  const victims = ink.all().filter((st) => st !== self && hit(st));
+  return victims.length ? victims : null;
 }
+const AllInks = new Set();
+// ---- Scratch to erase with the Pencil hovering (iPad Pro with hover): a quick, dense zig-zag
+// over strokes without touching the screen. It needs more back-and-forth than on the glass
+// (8 turns within a second and a half), so just bringing the Pencil close never erases anything.
+const HoverScribble = (() => {
+  let pts = [];
+  const flash = (x, y) => { const f = el('div', { class: 'hold-ring erase-flash', style: { left: x + 'px', top: y + 'px' } }); document.body.append(f); setTimeout(() => f.remove(), 350); };
+  const check = () => {
+    if (pts.length < 12) return;
+    let cx = 0, cy = 0; for (const q of pts) { cx += q[0]; cy += q[1]; } cx /= pts.length; cy /= pts.length;
+    for (const ink of AllInks) {
+      const r = ink.hostRect?.();
+      if (!r || cx < r.left || cx > r.right || cy < r.top || cy > r.bottom || !ink.all().length) continue;
+      const p = []; for (const q of pts) { const [x, y] = ink.toUnits(q[0], q[1]); p.push(x, y, 0.5); }
+      const victims = scribbleVictims(ink, p, 0, 8, null);
+      if (!victims) continue;
+      ink.removeMany(victims);
+      Read.undo.push({ kind: 'erase', inks: [{ ink, list: victims, added: [] }], notes: [] });
+      pts = []; flash(cx, cy); navigator.vibrate?.(10);
+      return;
+    }
+  };
+  return {
+    move(e) {
+      if (e.pointerType !== 'pen' || e.buttons || Read.tool !== 'pen' || document.querySelector('.modal')) { pts = []; return; }
+      if (!e.target?.closest?.('.scroller, .margin')) { pts = []; return; }
+      const now = performance.now();
+      if (pts.length && now - pts[pts.length - 1][2] > 120) pts = [];
+      pts.push([e.clientX, e.clientY, now]);
+      while (pts.length && now - pts[0][2] > 1500) pts.shift();
+      if (pts.length % 3 === 0) check();
+    },
+    reset() { pts = []; },
+  };
+})();
 /** Left and right edges of the text lines around a y (client px). */
 function textEdges(y, y2 = y) {
   const sc = S.engine?.scroller;
@@ -4585,7 +4627,8 @@ Rispondi solo con un oggetto JSON con queste chiavi:
     if (!raf) raf = requestAnimationFrame(() => { raf = 0; const ev = last; last = null; if (ev) show(ev); });
   };
   window.addEventListener('pointermove', showSoon, { capture: true, passive: true });
-  window.addEventListener('pointerdown', show, { capture: true, passive: true });
+  window.addEventListener('pointermove', (e) => HoverScribble.move(e), { capture: true, passive: true });
+  window.addEventListener('pointerdown', (e) => { HoverScribble.reset(); show(e); }, { capture: true, passive: true });
   window.addEventListener('pointerup', (e) => { if (e.pointerType === 'pen' && Read.tool !== 'eraser') hide(); }, true);
   window.addEventListener('pointerleave', hide, true);
 })();
