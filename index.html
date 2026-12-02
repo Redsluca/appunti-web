@@ -120,6 +120,21 @@ button { cursor: pointer; }
 .empty-ico { color: var(--muted); opacity: .6; }
 .empty .btn.primary { background: var(--ink); color: var(--paper); border-radius: 20px; padding: 0 18px; min-height: 40px; }
 .modal .pastezone { margin-top: 4px; }
+/* Words to review */
+mark.hl.wd { background: transparent; color: var(--word, #2f5fd0); text-decoration: underline dotted 2px; text-decoration-color: currentColor; text-underline-offset: 3px; }
+.hl-layer .wd { position: absolute; background: rgba(47, 95, 208, .16); border-bottom: 2px solid #2f5fd0; mix-blend-mode: multiply; }
+.segs { display: flex; gap: 2px; padding: 3px; background: var(--line); border-radius: 10px; }
+.seg { border: 0; background: transparent; padding: 6px 12px; border-radius: 8px; font: inherit; font-size: 14px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.seg.on { background: var(--sheet); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.seg .n { font-size: 12px; color: var(--muted); }
+.word-list { max-width: 760px; margin: 0 auto; display: grid; }
+.word-row { display: grid; gap: 3px; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 14px 4px; font: inherit; color: var(--ink); cursor: pointer; }
+.word-row .w { font-family: var(--font-read); font-size: 21px; font-weight: 600; color: var(--word, #2f5fd0); }
+.word-row .def { font-size: 14px; }
+.word-row .ctx { font-family: var(--font-read); font-size: 14px; color: var(--muted); line-height: 1.45; }
+.word-row .ctx b { color: var(--ink); font-weight: 600; }
+.word-row .q { font-family: var(--font-read); font-size: 16px; line-height: 1.45; }
+.word-row .src { font-size: 12px; color: var(--muted); }
 .hold-ring { position: fixed; z-index: 90; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 2px solid var(--accent); border-radius: 50%; pointer-events: none; animation: holdring .25s ease-out; }
 @keyframes holdring { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
@@ -524,6 +539,7 @@ function el(tag, attrs = {}, ...kids) {
 }
 
 const ICON = {
+  words: '<path d="M3 19l4.5-13 4.5 13M4.6 15h5.8"/><path d="M14.5 12.5a3 3 0 015.5 1.5v5M20 16.5c-3.5-.5-6 .2-6 1.6 0 1.5 3.4 1.6 6-.6"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
   more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -1467,7 +1483,8 @@ async function PdfEngine(book, blob, pane) {
     for (const n of Store.all('note', (x) => x.bookId === book.id && x.rects && x.style !== 'side')) {
       for (const r of n.rects) {
         if (r.p !== p.i) continue;
-        if (n.style === 'u') hl.append(el('div', { class: 'ul', style: { left: r.x * 100 + '%', top: r.y * 100 + '%', width: r.w * 100 + '%', height: r.h * 100 + '%', '--uc': COLORS[n.color]?.solid } }));
+        if (n.style === 'w') hl.append(el('div', { class: 'wd', style: { left: r.x * 100 + '%', top: r.y * 100 + '%', width: r.w * 100 + '%', height: r.h * 100 + '%' } }));
+        else if (n.style === 'u') hl.append(el('div', { class: 'ul', style: { left: r.x * 100 + '%', top: r.y * 100 + '%', width: r.w * 100 + '%', height: r.h * 100 + '%', '--uc': COLORS[n.color]?.solid } }));
         else hl.append(el('div', { style: { left: r.x * 100 + '%', top: r.y * 100 + '%', width: r.w * 100 + '%', height: r.h * 100 + '%', background: COLORS[n.color]?.css } }));
       }
     }
@@ -1494,7 +1511,7 @@ async function PdfEngine(book, blob, pane) {
     if (!pageDiv) return null;
     const i = +pageDiv.dataset.i, pr = pageDiv.getBoundingClientRect();
     const x = (cx - pr.left) / pr.width, y = (cy - pr.top) / pr.height;
-    return Store.all('note', (n) => n.bookId === book.id && n.rects && n.style !== 'side').find((n) => n.rects.some((r) => r.p === i && x >= r.x && x <= r.x + r.w && y >= r.y - (n.style === 'u' ? 0.004 : 0) && y <= r.y + r.h + (n.style === 'u' ? 0.006 : 0))) || null;
+    return Store.all('note', (n) => n.bookId === book.id && n.rects && n.style !== 'side').find((n) => n.rects.some((r) => r.p === i && x >= r.x && x <= r.x + r.w && y >= r.y - (n.style === 'u' || n.style === 'w' ? 0.004 : 0) && y <= r.y + r.h + (n.style === 'u' || n.style === 'w' ? 0.006 : 0))) || null;
   }
   pagesEl.addEventListener('click', (e) => {
     if (Date.now() < Read.suppressClick) return;
@@ -1502,7 +1519,7 @@ async function PdfEngine(book, blob, pane) {
     if (sel && !sel.isCollapsed) return;
     if (e.target.closest('.margin')) return;
     const hit = noteAt(e.clientX, e.clientY);
-    if (hit) noteEditor({ ...hit });
+    if (hit) openMark(hit);
   });
   // Pinch: while the fingers move, the pages are scaled and moved as a picture so the
   // spot you grabbed stays under your fingers; on release the pages are redrawn sharp
@@ -1937,7 +1954,7 @@ async function FlowEngine(book, blob, pane) {
       if (b < node.nodeValue.length) node.splitText(b);
       if (a > 0) node = node.splitText(a);
       const mark = document.createElement('mark');
-      mark.className = note.style === 'u' ? 'hl ul' : note.style === 'side' ? 'hl side' : 'hl';
+      mark.className = note.style === 'w' ? 'hl wd' : note.style === 'u' ? 'hl ul' : note.style === 'side' ? 'hl side' : 'hl';
       mark.dataset.note = note.id;
       markColor(mark, note);
       node.parentNode.insertBefore(mark, node);
@@ -1977,7 +1994,7 @@ async function FlowEngine(book, blob, pane) {
   }
 
   function markColor(m, n) {
-    if (n.style === 'side') m.style.background = 'transparent';
+    if (n.style === 'side' || n.style === 'w') m.style.background = 'transparent';
     else if (n.style === 'u') { m.style.background = 'transparent'; m.style.setProperty('--uc', COLORS[n.color]?.solid); }
     else m.style.background = COLORS[n.color]?.css;
   }
@@ -2045,7 +2062,7 @@ async function FlowEngine(book, blob, pane) {
     if (Date.now() < Read.suppressClick) return;
     const sel = window.getSelection();
     const m = e.target.closest('mark[data-note]');
-    if (m && (!sel || sel.isCollapsed)) { const n = Store.get(m.dataset.note); if (n) noteEditor({ ...n }); return; }
+    if (m && (!sel || sel.isCollapsed)) { const n = Store.get(m.dataset.note); if (n) openMark(n); return; }
     const a = e.target.closest('a[data-chap]');
     if (a) {
       e.preventDefault();
@@ -3554,6 +3571,45 @@ function sideMarkKind(p, upp = 1) {
 }
 /** Scratch to erase, like Notes on iPad: a dense zig-zag over strokes deletes them and itself.
  *  Returns true when it erased something (the scribble is then gone too). */
+/** A straight line drawn with the pen under the text: one word becomes a word to review
+ *  (it changes colour), more words become an underline. Both are saved as notes. */
+function penUnderline(ink, s) {
+  const p = s.p, upp = ink.unitsPerPx(), hr = ink.hostRect?.();
+  if (!hr || !S.engine?.cacheSelection || p.length / 3 < 3) return false;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, len = 0;
+  for (let i = 0; i < p.length; i += 3) {
+    x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]);
+    if (i) len += Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2]);
+  }
+  const w = (x1 - x0) / upp, h = (y1 - y0) / upp;
+  if (w < 14 || h > Math.max(9, 0.12 * w) || len / upp > 1.3 * w + 6) return false;
+  const left = hr.left + x0 / upp, right = hr.left + x1 / upp, ym = hr.top + (y0 + y1) / 2 / upp;
+  let a = null, b = null;
+  for (const dy of [6, 9, 12, 15, 19]) {
+    const ca = caretAt1(left + 2, ym - dy), cb = caretAt1(right - 2, ym - dy);
+    if (!ca || !cb) continue;
+    const ra = document.createRange(); ra.setStart(ca.node, ca.offset);
+    const rb = document.createRange(); rb.setStart(cb.node, cb.offset);
+    const ta = ra.getBoundingClientRect(), tb = rb.getBoundingClientRect();
+    // Both ends on the same line of text, and that line just above the stroke.
+    if (Math.abs(ta.top - tb.top) > 6 || ym - ta.bottom > 14 || ym < ta.top) continue;
+    a = ca; b = cb; break;
+  }
+  if (!a) return false;
+  const range = rangeBetween(a, b);
+  const text = range.toString().trim();
+  if (!text) return false;
+  const word = !/\s/.test(text);
+  const ctx = contextOf(range);
+  S.engine.cacheSelection(range);
+  const n = highlightSelection(word ? 'blue' : (Read.color || 'yellow'), false, word ? 'w' : 'u', true);
+  if (!n) return false;
+  if (word) { n.ctx = ctx.trim(); Store.put(n); }
+  ink.remove(s);
+  Read.undo.push({ kind: 'note', id: n.id });
+  toast(word ? `“${text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')}” tra le parole da ripassare` : 'Sottolineatura salvata');
+  return true;
+}
 function scribbleErase(ink, s) {
   const p = s.p, upp = ink.unitsPerPx();
   if (p.length / 3 < 8) return false;
@@ -4071,6 +4127,7 @@ function bindReaderPen(scroller, api) {
       curInk.update(curPath, cur); curPath.style.visibility = ''; LiveInk.end();
       // A circle around marks on the page turns them into a symbol, like in the margins.
       if (e.type !== 'pointercancel' && scribbleErase(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
+      if (e.type !== 'pointercancel' && penUnderline(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
       const loops = e.type !== 'pointercancel' && symbolLoops(curInk.all(), cur, curInk.unitsPerPx());
       PenHold.end();
       if (loops && pageSymbol(curInk, loops)) { cur = null; curInk = null; curPath = null; return; }
@@ -4315,7 +4372,7 @@ function contextOf(range) {
   const i = t.indexOf(w);
   return i === -1 ? t.slice(0, 240) : t.slice(Math.max(0, i - 140), i + w.length + 140);
 }
-async function lookUp(word, context) {
+async function lookUp(word, context, opt = {}) {
   word = word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').slice(0, 80);
   if (!word) return;
   const enc = encodeURIComponent(word);
@@ -4327,7 +4384,11 @@ async function lookUp(word, context) {
       el('a', { href: `https://www.treccani.it/vocabolario/ricerca/${enc}/`, target: '_blank', rel: 'noopener', text: 'Treccani' }),
       el('a', { href: `https://www.wordreference.com/enit/${enc}`, target: '_blank', rel: 'noopener', text: 'WordReference' }),
       el('a', { href: `https://dictionary.cambridge.org/dictionary/english/${enc}`, target: '_blank', rel: 'noopener', text: 'Cambridge' }));
-    box.append(el('h3', { text: word }), body, links, el('div', { class: 'foot' }, el('button', { class: 'btn primary', type: 'button', text: 'Chiudi', onclick: close })));
+    const n = opt.note;
+    box.append(el('h3', { text: word }), body, links, el('div', { class: 'foot' },
+      n ? el('button', { class: 'btn ghost danger', type: 'button', text: 'Togli dalle parole', onclick: () => { close(); S.engine?.removeHighlight?.(n.id); Store.remove(n.id); } }) : null,
+      n && opt.open ? el('button', { class: 'btn ghost', type: 'button', text: 'Apri nel libro', onclick: () => { close(); openBook(n.bookId, () => S.engine?.goTo(n.pos, n)); } }) : null,
+      el('button', { class: 'btn primary', type: 'button', text: 'Chiudi', onclick: close })));
     const show = (d) => {
       const kids = [];
       const head = [d.lemma && d.lemma.toLowerCase() !== word.toLowerCase() ? d.lemma : '', d.categoria, d.pronuncia].filter(Boolean).join(' · ');
@@ -5090,6 +5151,7 @@ async function boot() {
   }));
   renderLibrary();
   Store.on(() => {
+    if (S.view === 'words') { renderWords(); return; }
     if (S.view === 'library') renderLibrary();
     else { if (S.panel === 'notes') renderSide(); S.engine?.refreshHighlights?.(); for (const k of PageInks) k.renderSyms(); if (Canvas.root) Canvas.renderItems(); }
   });
@@ -5119,6 +5181,7 @@ function renderLibrary() {
     el('div', { class: 'spacer' }),
     books.length ? search : null,
     books.length ? searchBtn : null,
+    books.length ? ibtn('words', 'Parole', () => renderWords()) : null,
     more,
     add,
   );
@@ -5208,6 +5271,49 @@ function confirmDeleteBook(b) {
       ),
     );
   });
+}
+
+// ---------- Words to review and underlines, from every book ----------
+function renderWords(tab = S.wordsTab || 'w') {
+  S.view = 'words'; S.wordsTab = tab;
+  document.body.classList.remove('reading', 'immersive');
+  const titleOf = (id) => Store.get(id)?.title || '';
+  const all = Store.all('note', (n) => n.style === tab).sort((x, y) => y.created - x.created);
+  const tabBtn = (k, label, count) => el('button', { class: 'seg' + (k === tab ? ' on' : ''), type: 'button', onclick: () => renderWords(k) }, label, el('span', { class: 'n', text: count ? String(count) : '' }));
+  const bar = el('header', { class: 'bar lib-bar' },
+    ibtn('back', 'Libreria', () => renderLibrary()),
+    el('h1', { text: 'Parole' }),
+    el('div', { class: 'spacer' }),
+    el('div', { class: 'segs' },
+      tabBtn('w', 'Parole', Store.all('note', (n) => n.style === 'w').length),
+      tabBtn('u', 'Sottolineature', Store.all('note', (n) => n.style === 'u').length)));
+  const list = el('main', { class: 'library words' });
+  if (!all.length) {
+    list.append(el('div', { class: 'empty' }, el('p', { text: tab === 'w' ? 'Sottolinea una parola con la penna: la trovi qui.' : 'Sottolinea una frase con la penna: la trovi qui.' })));
+  }
+  const ul = el('div', { class: 'word-list' });
+  for (const n of all) {
+    if (tab === 'w') {
+      const w = n.quote.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+      const def = dictCache[w.toLowerCase()]?.definizioni?.[0];
+      const ctx = el('span', { class: 'ctx' });
+      const c = n.ctx || '', i = c.indexOf(n.quote);
+      const e2 = i + n.quote.length;
+      if (i >= 0) ctx.append(document.createTextNode((i > 80 ? '…' : '') + c.slice(Math.max(0, i - 80), i)), el('b', { text: n.quote }), document.createTextNode(c.slice(e2, e2 + 80) + (c.length > e2 + 80 ? '…' : '')));
+      else ctx.textContent = c.slice(0, 160);
+      ul.append(el('button', { class: 'word-row', type: 'button', onclick: () => lookUp(w, n.ctx || '', { note: n, open: true }) },
+        el('span', { class: 'w', text: w }),
+        def ? el('span', { class: 'def', text: String(def) }) : null,
+        c ? ctx : null,
+        el('span', { class: 'src', text: titleOf(n.bookId) })));
+    } else {
+      ul.append(el('button', { class: 'word-row', type: 'button', onclick: () => openBook(n.bookId, () => S.engine?.goTo(n.pos, n)) },
+        el('span', { class: 'q', text: n.quote }),
+        el('span', { class: 'src', text: titleOf(n.bookId) + (n.label ? ' · ' + n.label : '') })));
+    }
+  }
+  list.append(ul);
+  root.replaceChildren(bar, list);
 }
 
 /** When the file picker fails: copy the book in Files, then paste it here (or drag it in). */
@@ -5710,6 +5816,12 @@ function questionFromSelection() {
   window.getSelection()?.removeAllRanges();
   if (!cap) { newFreeNote(true); return; }
   noteEditor({ bookId: S.book.id, quote: cap.quote, comment: '', color: 'blue', q: true, pos: cap.pos, label: cap.label, rects: cap.rects || null, occ: cap.occ ?? null });
+}
+
+/** Tapping a mark in the book: a word to review shows its meaning, anything else its note. */
+function openMark(n) {
+  if (n.style === 'w') lookUp(n.quote, n.ctx || '', { note: n });
+  else noteEditor({ ...n });
 }
 
 function saveNote(d) {
