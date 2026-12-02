@@ -3034,7 +3034,8 @@ function makeMargin(opts) {
     if (md !== 'draw' || !cur) return;
     ink.update(curPath, cur); curPath.style.visibility = ''; LiveInk.end();
     const s2 = cur; cur = null; curPath = null;
-    if (e.type === 'pointercancel') { PenHold.end(); ink.remove(s2); return; }
+    // A Pencil stroke ended by the system (pointercancel) is still a whole stroke: keep it.
+    if (e.type === 'pointercancel' && !(e.pointerType === 'pen' && s2.p.length >= 15)) { PenHold.end(); ink.remove(s2); return; }
     if (scribbleErase(ink, s2)) { PenHold.end(); return; }
     const loops = symbolLoops(ink.all(), s2, ink.unitsPerPx());
     PenHold.end();
@@ -3655,13 +3656,17 @@ function scribbleErase(ink, s) {
   return true;
 }
 /** Left and right edges of the text lines around a y (client px). */
-function textEdges(y) {
+function textEdges(y, y2 = y) {
   const sc = S.engine?.scroller;
   const pg = sc && [...sc.querySelectorAll('.flow, .pdf-page')].find((d) => { const r = d.getBoundingClientRect(); return y >= r.top && y <= r.bottom; });
   if (!pg) return null;
   const blocks = pg.classList.contains('flow') ? pg.querySelectorAll('p, li, h1, h2, h3, h4, blockquote') : pg.querySelectorAll('.textLayer span');
   let l = Infinity, r = -Infinity;
-  for (const b of blocks) { const q = b.getBoundingClientRect(); if (!q.width) continue; l = Math.min(l, q.left); r = Math.max(r, q.right); }
+  // Only the text beside the mark: a wide picture or an odd block elsewhere in the chapter
+  // must not move the edges.
+  const near = (q) => q.bottom >= Math.min(y, y2) - 40 && q.top <= Math.max(y, y2) + 40;
+  for (const b of blocks) { const q = b.getBoundingClientRect(); if (!q.width || !near(q) || !(b.textContent || '').trim()) continue; l = Math.min(l, q.left); r = Math.max(r, q.right); }
+  if (!isFinite(l)) for (const b of blocks) { const q = b.getBoundingClientRect(); if (!q.width) continue; l = Math.min(l, q.left); r = Math.max(r, q.right); }
   return isFinite(l) ? { l, r } : null;
 }
 function sideNoteFrom(kind, ink, s, onPage) {
@@ -3670,8 +3675,8 @@ function sideNoteFrom(kind, ink, s, onPage) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (let i = 0; i < s.p.length; i += 3) { x0 = Math.min(x0, s.p[i]); x1 = Math.max(x1, s.p[i]); y0 = Math.min(y0, s.p[i + 1]); y1 = Math.max(y1, s.p[i + 1]); }
   const top = hr.top + y0 / upp, bot = hr.top + y1 / upp, left = hr.left + x0 / upp, right = hr.left + x1 / upp;
-  const ed = textEdges((top + bot) / 2) || textEdges(top) || textEdges(bot);
-  if (!ed) return;
+  const ed = textEdges(top, bot) || textEdges((top + bot) / 2);
+  if (!ed) { toast('Non trovo il testo accanto al segno'); return; }
   // On the page itself only marks beside the text count (not ones drawn over the lines).
   // (its arms may reach a little into the text, as a real bracket does).
   if (onPage && !(left < ed.l - 2 && (left + right) / 2 < ed.l + 12) && !(right > ed.r + 2 && (left + right) / 2 > ed.r - 12)) return;
@@ -4125,13 +4130,16 @@ function bindReaderPen(scroller, api) {
     Read.suppressClick = Date.now() + 500;
     if (m === 'draw') {
       curInk.update(curPath, cur); curPath.style.visibility = ''; LiveInk.end();
+      // iPadOS sometimes ends a Pencil stroke with pointercancel (a long vertical line looks
+      // like a scroll to it): the stroke is complete, so read the gestures all the same.
+      const cancel = e.type === 'pointercancel' && !(e.pointerType === 'pen' && cur.p.length >= 15);
       // A circle around marks on the page turns them into a symbol, like in the margins.
-      if (e.type !== 'pointercancel' && scribbleErase(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
-      if (e.type !== 'pointercancel' && penUnderline(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
-      const loops = e.type !== 'pointercancel' && symbolLoops(curInk.all(), cur, curInk.unitsPerPx());
+      if (!cancel && scribbleErase(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
+      if (!cancel && penUnderline(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
+      const loops = !cancel && symbolLoops(curInk.all(), cur, curInk.unitsPerPx());
       PenHold.end();
       if (loops && pageSymbol(curInk, loops)) { cur = null; curInk = null; curPath = null; return; }
-      const kind = e.type !== 'pointercancel' && sideMarkKind(cur.p, curInk.unitsPerPx());
+      const kind = !cancel && sideMarkKind(cur.p, curInk.unitsPerPx());
       curInk.commit();
       Read.undo.push({ kind: 'ink', ink: curInk, s: cur });
       if (kind) sideNoteFrom(kind, curInk, cur, true);
