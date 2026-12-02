@@ -3663,15 +3663,18 @@ function isLoop(p, upp = 1) {
  * A ring under the tip shows when the circle is ready to become a symbol.
  */
 const PenHold = {
-  at: 0, x: 0, y: 0, timer: null, ring: null, check: null,
-  start(e, check) { this.check = check; this.reset(e); },
+  at: 0, x: 0, y: 0, timer: null, ring: null, check: null, spoiled: false,
+  start(e, check) { this.check = check; this.spoiled = false; this.reset(e); },
   reset(e) {
+    // Moving on after the ring showed: it was just a pause while drawing, no symbol for this stroke.
+    if (this.ring) this.spoiled = true;
     this.at = performance.now(); this.x = e.clientX; this.y = e.clientY; this.hideRing();
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => { if (this.check?.()) this.showRing(); }, 500);
+    if (!this.spoiled) this.timer = setTimeout(() => { if (this.check?.()) this.showRing(); }, 500);
   },
-  move(e) { if (this.check && Math.hypot(e.clientX - this.x, e.clientY - this.y) > 6) this.reset(e); },
-  held() { return !!this.check && performance.now() - this.at >= 450; },
+  // Some tremor is fine: only leaving a 12 px circle counts as moving.
+  move(e) { if (this.check && Math.hypot(e.clientX - this.x, e.clientY - this.y) > 12) this.reset(e); },
+  held() { return !!this.check && !this.spoiled && performance.now() - this.at >= 450; },
   showRing() { this.ring = el('div', { class: 'hold-ring', style: { left: this.x + 'px', top: this.y + 'px' } }); document.body.append(this.ring); navigator.vibrate?.(10); },
   hideRing() { this.ring?.remove(); this.ring = null; },
   end() { clearTimeout(this.timer); this.hideRing(); this.check = null; },
