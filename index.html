@@ -3041,6 +3041,7 @@ function makeMargin(opts) {
     const s2 = cur; cur = null; curPath = null;
     // A Pencil stroke ended by the system (pointercancel) is still a whole stroke: keep it.
     if (e.type === 'pointercancel' && !(e.pointerType === 'pen' && s2.p.length >= 15)) { PenHold.end(); ink.remove(s2); return; }
+    if (e.type !== 'pointercancel' && isTap(s2.p, ink.unitsPerPx())) { const sq = sideQuoteAt(e.clientX, e.clientY); if (sq) { PenHold.end(); ink.remove(s2); noteEditor({ ...sq }); return; } }
     if (Read.tool === 'quote') { PenHold.end(); ink.remove(s2); sideNoteFrom('bracket', ink, s2, false); return; }
     if (scribbleErase(ink, s2)) { PenHold.end(); return; }
     const loops = symbolLoops(ink.all(), s2, ink.unitsPerPx());
@@ -3724,7 +3725,7 @@ function sideNoteFrom(kind, ink, s, onPage) {
     const c = lineAtY(top, false);
     if (!c) return;
     Read.openMark = { c, pos: S.engine.location().pos, at: Date.now() };
-    toast('Inizio segnato: ora segna la fine con └');
+    toast('Inizio della citazione lunga: ora segna la fine con └');
     return;
   }
   let a, b, long = false;
@@ -3747,6 +3748,39 @@ function sideNoteFrom(kind, ink, s, onPage) {
   noteEditor({ bookId: S.book.id, quote: cap.quote, comment: '', color: 'yellow', style: 'side', short: long || cap.quote.length > 400 || undefined, pos: cap.pos, label: cap.label, rects: cap.rects || null, occ: cap.occ ?? null });
 }
 
+/** The quote note (bracket or ┌ └) whose passage is beside this point, if any: a tap in the
+ *  strip next to the quoted lines, in the margin or on the page edge, reopens it. */
+function isTap(p, upp = 1) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < p.length; i += 3) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); }
+  return Math.max(x1 - x0, y1 - y0) / upp < 7;
+}
+function sideQuoteAt(cx, cy) {
+  const book = S.book;
+  if (!book || !S.engine?.scroller) return null;
+  const ed = textEdges(cy);
+  if (!ed) return null;
+  const left = cx >= ed.l - 90 && cx <= ed.l + 6, right = cx >= ed.r - 6 && cx <= ed.r + 90;
+  if (!left && !right) return null;
+  let best = null, bestD = Infinity;
+  for (const n of Store.all('note', (x) => x.bookId === book.id && x.style === 'side')) {
+    let t = Infinity, b = -Infinity;
+    if (n.rects?.length) {
+      for (const q of n.rects) {
+        const pg = S.engine.scroller.querySelector(`.pdf-page[data-i="${q.p}"]`);
+        if (!pg) continue;
+        const pr = pg.getBoundingClientRect();
+        t = Math.min(t, pr.top + q.y * pr.height); b = Math.max(b, pr.top + (q.y + q.h) * pr.height);
+      }
+    } else {
+      for (const m of S.engine.scroller.querySelectorAll(`mark.sidequote[data-note="${n.id}"]`)) for (const q of m.getClientRects()) { t = Math.min(t, q.top); b = Math.max(b, q.bottom); }
+    }
+    if (!(cy >= t - 12 && cy <= b + 12)) continue;
+    const d = b - t; // the innermost (shortest) passage wins when quotes overlap
+    if (d < bestD) { bestD = d; best = n; }
+  }
+  return best;
+}
 /** Boxes of the book's text lines between two heights (client px), with their middle (cy). */
 function textLineBoxes(y0, y1) {
   const sc = S.engine?.scroller, out = [];
@@ -4147,6 +4181,8 @@ function bindReaderPen(scroller, api) {
   // Not when the tap only dismissed a selection, nor on a highlight, a link or a symbol.
   const tapZone = (e) => {
     if (Date.now() < Read.suppressClick || !window.getSelection()?.isCollapsed) return;
+    const sq = sideQuoteAt(e.clientX, e.clientY);
+    if (sq) { noteEditor({ ...sq }); return; }
     const t = document.elementFromPoint(e.clientX, e.clientY);
     if (t?.closest?.('a, mark, button, .para-sym, .symbol, input, textarea, select')) return;
     if (api.noteAt?.(e.clientX, e.clientY)) return;
@@ -4195,6 +4231,8 @@ function bindReaderPen(scroller, api) {
       // iPadOS sometimes ends a Pencil stroke with pointercancel (a long vertical line looks
       // like a scroll to it): the stroke is complete, so read the gestures all the same.
       const cancel = e.type === 'pointercancel' && !(e.pointerType === 'pen' && cur.p.length >= 15);
+      // A Pencil tap beside a quoted passage opens its note (the dot isn't kept).
+      if (!cancel && isTap(cur.p, curInk.unitsPerPx())) { const sq = sideQuoteAt(e.clientX, e.clientY); if (sq) { PenHold.end(); curInk.remove(cur); cur = null; curInk = null; curPath = null; noteEditor({ ...sq }); return; } }
       // The quote tool: any line beside the text quotes the lines it spans; the line itself goes.
       if (Read.tool === 'quote') { PenHold.end(); curInk.remove(cur); if (!cancel || cur.p.length > 6) sideNoteFrom('bracket', curInk, cur, false); cur = null; curInk = null; curPath = null; return; }
       // A circle around marks on the page turns them into a symbol, like in the margins.
