@@ -120,6 +120,8 @@ button { cursor: pointer; }
 .empty-ico { color: var(--muted); opacity: .6; }
 .empty .btn.primary { background: var(--ink); color: var(--paper); border-radius: 20px; padding: 0 18px; min-height: 40px; }
 .modal .pastezone { margin-top: 4px; }
+.hold-ring { position: fixed; z-index: 90; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 2px solid var(--accent); border-radius: 50%; pointer-events: none; animation: holdring .25s ease-out; }
+@keyframes holdring { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
 /* Reader layout */
 .reader { flex: 1; display: flex; min-height: 0; }
@@ -2899,6 +2901,7 @@ function makeMargin(opts) {
     curPath = ink.begin(cur);
     curPath.style.visibility = 'hidden';
     LiveInk.begin(e, { color: Notebook.colorOf(cur.c), width: cur.w / ink.unitsPerPx() });
+    { const s0 = cur, ink0 = ink; PenHold.start(e, () => cur === s0 && isLoop(s0.p, ink0.unitsPerPx())); }
   });
   let lastE = null;
   function eraseAt(x, y) {
@@ -2910,6 +2913,7 @@ function makeMargin(opts) {
     if (!mode || e.pointerId !== drawId) return;
     if (mode === 'erase') { const [x, y] = ink.toUnits(e.clientX, e.clientY); eraseAt(x, y); return; }
     if (mode !== 'draw') return;
+    PenHold.move(e);
     for (const ev of coalesced(e)) {
       const [x, y] = ink.toUnits(ev.clientX, ev.clientY);
       const p = cur.p;
@@ -2925,10 +2929,11 @@ function makeMargin(opts) {
     if (md !== 'draw' || !cur) return;
     ink.update(curPath, cur); curPath.style.visibility = ''; LiveInk.end();
     const s2 = cur; cur = null; curPath = null;
-    if (e.type === 'pointercancel') { ink.remove(s2); return; }
-    const loops = symbolLoops(ink.all(), s2);
+    if (e.type === 'pointercancel') { PenHold.end(); ink.remove(s2); return; }
+    if (scribbleErase(ink, s2)) { PenHold.end(); return; }
+    const loops = symbolLoops(ink.all(), s2, ink.unitsPerPx());
+    PenHold.end();
     if (loops && circleToSymbol(loops)) return;
-    if (scribbleErase(ink, s2)) return;
     const kind = sideMarkKind(s2.p, ink.unitsPerPx());
     ink.commit();
     Read.undo.push({ kind: 'ink', ink, s: s2 });
@@ -3462,7 +3467,7 @@ function scribbleErase(ink, s) {
     if (i) len += Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2]);
   }
   const diag = Math.hypot(x1 - x0, y1 - y0);
-  if (diag < 8 * upp || len < 4 * diag) return false;
+  if (diag < 8 * upp || len < 3.5 * diag) return false;
   // Resample every few px and count the sharp turns back.
   const step = 4 * upp, q = [[p[0], p[1]]];
   for (let i = 3; i < p.length; i += 3) { const l = q[q.length - 1]; if (Math.hypot(p[i] - l[0], p[i + 1] - l[1]) >= step) q.push([p[i], p[i + 1]]); }
@@ -3472,7 +3477,7 @@ function scribbleErase(ink, s) {
     const d = (ax * bx + ay * by) / ((Math.hypot(ax, ay) * Math.hypot(bx, by)) || 1);
     if (d < -0.3 && i - last > 2) { turns++; last = i; }
   }
-  if (turns < 8) return false;
+  if (turns < 6) return false;
   // The strokes it crosses: some point of theirs close to the scribble's path.
   const tol = Math.max(6 * upp, s.w);
   const segD = (x, y, i) => {
@@ -3481,7 +3486,7 @@ function scribbleErase(ink, s) {
     return Math.hypot(x - ax - t * dx, y - ay - t * dy);
   };
   // ...and mostly covered by it, so a quick pass over the end of a stroke doesn't erase it.
-  const covered = (st) => { let n = 0; for (let j = 0; j < st.p.length; j += 3) if (st.p[j] >= x0 - tol && st.p[j] <= x1 + tol && st.p[j + 1] >= y0 - tol && st.p[j + 1] <= y1 + tol) n++; return n >= 0.75 * st.p.length / 3; };
+  const covered = (st) => { let n = 0; for (let j = 0; j < st.p.length; j += 3) if (st.p[j] >= x0 - tol && st.p[j] <= x1 + tol && st.p[j + 1] >= y0 - tol && st.p[j + 1] <= y1 + tol) n++; return n >= 0.65 * st.p.length / 3; };
   const hit = (st) => {
     if (!covered(st)) return false;
     for (let j = 0; j < st.p.length; j += 3) {
@@ -3638,26 +3643,39 @@ function loopPoly(p) {
   return poly;
 }
 /**
- * The gesture that makes a symbol: going twice around the marks (one stroke that loops
- * twice, or two loops one after the other on the same spot). Returns the loop strokes, or null.
+ * The gesture that makes a symbol: one loop around the marks, then the Pencil held still
+ * for half a second before lifting. Returns the loop strokes, or null.
  */
 function symbolLoops(strokes, s, upp = 1) {
-  if (s.p.length / 3 < 12) return null;
-  const a = loopInfo(s.p), [x0, y0, x1, y1] = a.box;
-  const size = Math.max(x1 - x0, y1 - y0);
-  if (size < 14 * upp || Math.min(x1 - x0, y1 - y0) < 8 * upp || size > 260 * upp) return null;
-  if (a.turns >= 1.7) return [s];
-  if (a.turns < 0.8) return null;
-  // Two separate loops: the previous stroke must also be a loop around the same spot.
-  const prev = strokes[strokes.indexOf(s) - 1];
-  if (!prev || prev.p.length / 3 < 8) return null;
-  const b = loopInfo(prev.p);
-  if (b.turns < 0.8) return null;
-  const [u0, v0, u1, v1] = b.box;
-  const ix = Math.max(0, Math.min(x1, u1) - Math.max(x0, u0)), iy = Math.max(0, Math.min(y1, v1) - Math.max(y0, v0));
-  const inter = ix * iy, uni = (x1 - x0) * (y1 - y0) + (u1 - u0) * (v1 - v0) - inter;
-  return uni > 0 && inter / uni > 0.5 ? [prev, s] : null;
+  if (!PenHold.held() || !isLoop(s.p, upp)) return null;
+  return [s];
 }
+/** One closed loop of a sensible size. */
+function isLoop(p, upp = 1) {
+  if (p.length / 3 < 12) return false;
+  const a = loopInfo(p), [x0, y0, x1, y1] = a.box;
+  const size = Math.max(x1 - x0, y1 - y0);
+  if (size < 14 * upp || Math.min(x1 - x0, y1 - y0) < 8 * upp || size > 260 * upp) return false;
+  return a.turns >= 0.8;
+}
+/**
+ * The symbol gesture: one circle, then the Pencil held still for half a second before lifting.
+ * A ring under the tip shows when the circle is ready to become a symbol.
+ */
+const PenHold = {
+  at: 0, x: 0, y: 0, timer: null, ring: null, check: null,
+  start(e, check) { this.check = check; this.reset(e); },
+  reset(e) {
+    this.at = performance.now(); this.x = e.clientX; this.y = e.clientY; this.hideRing();
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => { if (this.check?.()) this.showRing(); }, 500);
+  },
+  move(e) { if (this.check && Math.hypot(e.clientX - this.x, e.clientY - this.y) > 6) this.reset(e); },
+  held() { return !!this.check && performance.now() - this.at >= 450; },
+  showRing() { this.ring = el('div', { class: 'hold-ring', style: { left: this.x + 'px', top: this.y + 'px' } }); document.body.append(this.ring); navigator.vibrate?.(10); },
+  hideRing() { this.ring?.remove(); this.ring = null; },
+  end() { clearTimeout(this.timer); this.hideRing(); this.check = null; },
+};
 
 /** Strokes inside the circle become a symbol note at that spot of the page. */
 function pageSymbol(ink, loops) {
@@ -3856,6 +3874,7 @@ function bindReaderPen(scroller, api) {
       LiveInk.begin(e, { color: Notebook.colorOf(cur.c), width: cur.w / curInk.unitsPerPx() });
       mode = 'draw';
       armPalette(e);
+      { const ink0 = curInk, s0 = cur; PenHold.start(e, () => cur === s0 && isLoop(s0.p, ink0.unitsPerPx())); }
     } else if (Read.tool === 'eraser') {
       mode = 'erase'; erased = { inks: [], notes: [] };
       eraseAt(e.clientX, e.clientY);
@@ -3935,6 +3954,7 @@ function bindReaderPen(scroller, api) {
       pencilPalette(palAt[0], palAt[1]);
     }, 600);
   };
+  scroller.addEventListener('pointermove', (e) => { if (mode === 'draw' && e.pointerId === drawId) PenHold.move(e); });
   scroller.addEventListener('pointermove', (e) => { if (palAt && e.pointerType === 'pen' && Math.hypot(e.clientX - palAt[0], e.clientY - palAt[1]) > 4) { clearTimeout(palTimer); palAt = null; } });
   const end = (e) => {
     if (e.pointerType === 'pen') { clearTimeout(palTimer); palAt = null; }
@@ -3959,9 +3979,10 @@ function bindReaderPen(scroller, api) {
     if (m === 'draw') {
       curInk.update(curPath, cur); curPath.style.visibility = ''; LiveInk.end();
       // A circle around marks on the page turns them into a symbol, like in the margins.
+      if (e.type !== 'pointercancel' && scribbleErase(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
       const loops = e.type !== 'pointercancel' && symbolLoops(curInk.all(), cur, curInk.unitsPerPx());
+      PenHold.end();
       if (loops && pageSymbol(curInk, loops)) { cur = null; curInk = null; curPath = null; return; }
-      if (e.type !== 'pointercancel' && scribbleErase(curInk, cur)) { cur = null; curInk = null; curPath = null; return; }
       const kind = e.type !== 'pointercancel' && sideMarkKind(cur.p, curInk.unitsPerPx());
       curInk.commit();
       Read.undo.push({ kind: 'ink', ink: curInk, s: cur });
