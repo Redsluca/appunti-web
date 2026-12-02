@@ -3686,36 +3686,49 @@ function scribbleVictims(ink, p, w, minTurns, self) {
 const AllInks = new Set();
 // ---- Scratch to erase with the Pencil hovering (iPad Pro with hover): a quick, dense zig-zag
 // over strokes without touching the screen. It needs more back-and-forth than on the glass
-// (8 turns within a second and a half), so just bringing the Pencil close never erases anything.
+// (6 turns within two seconds), so just bringing the Pencil close never erases anything.
 const HoverScribble = (() => {
-  let pts = [];
+  const all = [];
+  const pts = all;
+  let n = 0;
   const flash = (x, y) => { const f = el('div', { class: 'hold-ring erase-flash', style: { left: x + 'px', top: y + 'px' } }); document.body.append(f); setTimeout(() => f.remove(), 350); };
+  // The Pencil hovers in from elsewhere: try the last 0.6 to 2 s alone, so the way there
+  // doesn't count as part of the scribble.
   const check = () => {
-    if (pts.length < 12) return;
+    const now = pts.length ? pts[pts.length - 1][2] : 0;
+    for (const span of [600, 900, 1300, 2000]) {
+      const sub = pts.filter((q) => now - q[2] <= span);
+      if (tryErase(sub)) return;
+      if (sub.length === pts.length) return;
+    }
+  };
+  const tryErase = (pts) => {
+    if (pts.length < 10) return false;
     let cx = 0, cy = 0; for (const q of pts) { cx += q[0]; cy += q[1]; } cx /= pts.length; cy /= pts.length;
     for (const ink of AllInks) {
       const r = ink.hostRect?.();
       if (!r || cx < r.left || cx > r.right || cy < r.top || cy > r.bottom || !ink.all().length) continue;
       const p = []; for (const q of pts) { const [x, y] = ink.toUnits(q[0], q[1]); p.push(x, y, 0.5); }
-      const victims = scribbleVictims(ink, p, 0, 8, null);
+      const victims = scribbleVictims(ink, p, 0, 6, null);
       if (!victims) continue;
       ink.removeMany(victims);
       Read.undo.push({ kind: 'erase', inks: [{ ink, list: victims, added: [] }], notes: [] });
-      pts = []; flash(cx, cy); navigator.vibrate?.(10);
-      return;
+      all.length = 0; flash(cx, cy); navigator.vibrate?.(10);
+      return true;
     }
+    return false;
   };
   return {
     move(e) {
-      if (e.pointerType !== 'pen' || e.buttons || Read.tool !== 'pen' || document.querySelector('.modal')) { pts = []; return; }
-      if (!e.target?.closest?.('.scroller, .margin')) { pts = []; return; }
+      if (e.pointerType !== 'pen' || e.buttons || (Read.tool !== 'pen' && Read.tool !== 'eraser') || document.querySelector('.modal')) { all.length = 0; return; }
+      if (!e.target?.closest?.('.scroller, .margin')) { all.length = 0; return; }
       const now = performance.now();
-      if (pts.length && now - pts[pts.length - 1][2] > 120) pts = [];
-      pts.push([e.clientX, e.clientY, now]);
-      while (pts.length && now - pts[0][2] > 1500) pts.shift();
-      if (pts.length % 3 === 0) check();
+      if (all.length && now - all[all.length - 1][2] > 300) all.length = 0;
+      for (const ev of (e.getCoalescedEvents?.() || []).length ? e.getCoalescedEvents() : [e]) pts.push([ev.clientX, ev.clientY, now]);
+      while (all.length && now - all[0][2] > 2000) all.shift();
+      if (++n % 3 === 0) check();
     },
-    reset() { pts = []; },
+    reset() { all.length = 0; },
   };
 })();
 /** Left and right edges of the text lines around a y (client px). */
