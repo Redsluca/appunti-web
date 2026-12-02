@@ -334,7 +334,7 @@ body.immersive.tools-peek .read-tools { opacity: 1; pointer-events: auto; }
 .pen-palette .fly-row { display: flex; gap: 6px; justify-content: center; align-items: center; }
 .pen-palette .btn { min-width: 40px; min-height: 40px; }
 .pen-palette .swatch { width: 28px; height: 28px; }
-.hl.side { background: transparent !important; pointer-events: none; }
+.hl.sidequote { background: transparent !important; pointer-events: none; }
 .page-mask { position: absolute; z-index: 4; background: var(--paper); pointer-events: none; }
 .side-head .side-close { margin-left: 2px; }
 .loading { display: grid; place-items: center; height: 100%; color: var(--muted); text-align: center; padding: 24px; }
@@ -1955,7 +1955,7 @@ async function FlowEngine(book, blob, pane) {
       if (b < node.nodeValue.length) node.splitText(b);
       if (a > 0) node = node.splitText(a);
       const mark = document.createElement('mark');
-      mark.className = note.style === 'w' ? 'hl wd' : note.style === 'u' ? 'hl ul' : note.style === 'side' ? 'hl side' : 'hl';
+      mark.className = note.style === 'w' ? 'hl wd' : note.style === 'u' ? 'hl ul' : note.style === 'side' ? 'hl sidequote' : 'hl';
       mark.dataset.note = note.id;
       markColor(mark, note);
       node.parentNode.insertBefore(mark, node);
