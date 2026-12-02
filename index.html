@@ -335,10 +335,20 @@ body.probing .bar, body.probing .chapbar, body.probing .page-mask, body.probing 
 .pen-cursor { position: fixed; left: 0; top: 0; z-index: 90; border-radius: 50%; pointer-events: none; display: none; opacity: .55; will-change: transform; }
 .pen-cursor.eraser { opacity: 1; background: rgba(255,255,255,.35); border: 1.5px solid rgba(60,64,72,.75); box-shadow: 0 0 0 1px rgba(255,255,255,.7); }
 body.immersive.tools-peek .read-tools { opacity: 1; pointer-events: auto; }
-.pen-palette { position: fixed; z-index: 95; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 16px; background: var(--sheet); box-shadow: 0 8px 28px rgba(0,0,0,.25); }
-.pen-palette .fly-row { display: flex; gap: 6px; justify-content: center; align-items: center; }
-.pen-palette .btn { min-width: 40px; min-height: 40px; }
-.pen-palette .swatch { width: 28px; height: 28px; }
+.pen-palette { position: fixed; z-index: 95; width: 0; height: 0; animation: pp-in .14s ease-out; }
+.pen-palette.out { opacity: 0; transition: opacity .12s; }
+.pen-palette::before { content: ""; position: absolute; left: -132px; top: -132px; width: 264px; height: 264px; border-radius: 50%; background: color-mix(in srgb, var(--sheet) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 10px 36px rgba(0,0,0,.22); }
+.pen-palette > * { position: absolute; transform: translate(-50%, -50%); }
+.pp-tool { width: 44px; height: 44px; border-radius: 50%; border: 0; background: transparent; color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+.pp-tool svg { width: 22px; height: 22px; }
+.pp-tool.on { background: var(--ink); color: var(--sheet); }
+.pp-color { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--sheet); box-shadow: 0 0 0 1px rgba(0,0,0,.12); cursor: pointer; padding: 0; }
+.pp-color.on { box-shadow: 0 0 0 2px var(--ink); }
+.pp-size { width: 32px; height: 32px; border-radius: 50%; border: 0; background: transparent; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.pp-size span { display: block; border-radius: 50%; background: var(--ink); }
+.pp-size.on { background: var(--line); }
+.pp-center { width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 3px var(--sheet), 0 0 0 4px rgba(0,0,0,.15); }
+@keyframes pp-in { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .hl.sidequote { background: transparent !important; pointer-events: none; }
 .page-mask { position: absolute; z-index: 4; background: var(--paper); pointer-events: none; }
 .side-head .side-close { margin-left: 2px; }
@@ -3043,12 +3053,12 @@ function makeMargin(opts) {
     // A Pencil stroke ended by the system (pointercancel) is still a whole stroke: keep it.
     if (e.type === 'pointercancel' && !(e.pointerType === 'pen' && s2.p.length >= 15)) { PenHold.end(); ink.remove(s2); return; }
     if (e.type !== 'pointercancel' && isTap(s2.p, ink.unitsPerPx())) { const sq = sideQuoteAt(e.clientX, e.clientY); if (sq) { PenHold.end(); ink.remove(s2); noteEditor({ ...sq }); return; } }
-    if (Read.tool === 'quote') { PenHold.end(); ink.remove(s2); sideNoteFrom('bracket', ink, s2, false); return; }
+    if (Read.tool === 'quote') { PenHold.end(); ink.remove(s2); sideNoteFrom(quoteKind(s2.p, ink.unitsPerPx()), ink, s2, false); return; }
     if (scribbleErase(ink, s2)) { PenHold.end(); return; }
     const loops = symbolLoops(ink.all(), s2, ink.unitsPerPx());
     PenHold.end();
     if (loops && circleToSymbol(loops)) return;
-    const kind = sideMarkKind(s2.p, ink.unitsPerPx());
+    const kind = penMarkKind(s2.p, ink.unitsPerPx());
     ink.commit();
     Read.undo.push({ kind: 'ink', ink, s: s2 });
     if (kind) sideNoteFrom(kind, ink, s2, false);
@@ -3593,6 +3603,10 @@ function sideMarkKind(p, upp = 1) {
   if (h >= 1.5 * line && w <= Math.max(0.6 * h, 2 * line) && (w < 0.15 * h || near(x0, mid) < 0.25 * h || near(x1, mid) < 0.25 * h)) return 'bracket';
   return null;
 }
+// The corner pair ┌ └ for long quotes only works with the Citazione tool: with the pen it
+// fired by chance while writing. The pen keeps the single bracket beside the text.
+const quoteKind = (p, upp) => { const k = sideMarkKind(p, upp); return k === 'open' || k === 'close' ? k : 'bracket'; };
+const penMarkKind = (p, upp) => { const k = sideMarkKind(p, upp); return k === 'bracket' ? k : null; };
 /** Scratch to erase, like Notes on iPad: a dense zig-zag over strokes deletes them and itself.
  *  Returns true when it erased something (the scribble is then gone too). */
 /** A straight line drawn with the pen under the text: one word becomes a word to review
@@ -3926,23 +3940,45 @@ function applyTool(patch) {
   document.querySelector('.pane .read-tools')?.replaceWith(readerToolbar());
   document.querySelector('.cv-view .read-tools')?.replaceWith(readerToolbar({ canvas: true }));
 }
-/** A small round palette at the Pencil tip: tools on top, colors below. Pencil or finger picks. */
+/** A round palette around the Pencil tip, like Concepts: the tools on an inner ring, the
+ *  colours on an outer arc. The Pencil (hovering or touching) or a finger picks. */
 function pencilPalette(x, y) {
-  document.querySelectorAll('.pen-palette').forEach((p) => p.remove());
+  const open = document.querySelector('.pen-palette');
+  if (open) { open._close?.(); return; }
   navigator.vibrate?.(10);
-  const close = () => { pal.remove(); window.removeEventListener('pointerdown', away, true); };
-  const tool = (k, name, label) => el('button', { type: 'button', class: 'btn' + (Read.tool === k ? ' on' : ''), title: label, 'aria-label': label, html: icon(name), onclick: () => { applyTool({ tool: k }); close(); } });
+  const R1 = 58, R2 = 102, pad = R2 + 26;
+  x = Math.max(pad, Math.min(innerWidth - pad, x)); y = Math.max(pad, Math.min(innerHeight - pad, y));
+  const pal = el('div', { class: 'pen-palette', role: 'dialog', 'aria-label': 'Strumenti', style: { left: x + 'px', top: y + 'px' } });
+  const close = () => { pal.classList.add('out'); setTimeout(() => pal.remove(), 120); window.removeEventListener('pointerdown', away, true); };
+  pal._close = close;
+  const at = (node, r, deg) => { const a = (deg - 90) * Math.PI / 180; node.style.left = Math.cos(a) * r + 'px'; node.style.top = Math.sin(a) * r + 'px'; return node; };
+  const tools = [['pen', 'pen', 'Penna'], ['hl', 'hl', 'Evidenzia'], ['ul', 'underline', 'Sottolinea'], ['quote', 'quote', 'Citazione'], ['eraser', 'eraser', 'Gomma']];
+  tools.forEach(([k, name, label], i) => pal.append(at(el('button', { type: 'button', class: 'pp-tool' + (Read.tool === k ? ' on' : ''), title: label, 'aria-label': label, html: icon(name), onclick: () => { applyTool({ tool: k }); close(); } }), R1, -72 + i * 36)));
+  // Colours for what the tool uses: the pen's inks, or the highlighter's.
+  const hlTool = Read.tool === 'hl' || Read.tool === 'ul';
   const names = { ink: 'Nero', blue: 'Blu', red: 'Rosso', green: 'Verde', orange: 'Arancione' };
-  const pal = el('div', { class: 'pen-palette', role: 'dialog', 'aria-label': 'Strumenti' },
-    el('div', { class: 'fly-row' }, tool('pen', 'pen', 'Penna'), tool('hl', 'hl', 'Evidenzia'), tool('ul', 'underline', 'Sottolinea'), tool('eraser', 'eraser', 'Gomma')),
-    el('div', { class: 'fly-row' }, ...Object.keys(PEN_COLORS).map((k) => el('button', { type: 'button', class: 'swatch' + (Read.pen === k && Read.tool === 'pen' ? ' on' : ''), title: names[k] || k, 'aria-label': names[k] || k, style: { background: Notebook.colorOf(k) }, onclick: () => { applyTool({ tool: 'pen', pen: k }); close(); } }))));
+  const sw = hlTool ? Object.entries(COLORS).map(([k, c]) => [k, c.solid, c.name, () => applyTool({ color: k }), Read.color === k])
+    : Object.keys(PEN_COLORS).map((k) => [k, Notebook.colorOf(k), names[k] || k, () => applyTool({ tool: Read.tool === 'eraser' || Read.tool === 'quote' ? 'pen' : Read.tool, pen: k }), Read.pen === k]);
+  sw.forEach(([k, c, label, go, on], i) => pal.append(at(el('button', { type: 'button', class: 'pp-color' + (on ? ' on' : ''), title: label, 'aria-label': label, style: { background: c }, onclick: () => { go(); close(); } }), R2, 198 - (sw.length - 1) * 14 + i * 28)));
+  // Three sizes, next to the colours.
+  if (!hlTool) Object.entries(SIZES).forEach(([k, px], i) => pal.append(at(el('button', { type: 'button', class: 'pp-size' + (Read.size === k ? ' on' : ''), 'aria-label': ['Sottile', 'Medio', 'Spesso'][i], onclick: () => { applyTool({ size: k, tool: Read.tool === 'eraser' || Read.tool === 'quote' ? 'pen' : Read.tool }); close(); } }, el('span', { style: { width: px * 2 + 'px', height: px * 2 + 'px' } })), R2, 55 + i * 26)));
+  pal.append(el('div', { class: 'pp-center', style: { background: hlTool ? COLORS[Read.color]?.solid : Notebook.colorOf(Read.pen) } }));
   document.body.append(pal);
-  const w = pal.offsetWidth, h = pal.offsetHeight;
-  pal.style.left = Math.max(8, Math.min(innerWidth - w - 8, x - w / 2)) + 'px';
-  pal.style.top = (y - h - 24 > 8 ? y - h - 24 : Math.min(innerHeight - h - 8, y + 24)) + 'px';
   const away = (e) => { if (!pal.contains(e.target)) close(); };
   setTimeout(() => window.addEventListener('pointerdown', away, true), 0);
 }
+// Where the Pencil was last (hovering or touching), for gestures that come without a place.
+const LastPen = { x: innerWidth / 2, y: innerHeight / 2, t: 0 };
+window.addEventListener('pointermove', (e) => { if (e.pointerType === 'pen') { LastPen.x = e.clientX; LastPen.y = e.clientY; LastPen.t = performance.now(); } }, { capture: true, passive: true });
+// Squeeze or double tap in the iPad app ("mostra la tavolozza" in Settings): the round palette
+// opens at the Pencil tip instead of the bar's menu.
+window.addEventListener('appunti-pencil', (e) => {
+  const d = e.detail || {};
+  if (d.action !== 'showPalette' || !document.querySelector('.read-tools')) return;
+  e.preventDefault();
+  const x = typeof d.x === 'number' ? d.x : LastPen.x, y = typeof d.y === 'number' ? d.y : LastPen.y;
+  pencilPalette(x, y);
+});
 
 /** How many times a stroke winds around its own center, and its box. */
 function loopInfo(p) {
@@ -4308,14 +4344,14 @@ function bindReaderPen(scroller, api) {
       // A Pencil tap beside a quoted passage opens its note (the dot isn't kept).
       if (!cancel && isTap(cur.p, curInk.unitsPerPx())) { const sq = sideQuoteAt(e.clientX, e.clientY); if (sq) { PenHold.end(); curInk.remove(cur); cur = null; curInk = null; curPath = null; noteEditor({ ...sq }); return; } }
       // The quote tool: any line beside the text quotes the lines it spans; the line itself goes.
-      if (Read.tool === 'quote') { PenHold.end(); curInk.remove(cur); if (!cancel || cur.p.length > 6) sideNoteFrom('bracket', curInk, cur, false); cur = null; curInk = null; curPath = null; return; }
+      if (Read.tool === 'quote') { PenHold.end(); curInk.remove(cur); if (!cancel || cur.p.length > 6) sideNoteFrom(quoteKind(cur.p, curInk.unitsPerPx()), curInk, cur, false); cur = null; curInk = null; curPath = null; return; }
       // A circle around marks on the page turns them into a symbol, like in the margins.
       if (!cancel && scribbleErase(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
       if (!cancel && penUnderline(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
       const loops = !cancel && symbolLoops(curInk.all(), cur, curInk.unitsPerPx());
       PenHold.end();
       if (loops && pageSymbol(curInk, loops)) { cur = null; curInk = null; curPath = null; return; }
-      const kind = !cancel && sideMarkKind(cur.p, curInk.unitsPerPx());
+      const kind = !cancel && penMarkKind(cur.p, curInk.unitsPerPx());
       curInk.commit();
       Read.undo.push({ kind: 'ink', ink: curInk, s: cur });
       if (kind) sideNoteFrom(kind, curInk, cur, true);
