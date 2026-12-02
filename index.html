@@ -3690,7 +3690,7 @@ const AllInks = new Set();
 const HoverScribble = (() => {
   const all = [];
   const pts = all;
-  let n = 0;
+  let lastCheck = 0;
   const flash = (x, y) => { const f = el('div', { class: 'hold-ring erase-flash', style: { left: x + 'px', top: y + 'px' } }); document.body.append(f); setTimeout(() => f.remove(), 350); };
   // The Pencil hovers in from elsewhere: try the last 0.6 to 2 s alone, so the way there
   // doesn't count as part of the scribble.
@@ -3702,8 +3702,26 @@ const HoverScribble = (() => {
       if (sub.length === pts.length) return;
     }
   };
+  // A cheap test in screen px first: only a real zig-zag goes on to look at the strokes.
+  const zigzag = (pts) => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, len = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const q = pts[i]; x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]);
+      if (i) len += Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]);
+    }
+    const diag = Math.hypot(x1 - x0, y1 - y0);
+    if (diag < 8 || len < 3.5 * diag) return false;
+    const q = [pts[0]];
+    for (const p of pts) { const l = q[q.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) >= 4) q.push(p); }
+    let turns = 0, last = -9;
+    for (let i = 2; i < q.length - 2; i++) {
+      const ax = q[i][0] - q[i - 2][0], ay = q[i][1] - q[i - 2][1], bx = q[i + 2][0] - q[i][0], by = q[i + 2][1] - q[i][1];
+      if ((ax * bx + ay * by) / ((Math.hypot(ax, ay) * Math.hypot(bx, by)) || 1) < -0.3 && i - last > 2) { turns++; last = i; }
+    }
+    return turns >= 6;
+  };
   const tryErase = (pts) => {
-    if (pts.length < 10) return false;
+    if (pts.length < 10 || !zigzag(pts)) return false;
     let cx = 0, cy = 0; for (const q of pts) { cx += q[0]; cy += q[1]; } cx /= pts.length; cy /= pts.length;
     for (const ink of AllInks) {
       const r = ink.hostRect?.();
@@ -3726,7 +3744,8 @@ const HoverScribble = (() => {
       if (all.length && now - all[all.length - 1][2] > 300) all.length = 0;
       for (const ev of (e.getCoalescedEvents?.() || []).length ? e.getCoalescedEvents() : [e]) pts.push([ev.clientX, ev.clientY, now]);
       while (all.length && now - all[0][2] > 2000) all.shift();
-      if (++n % 3 === 0) check();
+      // Look at most ten times a second, never on every Pencil move.
+      if (now - lastCheck > 100) { lastCheck = now; check(); }
     },
     reset() { all.length = 0; },
   };
