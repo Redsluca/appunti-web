@@ -408,18 +408,24 @@ body.probing .bar, body.probing .chapbar, body.probing .page-mask, body.probing 
 body.immersive.tools-peek .read-tools { opacity: 1; pointer-events: auto; }
 .pen-palette { position: fixed; z-index: 95; width: 0; height: 0; animation: pp-in .14s ease-out; }
 .pen-palette.out { opacity: 0; transition: opacity .12s; }
-.pen-palette::before { content: ""; position: absolute; left: -128px; top: -128px; width: 256px; height: 256px; border-radius: 50%; background: color-mix(in srgb, var(--sheet) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 10px 36px rgba(0,0,0,.22); }
 .pen-palette > * { position: absolute; transform: translate(-50%, -50%); }
-.pp-ring { width: 152px; height: 152px; border-radius: 50%; border: 1px solid var(--line); pointer-events: none; }
-.pp-tool { width: 44px; height: 44px; border-radius: 50%; border: 0; background: transparent; color: var(--ink); display: grid; place-items: center; cursor: pointer; }
-.pp-tool svg { width: 22px; height: 22px; }
-.pp-tool.on { background: var(--ink); color: var(--sheet); }
-.pp-color { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--sheet); box-shadow: 0 0 0 1px rgba(0,0,0,.12); cursor: pointer; padding: 0; }
-.pp-color.on { box-shadow: 0 0 0 2px var(--ink); }
-.pp-size { width: 32px; height: 32px; border-radius: 50%; border: 0; background: transparent; display: grid; place-items: center; cursor: pointer; padding: 0; }
-.pp-size span { display: block; border-radius: 50%; background: var(--ink); }
-.pp-size.on { background: var(--line); }
-.pp-center { width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 3px var(--sheet), 0 0 0 4px rgba(0,0,0,.15); }
+/* Concepts-like wheel: a dark ring of tools, thin dark arcs carrying colours and sizes. */
+.pp-wheel, .pp-band { left: 0; top: 0; pointer-events: none; overflow: visible; filter: drop-shadow(0 8px 22px rgba(0,0,0,.28)); }
+.pp-disc { fill: rgba(30, 32, 38, .94); stroke: rgba(30, 32, 38, .94); stroke-width: .6; }
+.pp-lit { fill: rgba(255, 255, 255, .16); }
+.pp-sep { stroke: rgba(255, 255, 255, .08); stroke-width: 1; }
+.pp-band path { fill: none; stroke: rgba(30, 32, 38, .94); stroke-width: 42; stroke-linecap: round; }
+.pp-tool { width: 40px; height: 40px; border-radius: 50%; border: 0; background: transparent; color: rgba(255,255,255,.78); display: grid; place-items: center; cursor: pointer; transition: transform .12s, color .12s; }
+.pp-tool svg { width: 21px; height: 21px; }
+.pp-tool:active { transform: translate(-50%, -50%) scale(.9); }
+.pp-tool.on { color: #fff; }
+.pp-color { width: 26px; height: 26px; border-radius: 50%; border: 0; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.4); cursor: pointer; padding: 0; transition: transform .12s; }
+.pp-color.on { box-shadow: 0 0 0 2px rgba(30,32,38,.94), 0 0 0 4px #fff; }
+.pp-size { width: 30px; height: 30px; border-radius: 50%; border: 0; background: transparent; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.pp-size span { display: block; border-radius: 50%; background: rgba(255,255,255,.8); }
+.pp-size.on { background: rgba(255,255,255,.16); }
+.pp-hub { width: 44px; height: 44px; border-radius: 50%; background: var(--sheet); pointer-events: none; }
+.pp-center { border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.12); pointer-events: none; }
 @keyframes pp-in { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .hl.sidequote { background: transparent !important; pointer-events: none; }
 .page-mask { position: absolute; z-index: 4; background: var(--paper); pointer-events: none; }
@@ -4480,7 +4486,7 @@ function pencilPalette(x, y) {
   navigator.vibrate?.(10);
   // Two tidy rings: the tools all around the inner one, the colours over the top of the outer
   // one and the sizes along its bottom. The current choices are filled in.
-  const R1 = 52, R2 = 100, pad = R2 + 28;
+  const R1 = 54, R2 = 106, pad = R2 + 28;
   x = Math.max(pad, Math.min(innerWidth - pad, x)); y = Math.max(pad, Math.min(innerHeight - pad, y));
   const pal = el('div', { class: 'pen-palette', role: 'dialog', 'aria-label': 'Strumenti', style: { left: x + 'px', top: y + 'px' } });
   const close = () => { pal.classList.add('out'); setTimeout(() => pal.remove(), 120); window.removeEventListener('pointerdown', away, true); };
@@ -4491,6 +4497,16 @@ function pencilPalette(x, y) {
     ? [['pen', 'tPen', 'Penna'], ['pencil', 'tPencil', 'Matita'], ['hl', 'tMarker', 'Evidenziatore'], ['eraser', 'tEraser', 'Gomma'], ['lasso', 'lasso', 'Lazo']]
     : [['pen', 'tPen', 'Penna'], ['pencil', 'tPencil', 'Matita'], ['hl', 'tMarker', 'Evidenzia'], ['ul', 'tUnder', 'Sottolinea'], ['quote', 'tQuote', 'Citazione'], ['eraser', 'tEraser', 'Gomma'], ['lens', 'lens', 'Lente']];
   const step = 360 / tools.length;
+  // A dark wheel like Concepts: the tools sit in its sectors, the one in use is lit.
+  const RO = 80, RI = 28, pt = (r, deg) => { const a = (deg - 90) * Math.PI / 180; return [(Math.cos(a) * r).toFixed(1), (Math.sin(a) * r).toFixed(1)]; };
+  const sector = (a0, a1, ro, ri) => { const [x0, y0] = pt(ro, a0), [x1, y1] = pt(ro, a1), [x2, y2] = pt(ri, a1), [x3, y3] = pt(ri, a0), lg = a1 - a0 > 180 ? 1 : 0; return `M${x0} ${y0}A${ro} ${ro} 0 ${lg} 1 ${x1} ${y1}L${x2} ${y2}A${ri} ${ri} 0 ${lg} 0 ${x3} ${y3}Z`; };
+  const onIdx = tools.findIndex(([k]) => (k === 'lens' ? false : Read.tool === k));
+  const sv = (tag, at) => { const n = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(at)) n.setAttribute(k, v); return n; };
+  const wheel = sv('svg', { class: 'pp-wheel', style: `width:${2 * RO + 4}px;height:${2 * RO + 4}px`, width: 2 * RO + 4, height: 2 * RO + 4, viewBox: `${-RO - 2} ${-RO - 2} ${2 * RO + 4} ${2 * RO + 4}`, 'aria-hidden': 'true' });
+  wheel.append(sv('path', { class: 'pp-disc', d: sector(0, 180, RO, RI) }), sv('path', { class: 'pp-disc', d: sector(180, 360, RO, RI) }));
+  if (onIdx >= 0) wheel.append(sv('path', { class: 'pp-lit', d: sector(onIdx * step - step / 2 + 1.5, onIdx * step + step / 2 - 1.5, RO - 3, RI + 3) }));
+  tools.forEach((_, i) => { const [ax, ay] = pt(RI + 6, i * step + step / 2), [bx, by] = pt(RO - 6, i * step + step / 2); wheel.append(sv('line', { class: 'pp-sep', x1: ax, y1: ay, x2: bx, y2: by })); });
+  pal.append(wheel);
   tools.forEach(([k, name, label], i) => pal.append(at(el('button', { type: 'button', class: 'pp-tool' + ((k === 'lens' ? Lens.on : Read.tool === k) ? ' on' : ''), title: label, 'aria-label': label, html: icon(name), onclick: () => { close(); if (k === 'lens') { Lens.toggle(); document.querySelector('.read-tools [aria-label="Lente"]')?.classList.toggle('on', Lens.on); } else applyTool({ tool: k }); } }), R1, i * step)));
   const hlTool = Read.tool === 'hl' || Read.tool === 'ul';
   const inkTool = Read.tool === 'pen' || Read.tool === 'pencil' ? Read.tool : 'pen';
@@ -4501,10 +4517,15 @@ function pencilPalette(x, y) {
     for (const c of RecentColors.get().slice(0, 2)) sw.push([c, c, 'Colore ' + c, () => applyTool({ tool: inkTool, pen: c }), Read.pen === c]);
     sw.push(['all', rainbow, 'Tutti i colori', () => colorPicker(Notebook.colorOf(Read.pen), (c) => applyTool({ tool: inkTool, pen: c }), 'Colore della penna'), false]);
   }
-  const cs = 24; // degrees between colours, centred on the top
+  const cs = 22; // degrees between colours, centred on the top
+  const band = (a0, a1) => { const b = sv('svg', { class: 'pp-band', style: `width:${2 * R2 + 44}px;height:${2 * R2 + 44}px`, width: 2 * R2 + 44, height: 2 * R2 + 44, viewBox: `${-R2 - 22} ${-R2 - 22} ${2 * R2 + 44} ${2 * R2 + 44}`, 'aria-hidden': 'true' }); const [x0, y0] = pt(R2, a0), [x1, y1] = pt(R2, a1); b.append(sv('path', { d: `M${x0} ${y0}A${R2} ${R2} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}` })); return b; };
+  pal.append(band(-((sw.length - 1) * cs) / 2, ((sw.length - 1) * cs) / 2));
+  if (!hlTool) pal.append(band(180 - 28, 180 + 28));
   sw.forEach(([k, c, label, go, on], i) => pal.append(at(el('button', { type: 'button', class: 'pp-color' + (on ? ' on' : ''), title: label, 'aria-label': label, style: { background: c }, onclick: () => { go(); close(); } }), R2, -((sw.length - 1) * cs) / 2 + i * cs)));
   if (!hlTool) Object.entries(SIZES).forEach(([k, px], i) => pal.append(at(el('button', { type: 'button', class: 'pp-size' + (Read.size === k ? ' on' : ''), title: ['Sottile', 'Medio', 'Spesso'][i], 'aria-label': ['Sottile', 'Medio', 'Spesso'][i], onclick: () => { applyTool({ size: k, tool: inkTool }); close(); } }, el('span', { style: { width: px * 2 + 'px', height: px * 2 + 'px' } })), R2, 180 - (i - 1) * 28)));
-  pal.append(el('div', { class: 'pp-ring' }), el('div', { class: 'pp-center', style: { background: hlTool ? COLORS[Read.color]?.solid : Notebook.colorOf(Read.pen) } }));
+  const cd = hlTool ? 16 : Math.max(8, (SIZES[Read.size] || 3.5) * 3.2);
+  pal.append(el('div', { class: 'pp-hub' }));
+  pal.append(el('div', { class: 'pp-center', style: { width: cd + 'px', height: cd + 'px', background: hlTool ? COLORS[Read.color]?.solid : Notebook.colorOf(Read.pen) } }));
   document.body.append(pal);
   const away = (e) => { if (!pal.contains(e.target)) close(); };
   setTimeout(() => window.addEventListener('pointerdown', away, true), 0);
@@ -6928,7 +6949,7 @@ function dictCtl(render) {
   } });
   return el('div', { class: 'segs' }, b);
 }
-const APP_VERSION = 63;
+const APP_VERSION = 64;
 function settingsSheet() {
   modal((box, close) => {
     box.classList.add('settings-modal');
