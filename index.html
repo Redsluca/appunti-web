@@ -60,17 +60,23 @@ html:root[data-style="giardino"] {
 [data-style="giardino"] .lib-bar h1 { font-weight: 800; font-size: 32px; }
 [data-style="giardino"] .btn { border-radius: 14px; }
 [data-style="giardino"] .btn.primary { background: var(--ink); color: #fff; border-radius: 999px; }
-[data-style="giardino"] .flow-row { background: var(--sheet); border-radius: 28px; box-shadow: 0 6px 0 #f3e3cd; margin-top: 12px; margin-bottom: 12px; }
+/* The page: a white sheet with round corners, floating on the cream. */
+[data-style="giardino"] body.reading .pane > .scroller { margin: 8px 12px 14px; border-radius: 28px; background: var(--sheet); box-shadow: 0 6px 0 #f3e3cd; clip-path: inset(0 round 28px); }
+[data-style="giardino"] body.reading .page-mask { background: var(--sheet); }
 [data-style="giardino"] .cover { border-radius: 18px; box-shadow: 0 5px 0 rgba(0,0,0,.06); }
-[data-style="giardino"] .read-tools { border-radius: 26px; padding: 8px 6px; gap: 6px; box-shadow: 0 6px 0 #f0dfc8, 0 10px 30px rgba(120,80,40,.12); }
-[data-style="giardino"] .read-tools .tool { border-radius: 14px; }
-[data-style="giardino"] .read-tools .tool:nth-of-type(6n+1) { background: #fdd5cf; }
-[data-style="giardino"] .read-tools .tool:nth-of-type(6n+2) { background: #fde7a8; }
-[data-style="giardino"] .read-tools .tool:nth-of-type(6n+3) { background: #c9f0dc; }
-[data-style="giardino"] .read-tools .tool:nth-of-type(6n+4) { background: #e2dafc; }
-[data-style="giardino"] .read-tools .tool:nth-of-type(6n+5) { background: #d3e8fc; }
-[data-style="giardino"] .read-tools .tool:nth-of-type(6n) { background: #fcdcea; }
-[data-style="giardino"] .read-tools .tool.on { box-shadow: 0 0 0 2.5px var(--ink); }
+[data-style="giardino"] .read-tools { border-radius: 26px; padding: 8px 6px; gap: 6px; background: #fff8ee; border: 1.5px solid #f1e3cf; box-shadow: 0 5px 0 #f0dfc8; }
+[data-style="giardino"] .read-tools .tool { border-radius: 14px; transition: transform .12s ease, box-shadow .12s ease; }
+[data-style="giardino"] .read-tools .tool:nth-of-type(6n+1) { background: #fde3de; }
+[data-style="giardino"] .read-tools .tool:nth-of-type(6n+2) { background: #fdf0c8; }
+[data-style="giardino"] .read-tools .tool:nth-of-type(6n+3) { background: #dcf5e7; }
+[data-style="giardino"] .read-tools .tool:nth-of-type(6n+4) { background: #ebe5fd; }
+[data-style="giardino"] .read-tools .tool:nth-of-type(6n+5) { background: #e0eefd; }
+[data-style="giardino"] .read-tools .tool:nth-of-type(6n) { background: #fde6f0; }
+/* The tool in use: a soft coral ring and a little lift, no black. */
+[data-style="giardino"] .read-tools .tool.on { background: #fff; box-shadow: 0 0 0 2px #f2a79e, 0 3px 0 #f0cfc8; transform: translateY(-1px); color: var(--ink); }
+[data-style="giardino"] .read-tools .sep { background: #f1e3cf; }
+[data-style="giardino"] .tool-fly { background: #fff8ee; border: 1.5px solid #f1e3cf; border-radius: 20px; box-shadow: 0 5px 0 #f0dfc8, 0 10px 30px rgba(120,80,40,.1); }
+[data-style="giardino"] .chapbar select { background: #fff8ee; border-color: #f1e3cf; border-radius: 999px; }
 [data-style="giardino"] .side { background: var(--paper); border-left: 0; }
 [data-style="giardino"] .note { margin: 10px 12px; border: 0; border-radius: 18px; padding: 14px 16px; box-shadow: 0 4px 0 rgba(0,0,0,.05); transform: rotate(-.6deg); }
 [data-style="giardino"] .note:nth-child(4n+1) { background: #fde7a8; }
@@ -7210,7 +7216,7 @@ function reloadApp() {
   toast('Ricarico…');
   setTimeout(() => location.reload(), 600);
 }
-const APP_VERSION = 79;
+const APP_VERSION = 80;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
