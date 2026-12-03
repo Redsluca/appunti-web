@@ -4734,6 +4734,7 @@ function bindReaderPen(scroller, api) {
   let tt = null, drawId = null;
   const zoomedIn = () => scroller.scrollWidth > scroller.clientWidth + 2;
   const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1;
+  let pinchTail = false; // fingers left down after a pinch: they don't scroll
   scroller.addEventListener('touchstart', (e) => {
     if (e.target.closest?.('.overview, .read-tools')) return;
     if ([...e.touches].some((t) => t.touchType === 'stylus')) { if (e.cancelable) e.preventDefault(); return; }
@@ -4759,6 +4760,7 @@ function bindReaderPen(scroller, api) {
       api.pinch.move(pinch.s, pinch.cx, pinch.cy);
       return;
     }
+    if (pinchTail) { if (e.cancelable) e.preventDefault(); return; }
     // The palm resting while the Pencil writes, the finger extending a selection, or reading by pages: no scrolling.
     if (e.cancelable && (penActive || mode === 'fsel' || mode === 'draw' || mode === 'mark' || mode === 'erase' || (scroller.paged && !zoomedIn()))) e.preventDefault();
     if (tt && !tt.moved && e.touches.length === 1 && Math.hypot(e.touches[0].clientX - tt.x, e.touches[0].clientY - tt.y) > 8) { tt.moved = true; if (!tt.top) Chrome.hide(); }
@@ -4769,6 +4771,17 @@ function bindReaderPen(scroller, api) {
       mode = null; Read.suppressClick = Date.now() + 400;
       api.pinch.end(e.type === 'touchcancel' ? 1 : pinch.s, pinch.cx, pinch.cy);
       pinch = null;
+      // iPadOS may still be gliding from the first finger's scroll: stop it, so the page stays
+      // exactly where the fingers left it. The finger still down doesn't scroll either.
+      const sl = scroller.scrollLeft, st = scroller.scrollTop;
+      scroller.style.overflow = 'hidden';
+      requestAnimationFrame(() => { scroller.style.overflow = ''; scroller.scrollLeft = sl; scroller.scrollTop = st; });
+      pinchTail = e.touches.length > 0;
+      return;
+    }
+    if (pinchTail) {
+      if (!e.touches.length) pinchTail = false;
+      tt = null;
       return;
     }
     if (e.touches.length || !tt) return;
@@ -6971,7 +6984,7 @@ function dictCtl(render) {
   } });
   return el('div', { class: 'segs' }, b);
 }
-const APP_VERSION = 65;
+const APP_VERSION = 66;
 function settingsSheet() {
   modal((box, close) => {
     box.classList.add('settings-modal');
