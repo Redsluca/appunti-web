@@ -87,7 +87,8 @@ html:root[data-style="giardino"] {
 [data-style="giardino"] .cover .gen[data-p="4"] { background: #CDE8FF !important; }
 [data-style="giardino"] .cover .gen[data-p="5"] { background: #FFD9EC !important; }
 /* Room above the chapter's title for the floating chapter bar. */
-[data-style="giardino"] .flow-zoom { padding-top: 58px; }
+[data-style="giardino"] .flow-zoom { padding-top: 0; }
+[data-style="giardino"] body.reading .flow { padding-top: 96px; }
 /* The visible height, not the layout viewport: the page's bottom corners stay on screen. */
 [data-style="giardino"] body.reading .app { height: 100dvh; }
 /* The colour lines under the tool icons blend with the pastels: the dot at the bottom says it. */
@@ -161,6 +162,54 @@ html:root[data-style="notte"] {
 [data-style="notte"] .btn.primary { color: #15171c; }
 /* Toolbar icons in a soft anthracite rather than black (the dark style keeps its light icons). */
 html:not([data-style="notte"]) .read-tools, html:not([data-style="notte"]) .tool-fly { color: #4a4d57; }
+/* ===== Revisione grafica v90 (Emily) ===== */
+/* Tools: no colour lines under the icons; the dot at the bottom says the colour, and it is bigger. */
+.read-tools .tool-tip { display: none; }
+.read-tools .style-dot { min-width: 14px; min-height: 14px; }
+/* The chapter row reads as part of the bar: one tone, one border at the bottom, a soft field for the chapter. */
+body.reading .pane > .chapbar select { border: 0; background: var(--paper); border-radius: 10px; height: 34px; }
+/* Dialog veils */
+.scrim { background: rgba(10, 12, 20, .28); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+[data-style="carta"] .scrim { background: rgba(60, 40, 20, .22); }
+[data-style="notte"] .scrim { background: rgba(0, 0, 0, .5); }
+/* Generated covers: a palette for each style. */
+.cover .gen[data-p="0"] { background: linear-gradient(160deg, #3E5BA9, #34508f) !important; }
+.cover .gen[data-p="1"] { background: linear-gradient(160deg, #5C6B8A, #505d79) !important; }
+.cover .gen[data-p="2"] { background: linear-gradient(160deg, #2F7F86, #296f76) !important; }
+.cover .gen[data-p="3"] { background: linear-gradient(160deg, #7A5BA6, #6b5092) !important; }
+.cover .gen[data-p="4"] { background: linear-gradient(160deg, #B4574F, #9e4c45) !important; }
+.cover .gen[data-p="5"] { background: linear-gradient(160deg, #4A6A9A, #415d87) !important; }
+[data-style="carta"] .cover .gen { color: #FBF8F1; }
+[data-style="carta"] .cover .gen[data-p="0"] { background: #A65A3A !important; }
+[data-style="carta"] .cover .gen[data-p="1"] { background: #7C8B6A !important; }
+[data-style="carta"] .cover .gen[data-p="2"] { background: #3F4E66 !important; }
+[data-style="carta"] .cover .gen[data-p="3"] { background: #B88A3E !important; }
+[data-style="carta"] .cover .gen[data-p="4"] { background: #7A3B3B !important; }
+[data-style="carta"] .cover .gen[data-p="5"] { background: #8a6a4e !important; }
+[data-style="notte"] .cover .gen { color: #E8E2D4; }
+[data-style="notte"] .cover .gen[data-p="0"] { background: #3A4A6B !important; }
+[data-style="notte"] .cover .gen[data-p="1"] { background: #4B5D4A !important; }
+[data-style="notte"] .cover .gen[data-p="2"] { background: #6B4A3A !important; }
+[data-style="notte"] .cover .gen[data-p="3"] { background: #4A3F66 !important; }
+[data-style="notte"] .cover .gen[data-p="4"] { background: #2F5A5E !important; }
+[data-style="notte"] .cover .gen[data-p="5"] { background: #5a4a3a !important; }
+/* Giardino: the sheet leaves room for the toolbar on its side; the page number sits inside the sheet. */
+[data-style="giardino"] body.reading .pane:has(> .read-tools:not(.right))::before { left: max(72px, env(safe-area-inset-left, 0px)); }
+[data-style="giardino"] body.reading .pane:has(> .read-tools.right)::before { right: max(72px, env(safe-area-inset-right, 0px)); }
+[data-style="giardino"] body.reading .page-badge { bottom: calc(40px + env(safe-area-inset-bottom, 0px)); box-shadow: none; background: var(--paper); }
+/* Classico: the tool in use stands out. */
+html:not([data-style]) .read-tools .tool.on, [data-style="classico"] .read-tools .tool.on { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 35%, transparent); }
+html:not([data-style]) body.reading .side .note, [data-style="classico"] body.reading .side .note { margin: 8px 12px; border: 1px solid var(--line); border-radius: 12px; }
+/* Carta: small interface text in a sans, so it is not cramped; softer inactive icons; a real title. */
+[data-style="carta"] :is(.note .loc, .small, .seg, .set-row .small, .settings-modal h4, .note .meta) { font-family: "Inter", sans-serif; }
+[data-style="carta"] .modal h3 { font-size: 22px; font-weight: 600; }
+[data-style="carta"] .read-tools, [data-style="carta"] .tool-fly { color: #5a4f42; }
+/* Notte */
+[data-style="notte"] body.reading .pane > .chapbar select { background: #262a33; color: #e8e2d4; }
+[data-style="notte"] .modal { border: 1px solid #2f333d; }
+[data-style="notte"] .page-badge { background: #262a33; color: #9aa0ad; }
+[data-style="notte"] .side .note.on, [data-style="notte"] .side .note:focus-within { background: #20232b; }
+[data-style="notte"] .pdf-page .hl-layer { mix-blend-mode: normal; }
 /* Guida ai gesti */
 .gesture-modal { --g-text: color-mix(in srgb, var(--ink) 14%, transparent); --g-ink: var(--ink); --g-acc: #e9776b; --g-hl: rgba(255, 222, 110, .55); --g-finger: color-mix(in srgb, var(--accent) 22%, var(--sheet)); --g-line: var(--line); --g-wheel: var(--paper); }
 .g-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
@@ -398,7 +447,7 @@ blockquote.cloze { line-height: 1.9; }
 .symbol { display: grid; place-items: center; z-index: 4; }
 /* The Pencil held over something you can tap: it grows a little. */
 .symbol, .cv-card, .para-sym { transition: transform .15s ease, box-shadow .15s ease; }
-.para-sym.pen-hover { transform: scale(1.22); }
+.para-sym.pen-hover { transform: scale(1.22); opacity: 1; }
 /* A symbol stays exactly as written: the Pencil over it only darkens it a little. */
 .symbol.pen-hover svg { filter: brightness(.8); }
 .cv-card.pen-hover { transform: scale(1.04); box-shadow: 0 6px 18px rgba(0,0,0,.18); }
@@ -528,7 +577,8 @@ body.immersive .page-badge, body.immersive .read-tools { opacity: 0; pointer-eve
 body.immersive .zoom-badge { opacity: .75; }
 .epub-pages { pointer-events: none; left: 50%; right: auto; transform: translateX(-50%); white-space: nowrap; }
 body.immersive .epub-pages { opacity: .7; }
-body.reading .flow { padding-top: 60px; }
+/* Room for the top band (bar + chapters), so the chapter title is never under it. */
+body.reading .flow { padding-top: 112px; }
 /* The side panel starts below the floating top bar (beside the page, not under it) */
 body.reading .reader > .side { padding-top: 53px; }
 @media (orientation: portrait) and (min-width: 600px) { body.reading .reader > .side { padding-top: 0; } }
@@ -669,7 +719,7 @@ label.btn { cursor: pointer; }
 .review-item .a { font-size: 13px; color: var(--muted); }
 .review-modal .review-q { font-size: 20px; line-height: 1.35; }
 .review-answer blockquote { margin: 12px 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 6px; }
-.para-sym { display: inline-block; width: 18px; height: 18px; margin: 0 0 0 6px; padding: 0; border: 0; border-radius: 5px; background: transparent; vertical-align: middle; cursor: pointer; opacity: .38; text-indent: 0; line-height: 0; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.para-sym { display: inline-block; width: 18px; height: 18px; margin: 0 0 0 6px; padding: 0; border: 0; border-radius: 5px; background: transparent; vertical-align: middle; cursor: pointer; opacity: .2; text-indent: 0; line-height: 0; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 /* Three short lines, like a summary: grey and faint until written, then in the app's blue. */
 .para-sym::before { content: ''; display: block; width: 12px; height: 9px; margin: 4.5px auto 0; background: linear-gradient(var(--muted, #8a8f99), var(--muted, #8a8f99)) 0 0 / 12px 1.6px no-repeat, linear-gradient(var(--muted, #8a8f99), var(--muted, #8a8f99)) 0 3.7px / 12px 1.6px no-repeat, linear-gradient(var(--muted, #8a8f99), var(--muted, #8a8f99)) 0 7.4px / 7px 1.6px no-repeat; }
 .para-sym:hover { opacity: .8; }
@@ -7336,7 +7386,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 89;
+const APP_VERSION = 90;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
@@ -7350,10 +7400,14 @@ function setStyle(id) {
 }
 // Giardino has its own softer highlighter pastels and coral symbols.
 const COLORS_BASE = JSON.parse(JSON.stringify(COLORS));
+const NIGHT_HL = { yellow: 'rgba(242, 177, 82, .26)', green: 'rgba(120, 200, 140, .22)', blue: 'rgba(120, 170, 255, .24)', pink: 'rgba(255, 130, 170, .22)', purple: 'rgba(180, 150, 255, .24)', magenta: 'rgba(236, 132, 214, .22)' };
 const GARDEN = { yellow: '#FFE7A3', green: '#C9F2DD', blue: '#CDE8FF', pink: '#FFD3C9', purple: '#DCD3FF', magenta: '#FFD9EC' };
 function stylePalette(id) {
   for (const k of Object.keys(COLORS_BASE)) Object.assign(COLORS[k], COLORS_BASE[k]);
   if (id === 'giardino') for (const [k, c] of Object.entries(GARDEN)) Object.assign(COLORS[k], { solid: c, css: c + 'D9' });
+  // Night: lighter veils, so the colours stay clear on the dark page instead of going muddy.
+  if (id === 'notte') for (const [k, c] of Object.entries(NIGHT_HL)) COLORS[k].css = c;
+  if (id === 'carta') COLORS.yellow.css = 'rgba(240, 200, 90, .38)';
   const r = document.documentElement.style;
   if (id === 'giardino' && ['#e5776f', '#1b1f2a'].includes(SYM_COLOR.toLowerCase())) r.setProperty('--sym', '#e9776b');
   else r.setProperty('--sym', SYM_COLOR);
@@ -7367,7 +7421,7 @@ function settingsSheet() {
     const seg = (items, cur, set) => el('div', { class: 'segs' }, ...items.map(([v, label]) => el('button', { type: 'button', class: 'seg' + (v === cur ? ' on' : ''), 'aria-pressed': String(v === cur), text: label, onclick: () => { set(v); render(); } })));
     const row = (label, ctl, sub) => el('div', { class: 'set-row' }, el('div', { class: 'set-l' }, el('span', { text: label }), sub ? el('span', { class: 'small', text: sub }) : null), ctl);
     const render = () => {
-      const symSw = curStyle === 'giardino' ? ['#e9776b', '#f2a65a', '#7fcfa2', '#8fb8ee', '#b8a4f2', '#f29bc4'] : ['#e5776f', '#f2a65a', '#7fb685', '#6f9ceb', '#b38fd6', '#1b1f2a'];
+      const symSw = curStyle === 'giardino' ? ['#e9776b', '#f2a65a', '#7fcfa2', '#8fb8ee', '#b8a4f2', '#f29bc4'] : ['#e5776f', '#f2a65a', '#7fb685', '#6f9ceb', '#b38fd6', curStyle === 'notte' ? '#e8e2d4' : '#1b1f2a'];
       box.replaceChildren(el('h3', { text: 'Impostazioni' }),
         el('h4', { text: 'Simboli e citazioni' }),
         row('Colore', el('div', { class: 'set-sw' }, ...symSw.map((c) => el('button', { type: 'button', class: 'swatch' + (SYM_COLOR.toLowerCase() === c ? ' on' : ''), 'aria-label': 'Colore ' + c, style: { background: c }, onclick: () => { setSymColor(c); render(); } })),
