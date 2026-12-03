@@ -2361,8 +2361,10 @@ const Notebook = {
     }
     // Same pen look as everywhere else: a smooth, pressure-shaped outline.
     let c = OUTLINES.get(s);
-    if (!c || c.n !== p.length) { c = { n: p.length, path: new Path2D(inkOutline(p, s.w)) }; OUTLINES.set(s, c); }
-    ctx.fillStyle = color;
+    const pc = s.m === 'pc';
+    if (!c || c.n !== p.length) { c = { n: p.length, path: new Path2D(inkOutline(p, s.w, pc ? pencilCurve : undefined)) }; OUTLINES.set(s, c); }
+    ctx.fillStyle = pc ? Grain.pattern(ctx, Grain.color(s.c), PENCIL_GRAIN, 0, 0) : color;
+    if (pc) { ctx.save(); ctx.globalAlpha = pencilAlpha(p); ctx.translate(dx, dy); ctx.fill(c.path); ctx.restore(); return; }
     if (dx || dy) { ctx.save(); ctx.translate(dx, dy); ctx.fill(c.path); ctx.restore(); } else ctx.fill(c.path);
   },
   redraw() {
@@ -2731,8 +2733,73 @@ function strokePath(p, dx = 0, dy = 0) {
 
 /** Pressure to width: steady like a fine pen (Concepts-like), light touches only a little thinner. */
 const pressureCurve = (pr) => 0.6 + 0.55 * Math.pow((pr || 50) / 100, 0.8);
+/** The pencil follows pressure more, like graphite: a light touch is thin and pale. */
+const pencilCurve = (pr) => 0.42 + 0.78 * Math.pow((pr || 50) / 100, 0.9);
+/** How dark a pencil stroke is, from how hard it was pressed on average. */
+function pencilAlpha(p) { let s = 0, n = 0; for (let i = 2; i < p.length; i += 3) { s += p[i] || 50; n++; } return +(0.7 + 0.3 * Math.min(1, (n ? s / n : 50) / 70)).toFixed(2); }
+// ---------- Pencil grain ----------
+// A pencil stroke is filled with a paper-grain texture (graphite catching on the paper's tooth),
+// the same tile on the page, in the margins, in the notebook and while writing.
+const PENCIL_GRAIN = 80; // tile size in ink units (about 50 px on a page: grains of half a pixel)
+const Grain = {
+  tiles: new Map(), ids: new Map(), defs: null,
+  /** Graphite for black, the pencil colours otherwise. */
+  color(c) {
+    if (c !== 'ink' && PEN_COLORS[c]) return PEN_COLORS[c];
+    const ink = inkColor().replace('#', ''); const v = parseInt(ink.length === 3 ? ink.replace(/./g, '$&$&') : ink, 16);
+    return ((v >> 16) + ((v >> 8) & 255) + (v & 255)) / 3 > 128 ? '#c9ccd2' : '#3c4047';
+  },
+  tile(color) {
+    if (this.tiles.has(color)) return this.tiles.get(color);
+    const N = 96, c = document.createElement('canvas'); c.width = c.height = N;
+    const ctx = c.getContext('2d');
+    // Paper tooth: coarse noise, smoothed by scaling a small random image up.
+    const s = document.createElement('canvas'); s.width = s.height = 24;
+    const sx = s.getContext('2d'), sd = sx.createImageData(24, 24);
+    for (let i = 0; i < sd.data.length; i += 4) { sd.data[i + 3] = 255 * Math.random(); }
+    sx.putImageData(sd, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    for (const [dx, dy] of [[0, 0], [-N, 0], [0, -N], [-N, -N]]) ctx.drawImage(s, dx, dy, N * 2, N * 2); // wraps
+    const lf = ctx.getImageData(0, 0, N, N).data;
+    const out = ctx.createImageData(N, N), d = out.data;
+    const v = parseInt(color.slice(1), 16), r = v >> 16, g = (v >> 8) & 255, b = v & 255;
+    for (let i = 0; i < d.length; i += 4) {
+      const hf = Math.random(), low = lf[i + 3] / 255;
+      let a = Math.pow(0.5 * low + 0.5 * hf, 1.5) * 1.35;
+      if (hf < 0.2) a *= 0.15; // specks of paper showing through
+      d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = Math.round(255 * Math.min(1, a));
+    }
+    ctx.putImageData(out, 0, 0);
+    this.tiles.set(color, c);
+    return c;
+  },
+  /** An SVG pattern (shared by every drawing on the page) for this colour: returns url(#…). */
+  fill(color) {
+    let id = this.ids.get(color);
+    if (!id) {
+      if (!this.defs) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.setAttribute('aria-hidden', 'true'); svg.style.position = 'absolute';
+        this.defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs'); svg.append(this.defs); document.body.append(svg);
+      }
+      id = 'pcg' + this.ids.size;
+      const pat = document.createElementNS('http://www.w3.org/2000/svg', 'pattern');
+      pat.setAttribute('id', id); pat.setAttribute('patternUnits', 'userSpaceOnUse'); pat.setAttribute('width', PENCIL_GRAIN); pat.setAttribute('height', PENCIL_GRAIN);
+      const img = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+      img.setAttribute('href', this.tile(color).toDataURL()); img.setAttribute('width', PENCIL_GRAIN); img.setAttribute('height', PENCIL_GRAIN); img.setAttribute('preserveAspectRatio', 'none');
+      pat.append(img); this.defs.append(pat); this.ids.set(color, id);
+    }
+    return `url(#${id})`;
+  },
+  /** A canvas pattern: tilePx = tile size on screen, origin = where the drawing's (0,0) is. */
+  pattern(ctx, color, tilePx, ox = 0, oy = 0) {
+    const pt = ctx.createPattern(this.tile(color), 'repeat');
+    pt.setTransform?.(new DOMMatrix().translate(ox, oy).scale(tilePx / 96));
+    return pt;
+  },
+};
 /** Outline of a pen stroke whose width follows the Pencil's pressure (filled, like real ink). */
-function inkGeom(p0, w) {
+function inkGeom(p0, w, curve = pressureCurve) {
   // Smooth the line (two light passes over positions and pressure) so small hand
   // tremors and sensor jitter don't show, then build a pressure-shaped outline with
   // thin, rounded ends like a real pen.
@@ -2747,7 +2814,6 @@ function inkGeom(p0, w) {
   }
   const n = p.length / 3;
   // Pressure curve: light touches stay thin, firm ones fill out smoothly.
-  const curve = pressureCurve;
   // The ends taper a little, like a real pen.
   const taperN = Math.min(6, Math.floor(n / 3));
   const rad = (i) => {
@@ -2769,8 +2835,8 @@ function inkGeom(p0, w) {
   }
   return { L, R, re: rad(n - 1), r0: rad(0), e: [p[(n - 1) * 3], p[(n - 1) * 3 + 1]], s: [p[0], p[1]] };
 }
-function inkOutline(p0, w) {
-  const g = inkGeom(p0, w);
+function inkOutline(p0, w, curve) {
+  const g = inkGeom(p0, w, curve);
   if (g.dot) { const [x, y, r] = g.dot; return `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`; }
   const { L, R, re, r0 } = g;
   const f = (v) => Math.round(v * 10) / 10;
@@ -2786,8 +2852,8 @@ function inkOutline(p0, w) {
     `A${f(r0)} ${f(r0)} 0 0 1 ${f(L[0][0])} ${f(L[0][1])}Z`;
 }
 /** The same shape as inkOutline, traced straight onto a canvas (no string to parse: fast while writing). */
-function inkTrace(ctx, p0, w) {
-  const g = inkGeom(p0, w);
+function inkTrace(ctx, p0, w, curve) {
+  const g = inkGeom(p0, w, curve);
   ctx.beginPath();
   if (g.dot) { ctx.arc(g.dot[0], g.dot[1], g.dot[2], 0, Math.PI * 2); return; }
   const { L, R, re, r0, e, s } = g;
@@ -2925,7 +2991,15 @@ const LiveInk = {
       const cx0 = Math.min(bb[0], pb[0]), cy0 = Math.min(bb[1], pb[1]);
       ctx.clearRect(cx0, cy0, Math.max(bb[0] + bb[2], pb[0] + pb[2]) - cx0, Math.max(bb[1] + bb[3], pb[1] + pb[3]) - cy0);
       this.bb = bb;
-      if (flat.length) { ctx.fillStyle = this.opt.color; ctx.globalAlpha = this.opt.pencil ? PENCIL_ALPHA : 1; inkTrace(ctx, flat, this.opt.width); ctx.fill(); ctx.globalAlpha = 1; }
+      if (flat.length) {
+        if (this.opt.pencil) {
+          const o = this.opt.origin || [0, 0];
+          ctx.fillStyle = Grain.pattern(ctx, Grain.color(this.opt.pencil), this.opt.grainPx || 25, o[0], o[1]);
+          ctx.globalAlpha = pencilAlpha(flat);
+          inkTrace(ctx, flat, this.opt.width, pencilCurve);
+        } else { ctx.fillStyle = this.opt.color; inkTrace(ctx, flat, this.opt.width); }
+        ctx.fill(); ctx.globalAlpha = 1;
+      }
     }
     pctx.clearRect(0, 0, this.pcv.width, this.pcv.height);
   },
@@ -2955,8 +3029,6 @@ const LiveInk = {
 };
 
 const SVG_OUTLINES = new WeakMap();
-/** The pencil: thinner, see-through graphite. */
-const PENCIL_ALPHA = 0.62;
 /** Draws a stroke into an SVG path: pressure-sensitive ink for the pen, flat for the highlighter. */
 function paintStroke(path, s) {
   if (s.t === 'hl') {
@@ -2970,11 +3042,12 @@ function paintStroke(path, s) {
   } else {
     // The outline is cached per stroke: redrawing a page (erasing, undo) doesn't rebuild every stroke.
     let c = SVG_OUTLINES.get(s);
-    if (!c || c.p !== s.p || c.n !== s.p.length || c.w !== s.w) SVG_OUTLINES.set(s, c = { p: s.p, n: s.p.length, w: s.w, d: inkOutline(s.p, s.w) });
+    const pc = s.m === 'pc';
+    if (!c || c.p !== s.p || c.n !== s.p.length || c.w !== s.w) SVG_OUTLINES.set(s, c = { p: s.p, n: s.p.length, w: s.w, d: inkOutline(s.p, s.w, pc ? pencilCurve : undefined) });
     path.setAttribute('d', c.d);
-    path.setAttribute('fill', Notebook.colorOf(s.c));
+    path.setAttribute('fill', pc ? Grain.fill(Grain.color(s.c)) : Notebook.colorOf(s.c));
     path.removeAttribute('stroke');
-    if (s.m === 'pc') path.setAttribute('fill-opacity', String(PENCIL_ALPHA)); else path.removeAttribute('fill-opacity');
+    if (pc) path.setAttribute('fill-opacity', String(pencilAlpha(s.p))); else path.removeAttribute('fill-opacity');
   }
 }
 
@@ -3064,7 +3137,7 @@ function makeMargin(opts) {
     cur = newPenStroke(ink.unitsPerPx(), x, y, e);
     curPath = ink.begin(cur);
     curPath.style.visibility = 'hidden';
-    LiveInk.begin(e, { color: Notebook.colorOf(cur.c), width: cur.w / ink.unitsPerPx(), pencil: cur.m === 'pc' });
+    { const hr = ink.hostRect?.(); LiveInk.begin(e, { color: Notebook.colorOf(cur.c), width: cur.w / ink.unitsPerPx(), pencil: cur.m === 'pc' && cur.c, grainPx: PENCIL_GRAIN / ink.unitsPerPx(), origin: hr ? [hr.left, hr.top] : null }); }
     { const s0 = cur, ink0 = ink; PenHold.start(e, () => cur === s0 && isLoop(s0.p, ink0.unitsPerPx())); }
   });
   let lastE = null;
@@ -4347,7 +4420,7 @@ function bindReaderPen(scroller, api) {
       cur = newPenStroke(curInk.unitsPerPx() * (Read.zoom || 1), x, y, e);
       curPath = curInk.begin(cur);
       curPath.style.visibility = 'hidden';
-      LiveInk.begin(e, { color: Notebook.colorOf(cur.c), width: cur.w / curInk.unitsPerPx(), pencil: cur.m === 'pc' });
+      { const hr = curInk.hostRect?.(); LiveInk.begin(e, { color: Notebook.colorOf(cur.c), width: cur.w / curInk.unitsPerPx(), pencil: cur.m === 'pc' && cur.c, grainPx: PENCIL_GRAIN / curInk.unitsPerPx(), origin: hr ? [hr.left, hr.top] : null }); }
       mode = 'draw';
       armPalette(e);
       { const ink0 = curInk, s0 = cur; PenHold.start(e, () => cur === s0 && isLoop(s0.p, ink0.unitsPerPx())); }
@@ -5054,7 +5127,7 @@ const Canvas = {
       curPath = this.pathFor(cur);
       curPath.style.visibility = 'hidden';
       (this.recallMode ? this.els.recall : this.els.world).append(curPath);
-      LiveInk.begin(e, { color: hl ? (COLORS[cur.c]?.solid || '#ffd633') : Notebook.colorOf(cur.c), width: cur.w * this.view.z, hl });
+      LiveInk.begin(e, { color: hl ? (COLORS[cur.c]?.solid || '#ffd633') : Notebook.colorOf(cur.c), width: cur.w * this.view.z, hl, pencil: cur.m === 'pc' && cur.c, grainPx: PENCIL_GRAIN * this.view.z });
       mode = 'draw';
     });
 
