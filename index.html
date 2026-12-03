@@ -4824,6 +4824,8 @@ function bindReaderPen(scroller, api) {
     if (zoomedIn() || !quick) return;
     // Reading by pages: a sideways swipe anywhere turns the page.
     if (scroller.paged && Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) { Read.suppressClick = Date.now() + 300; scroller.pageTurn(dx < 0 ? 1 : -1); return; }
+    // ...and so does a swipe up or down (scrolling is what the hand expects to do).
+    if (scroller.paged && Math.abs(dy) > 50 && Math.abs(dy) > 1.5 * Math.abs(dx) && !g.top) { Read.suppressClick = Date.now() + 300; scroller.pageTurn(dy < 0 ? 1 : -1); return; }
     // A sideways swipe from the edge or the margin turns the chapter (on a PDF, the page).
     if (g.edge && Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy) && scroller.onSwipe) { Read.suppressClick = Date.now() + 300; scroller.onSwipe(dx < 0 ? 1 : -1); }
   };
@@ -4987,7 +4989,8 @@ function bindReaderPen(scroller, api) {
     const t = document.elementFromPoint(e.clientX, e.clientY);
     if (t?.closest?.('a, mark, button, .para-sym, .symbol, input, textarea, select')) return;
     if (api.noteAt?.(e.clientX, e.clientY)) return;
-    const r = scroller.getBoundingClientRect(), zone = edgeZone(r);
+    // Reading by pages, like a Kindle: a tap on the left or right third turns the page.
+    const r = scroller.getBoundingClientRect(), zone = scroller.paged && !zoomedIn() ? r.width * 0.3 : edgeZone(r);
     // The tool bar may sit on the edge: the strip starts beside it, not under it.
     let L = r.left, R = r.right;
     const bar = document.body.classList.contains('immersive') ? null : document.querySelector('.pane .read-tools')?.getBoundingClientRect();
@@ -7015,7 +7018,7 @@ function dictCtl(render) {
   } });
   return el('div', { class: 'segs' }, b);
 }
-const APP_VERSION = 70;
+const APP_VERSION = 71;
 function settingsSheet() {
   modal((box, close) => {
     box.classList.add('settings-modal');
