@@ -66,10 +66,9 @@ html:root[data-style="giardino"] {
 /* The page: a white sheet with round corners that stays put while the text scrolls over it.
    The scroller itself fills the pane, so the Pencil also writes on the cream around the page. */
 [data-style="giardino"] body.reading .pane > .scroller { background: transparent; position: relative; z-index: 1;
-  -webkit-mask-image: linear-gradient(transparent 14px, #000 14px, #000 calc(100% - 30px - env(safe-area-inset-bottom, 0px)), transparent calc(100% - 30px - env(safe-area-inset-bottom, 0px)));
-          mask-image: linear-gradient(transparent 14px, #000 14px, #000 calc(100% - 30px - env(safe-area-inset-bottom, 0px)), transparent calc(100% - 30px - env(safe-area-inset-bottom, 0px))); }
+  margin: 14px 0 calc(30px + env(safe-area-inset-bottom, 0px)); }
 [data-style="giardino"] body.reading .pane::before { content: ''; position: absolute; z-index: 0; pointer-events: none;
-  top: 14px; left: max(26px, env(safe-area-inset-left, 0px)); right: max(26px, env(safe-area-inset-left, 0px)); bottom: calc(30px + env(safe-area-inset-bottom, 0px));
+  top: 14px; left: max(26px, 3.5vw, env(safe-area-inset-left, 0px)); right: max(26px, 3.5vw, env(safe-area-inset-right, 0px)); bottom: calc(30px + env(safe-area-inset-bottom, 0px));
   border-radius: 28px; background: var(--sheet); box-shadow: 0 6px 0 #f3e3cd; }
 [data-style="giardino"] body.reading .page-mask { background: var(--sheet); border-radius: 0 0 28px 28px; }
 
@@ -2181,7 +2180,9 @@ async function FlowEngine(book, blob, pane) {
       r.selectNodeContents(n);
       for (const rc of r.getClientRects()) if (rc.height > 2 && rc.width > 0) out.push({ top: rc.top, bottom: rc.bottom });
     }
-    article.querySelectorAll('img, svg, video, canvas, hr, table tr, math').forEach((e) => { const rc = e.getBoundingClientRect(); if (rc.height > 2) out.push({ top: rc.top, bottom: rc.bottom }); });
+    // Pictures, but not the ink layers and other boxes taller than a page (those are cut anyway).
+    const tall = scroller.clientHeight * 0.8;
+    article.querySelectorAll('img, svg, video, canvas, hr, table tr, math').forEach((e) => { if (e.closest('.ink, .ink-layer, .live-ink, .page-syms')) return; const rc = e.getBoundingClientRect(); if (rc.height > 2 && rc.height < tall) out.push({ top: rc.top, bottom: rc.bottom }); });
     return out;
   };
   // Room kept at the bottom for the page number (and the home bar).
@@ -7313,7 +7314,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 85;
+const APP_VERSION = 86;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
