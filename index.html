@@ -5116,6 +5116,15 @@ function redoReading() {
 })();
 
 // ---- Lente ----
+// With the lens on, the Pencil doesn't draw inside the blue frame on the page itself: there
+// you write in the strip below. (The frame's tab and handles still move and resize it.)
+window.addEventListener('pointerdown', (e) => {
+  if (!Lens.on || Lens.firing || e.pointerType === 'touch' || !Lens.frame) return;
+  if (e.target.closest?.('.lens-tab, .lens-h, .lens-strip')) return;
+  const r = Lens.frame.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+}, true);
 // Like the zoom window of old GoodNotes and Notability: a strip across the bottom of the screen
 // shows a small frame of the page, enlarged. Writing in the strip writes inside the frame
 // (small, on the page). Near the strip's right edge the frame moves on by itself, and at the
@@ -5220,7 +5229,8 @@ const Lens = {
   fire(type, e, [x, y], target) {
     const t = target || document.elementFromPoint(x, y);
     if (!t) return null;
-    t.dispatchEvent(new PointerEvent(type, { pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: true, clientX: x, clientY: y, pressure: e.pressure, tiltX: e.tiltX, tiltY: e.tiltY, buttons: type === 'pointerup' || type === 'pointercancel' ? 0 : 1, button: 0, bubbles: true, cancelable: true }));
+    this.firing = true;
+    try { t.dispatchEvent(new PointerEvent(type, { pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: true, clientX: x, clientY: y, pressure: e.pressure, tiltX: e.tiltX, tiltY: e.tiltY, buttons: type === 'pointerup' || type === 'pointercancel' ? 0 : 1, button: 0, bubbles: true, cancelable: true })); } finally { this.firing = false; }
     return t;
   },
   bindStrip() {
@@ -6918,7 +6928,7 @@ function dictCtl(render) {
   } });
   return el('div', { class: 'segs' }, b);
 }
-const APP_VERSION = 62;
+const APP_VERSION = 63;
 function settingsSheet() {
   modal((box, close) => {
     box.classList.add('settings-modal');
