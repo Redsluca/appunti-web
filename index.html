@@ -509,6 +509,8 @@ mark.hl.ul { background: transparent; text-decoration: underline; text-decoratio
 .tool-fly .flip svg { width: 16px; height: 16px; opacity: .7; }
 
 .noselect, .noselect *:not(textarea):not(input) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* Text fields inside stay typeable: on iPadOS "auto" under "none" turns into none, and the keyboard never opens. */
+.noselect textarea, .noselect input { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 /* iPadOS won't focus a field whose parent can't be selected: fields always can. */
 input, textarea, [contenteditable] { -webkit-user-select: text !important; user-select: text !important; }
 .modal { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
@@ -3847,36 +3849,41 @@ const SKW = 1000, SKH = 700, SKGROW = 350;
 function sketchEditor(note) {
   const d = JSON.parse(JSON.stringify(note));
   d.sketch = d.sketch || [];
+  if (d.q && !d.tags?.some(isQTag)) d.tags = [...(d.tags || []), 'domande']; // older notes marked with the old tick
   modal((box, close) => {
     box.classList.add('wide-modal', 'noselect');
     const head = el('div', { class: 'row' });
     const sym = el('div', { class: 'sym-preview' }, symbolSVG(d.mark.s, d.mark.w, d.mark.h, 'var(--sym)'));
     head.append(sym, el('div', {}, el('h3', { text: d.recap ? 'Cosa è successo in questo paragrafo?' : 'Nota a mano' }), el('div', { class: 'small', text: d.label })));
-    // Like the note sheet: the paper grows downward as you write near its end, or with the button.
-    const fit = (h) => { canvas.style.aspectRatio = `${SKW} / ${h}`; };
-    const { tools, canvas, redraw, grow, H } = sketchPad(d, box, d.recap ? {} : { onGrow: (h) => fit(h) });
-    fit(H());
-    const more = el('button', { type: 'button', class: 'sheet-more', text: '+ spazio sotto', 'aria-label': 'Allunga il foglio', onclick: () => { grow(); requestAnimationFrame(() => more.scrollIntoView({ block: 'nearest' })); } });
-
-    const ta = el('textarea', { id: 'sketch-text', placeholder: 'Testo' });
+    // One sheet, like the note sheet: the Pencil writes and draws on it, a finger tap types on the
+    // same sheet (the drawing lies over the text). The paper grows downward as you fill it.
+    const ta = el('textarea', { id: 'sketch-text', placeholder: d.recap ? 'Scrivi o disegna qui' : '' });
     ta.value = d.comment || '';
-    ta.style.minHeight = '70px';
+    const sheet = el('div', { class: 'note-sheet' });
+    const fit = (h) => { sheet.style.aspectRatio = `${SKW} / ${h}`; };
+    const { tools, canvas, redraw, grow, H } = sketchPad(d, box, { surface: sheet, onClick: () => ta.focus(), onGrow: fit });
+    fit(H());
+    const growToText = () => { for (let i = 0; i < 40 && ta.scrollHeight > ta.clientHeight + 1; i++) grow(); };
+    ta.addEventListener('input', growToText);
+    requestAnimationFrame(growToText);
+    const more = el('button', { type: 'button', class: 'sheet-more', text: '+ spazio sotto', 'aria-label': 'Allunga il foglio', onclick: () => { grow(); requestAnimationFrame(() => more.scrollIntoView({ block: 'nearest' })); } });
+    sheet.append(ta, canvas);
     let armed = false;
     const del = el('button', { class: 'btn danger', type: 'button', text: 'Elimina simbolo', onclick: () => {
       if (!armed) { armed = true; del.textContent = 'Conferma eliminazione'; return; }
       if (Store.get(d.id)) Store.remove(d.id); close();
     } });
     if (d.recap) del.textContent = 'Elimina riassunto';
-    const qToggle = el('label', { class: 'qtoggle' }, el('input', { type: 'checkbox', id: 'sketch-q' }), ' È una domanda');
-    qToggle.querySelector('input').checked = !!d.q;
     const tagsEl = tagEditor(d);
-    box.append(head, tools, canvas, ...(d.recap ? [] : [more]), ta, tagsEl, el('div', { class: 'row' }, qToggle),
+    box.append(head, tools, sheet, more, tagsEl,
       el('div', { class: 'foot' }, del, el('div', { class: 'spacer' }),
         el('button', { class: 'btn ghost', type: 'button', text: 'Annulla', onclick: close }),
         el('button', { class: 'btn primary', type: 'button', text: 'Salva', onclick: () => {
           const rec = Store.get(d.id) || d;
-          rec.sketch = d.sketch; rec.comment = ta.value.trim(); if (d.sheetH > SKH) rec.sheetH = d.sheetH; else delete rec.sheetH; rec.q = qToggle.querySelector('input').checked || undefined;
+          rec.sketch = d.sketch; rec.comment = ta.value.trim(); if (d.sheetH > SKH) rec.sheetH = d.sheetH; else delete rec.sheetH;
           if (d.tags?.length) rec.tags = d.tags; else delete rec.tags;
+          // The "domanda" tag is what makes it a question.
+          rec.q = rec.tags?.some(isQTag) || undefined;
           // An empty paragraph summary is not kept (the red dot stays empty).
           if (rec.recap && !rec.sketch.length && !rec.comment) { if (Store.get(rec.id)) Store.remove(rec.id); close(); return; }
           Store.put(rec); close();
@@ -7386,7 +7393,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 90;
+const APP_VERSION = 91;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
@@ -7590,8 +7597,8 @@ function openMark(n) {
 
 function saveNote(d) {
   const rec = d.id ? Store.get(d.id) : null;
-  if (rec) { if (d.cloze?.length) rec.cloze = d.cloze; else delete rec.cloze; rec.comment = d.comment; rec.color = d.color; rec.q = !!d.q; if (d.sketch?.length) rec.sketch = d.sketch; else delete rec.sketch; if (d.sheetH > SKH) rec.sheetH = d.sheetH; else delete rec.sheetH; if (d.tags?.length) rec.tags = d.tags; else delete rec.tags; Store.put(rec); return rec; }
-  const n = { id: 'n' + uid().replace(/-/g, '').slice(0, 16), type: 'note', bookId: d.bookId, quote: d.quote, comment: d.comment, color: d.color, style: d.style || null, short: d.short || undefined, q: !!d.q || undefined, cloze: d.cloze?.length ? d.cloze : undefined, pos: d.pos, label: d.label, rects: d.rects, occ: d.occ, created: now() };
+  if (rec) { if (d.cloze?.length) rec.cloze = d.cloze; else delete rec.cloze; rec.comment = d.comment; rec.color = d.color; rec.q = !!d.q || !!d.tags?.some(isQTag); if (d.sketch?.length) rec.sketch = d.sketch; else delete rec.sketch; if (d.sheetH > SKH) rec.sheetH = d.sheetH; else delete rec.sheetH; if (d.tags?.length) rec.tags = d.tags; else delete rec.tags; Store.put(rec); return rec; }
+  const n = { id: 'n' + uid().replace(/-/g, '').slice(0, 16), type: 'note', bookId: d.bookId, quote: d.quote, comment: d.comment, color: d.color, style: d.style || null, short: d.short || undefined, q: !!d.q || !!d.tags?.some(isQTag) || undefined, cloze: d.cloze?.length ? d.cloze : undefined, pos: d.pos, label: d.label, rects: d.rects, occ: d.occ, created: now() };
   if (d.sketch?.length) n.sketch = d.sketch;
   if (d.sheetH > SKH) n.sheetH = d.sheetH;
   if (d.tags?.length) n.tags = d.tags;
@@ -7609,6 +7616,8 @@ function allTags(bookId) {
 }
 // Tags you can pick with one tap, like Notion's select: two to start with, plus every tag you create.
 const TAG_PRESETS = ['domande', 'esperimenti'];
+/** The tag that makes a note a question for the review. */
+const isQTag = (t) => /^domand[ae]$/.test(t);
 function savedTags() { try { return JSON.parse(localStorage.getItem('appunti-tags')) || null; } catch { return null; } }
 function tagList() {
   const mine = savedTags() || TAG_PRESETS;
