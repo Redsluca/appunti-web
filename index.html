@@ -71,6 +71,7 @@ html:root[data-style="giardino"] {
   top: 14px; left: max(26px, 3.5vw, env(safe-area-inset-left, 0px)); right: max(26px, 3.5vw, env(safe-area-inset-right, 0px)); bottom: calc(30px + env(safe-area-inset-bottom, 0px));
   border-radius: 28px; background: var(--sheet); box-shadow: 0 6px 0 #f3e3cd; }
 [data-style="giardino"] body.reading .page-mask { background: var(--sheet); border-radius: 0 0 28px 28px; }
+[data-style="giardino"] body.reading .page-mask.top { border-radius: 28px 28px 0 0; }
 
 [data-style="giardino"] .cover, [data-style="giardino"] .library .cover { border-radius: 18px; box-shadow: 0 5px 0 rgba(0,0,0,.06); }
 /* Generated covers: the sketch's pastels, dark text, a round in the corner. */
@@ -2162,7 +2163,7 @@ async function FlowEngine(book, blob, pane) {
     box.append(el('h3', { text: 'Capitoli' }), grid, el('div', { class: 'foot' }, el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Chiudi')));
     requestAnimationFrame(() => grid.querySelector('.here')?.scrollIntoView({ block: 'center' }));
   }));
-  const pageMask = el('div', { class: 'page-mask', hidden: true });
+  const pageMask = el('div', { class: 'page-mask', hidden: true }), pageMaskTop = el('div', { class: 'page-mask top', hidden: true });
   // Reading by pages: where you are in the chapter ("3 / 12"), and the chapter's end.
   const pageNo = el('div', { class: 'page-badge epub-pages', hidden: true, 'aria-live': 'polite' });
   const syncPageNo = () => {
@@ -2173,7 +2174,7 @@ async function FlowEngine(book, blob, pane) {
     pageNo.hidden = false; pageNo.textContent = end ? `Fine del capitolo · gira pagina per il successivo` : `${at} / ${total}`;
   };
   scroller.addEventListener('scroll', debounce(syncPageNo, 80), { passive: true });
-  pane.replaceChildren(scroller, pageMask, pageNo, el('nav', { class: 'chapbar' }, prev, gridBtn, select, ovBtn, next));
+  pane.replaceChildren(scroller, pageMask, pageMaskTop, pageNo, el('nav', { class: 'chapbar' }, prev, gridBtn, select, ovBtn, next));
 
   // ---- Reading by pages ----
   // Same layout as scrolling (so ink, symbols and notes stay exactly where they are):
@@ -2196,20 +2197,22 @@ async function FlowEngine(book, blob, pane) {
   };
   // Room kept at the bottom for the page number (and the home bar).
   const reserve = () => { if (pageNo.hidden) return 0; const sr = scroller.getBoundingClientRect(), r = pageNo.getBoundingClientRect(); return r.height ? sr.bottom - r.top + 6 : 0; };
+  // The same white margin above and below the text of every page.
+  const PM = 36;
   const pageBottom = () => {
     const sr = scroller.getBoundingClientRect();
-    let b = sr.bottom - Math.max(40, reserve());
+    let b = sr.bottom - Math.max(PM, reserve());
     const all = boxes();
     for (let k = 0; k < 6; k++) {
       let nb = b;
-      for (const x of all) if (x.top < nb - 1 && x.bottom > nb + 1 && x.top > sr.top + 40) nb = Math.min(nb, x.top);
+      for (const x of all) if (x.top < nb - 1 && x.bottom > nb + 1 && x.top > sr.top + PM + 40) nb = Math.min(nb, x.top);
       if (nb === b) break;
       b = nb;
     }
     return b;
   };
   const fitMask = () => {
-    if (!scroller.paged) { pageMask.hidden = true; return; }
+    if (!scroller.paged) { pageMask.hidden = true; pageMaskTop.hidden = true; return; }
     const sr = scroller.getBoundingClientRect(), pr = pane.getBoundingClientRect(), b = pageBottom();
     // A style may draw the page as a sheet inside the pane (Giardino): the mask stops at its edges.
     const pg = getComputedStyle(pane, '::before'), sheet = pg.content !== 'none' && pg.position === 'absolute';
@@ -2218,13 +2221,19 @@ async function FlowEngine(book, blob, pane) {
     pageMask.hidden = b >= bottom - 1;
     pageMask.style.top = (b - pr.top) + 'px'; pageMask.style.height = Math.max(0, bottom - b) + 'px';
     pageMask.style.left = (left - pr.left) + 'px'; pageMask.style.width = (right - left) + 'px';
+    // The top margin hides the end of the previous page (not needed at the chapter's start).
+    const top = sheet ? pr.top + (parseFloat(pg.top) || 0) : sr.top;
+    pageMaskTop.hidden = scroller.scrollTop < 2;
+    pageMaskTop.style.top = (top - pr.top) + 'px'; pageMaskTop.style.height = Math.max(0, sr.top + PM - top) + 'px';
+    pageMaskTop.style.left = pageMask.style.left; pageMaskTop.style.width = pageMask.style.width;
   };
   const alignTop = () => {
     // Start the page on a whole line: none may be cut at the top.
-    const sr = scroller.getBoundingClientRect(), y = sr.top + 1;
+    const sr = scroller.getBoundingClientRect(), y = sr.top + PM + 1;
+    if (scroller.scrollTop < 2) return;
     let t = y;
     for (const x of boxes()) if (x.top < y && x.bottom > y + 1 && x.bottom - x.top < sr.height * 0.8) t = Math.min(t, x.top);
-    if (t < y) scroller.scrollTop -= Math.ceil(y - t) + 2;
+    if (t < y) scroller.scrollTop -= Math.ceil(y - t) + 1;
   };
   const flash = () => scroller.animate?.([{ opacity: 0.55 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
   scroller.pageTurn = async (d) => {
@@ -2242,8 +2251,8 @@ async function FlowEngine(book, blob, pane) {
         return;
       }
       const b = pageBottom();
-      let nt = top + (b - sr.top) - 1;
-      if (nt < top + h * 0.3) nt = top + h - 60;
+      let nt = top + (b - sr.top) - PM - 1;
+      if (nt < top + h * 0.3) nt = top + h - 60 - PM;
       pageStack.push(top);
       scroller.scrollTop = nt;
     } else {
@@ -2262,7 +2271,7 @@ async function FlowEngine(book, blob, pane) {
         return;
       }
       if (pageStack.length && pageStack[pageStack.length - 1] < top) scroller.scrollTop = pageStack.pop();
-      else { pageStack = []; scroller.scrollTop = Math.max(0, top - h + Math.max(40, reserve()) + 8); if (scroller.scrollTop > 0) alignTop(); }
+      else { pageStack = []; scroller.scrollTop = Math.max(0, top - h + Math.max(PM, reserve()) + PM + 8); if (scroller.scrollTop > 0) alignTop(); }
     }
     fitMask(); flash(); syncPageNo();
   };
@@ -7324,7 +7333,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 87;
+const APP_VERSION = 88;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
