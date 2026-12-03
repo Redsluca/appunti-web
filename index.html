@@ -619,7 +619,7 @@ label.btn { cursor: pointer; }
 .sheet-view .read-tools { position: absolute; }
 </style>
 <div class="app" id="app"></div>
-<input type="file" id="filePick" class="vh" tabindex="-1" aria-hidden="true">
+<input type="file" id="filePick" class="vh" tabindex="-1" aria-hidden="true" accept=".epub,.pdf,.mobi,.azw,.azw3,.prc,.zip,application/epub+zip,application/pdf,application/zip,application/x-mobipocket-ebook,application/octet-stream">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -4035,6 +4035,7 @@ function sideMarkKind(p, upp = 1) {
  *  the visible sign of the quote. If no note is made (no text beside it, or Annulla) it goes. */
 function quoteStroke(ink, s) {
   const kind = quoteKind(s.p, ink.unitsPerPx());
+  s.wait = 1; // not tied to a note yet: the cleaning below leaves it alone
   ink.commit();
   Read.undo.push({ kind: 'ink', ink, s });
   const open0 = Read.openMark;
@@ -4043,7 +4044,34 @@ function quoteStroke(ink, s) {
   const opened = kind === 'open' ? Read.openMark !== open0 : !Read.pendingQuoteInk;
   if (Read.pendingQuoteInk?.s === s) Read.pendingQuoteInk = null;
   if (!opened) dropQuoteInk({ ink, s });
+  else if (kind === 'open' && Read.openMark) Read.openMark.qs = { ink, s }; // the ┌ waits for its └
 }
+/** The marks drawn for a quote belong to its note: tied to it when the note is saved, gone
+ *  with it when the note is deleted. */
+function tieQuoteInk(list, id) {
+  for (const q of list) { if (!q?.s) continue; q.s.q = id; delete q.s.wait; q.ink.commit?.(); }
+}
+/** Quote marks whose note is gone (deleted, or never saved: older versions left them). */
+function cleanQuoteInk() {
+  if (!S.book) return;
+  const sides = Store.all('note', (n) => n.bookId === S.book.id && n.style === 'side');
+  for (const ink of AllInks) {
+    const all = ink.all?.(); if (!all?.length) continue;
+    const r = ink.hostRect?.(), upp = ink.unitsPerPx?.();
+    const gone = all.filter((st) => {
+      if (st.c !== 'sym' || st.wait) return false;
+      if (st.q) return !Store.get(st.q);
+      // No tie (older marks): keep it only beside the text of a quote of this book. (PDF quotes
+      // aren't text marks: there older marks are left as they are.)
+      if (!r || !r.height || S.book.format === 'pdf' || !document.body.contains(ink.hostEl?.() || document.body)) return false;
+      let y0 = Infinity, y1 = -Infinity; for (let i = 1; i < st.p.length; i += 3) { y0 = Math.min(y0, st.p[i]); y1 = Math.max(y1, st.p[i]); }
+      const top = r.top + y0 / upp - 30, bot = r.top + y1 / upp + 30;
+      return !sides.some((n) => [...document.querySelectorAll(`mark.sidequote[data-note="${CSS.escape(n.id)}"]`)].some((m) => { const q = m.getBoundingClientRect(); return q.bottom >= top && q.top <= bot; }));
+    });
+    if (gone.length) ink.removeMany(gone);
+  }
+}
+{ let t = 0; Store.on(() => { clearTimeout(t); t = setTimeout(cleanQuoteInk, 300); }); }
 function dropQuoteInk(q) {
   q.ink.remove(q.s);
   const i = Read.undo.findIndex((a) => a.kind === 'ink' && a.s === q.s);
@@ -4380,6 +4408,7 @@ function sideNoteFrom(kind, ink, s, onPage) {
   let a, b, long = false;
   if (kind === 'close') {
     const o = Read.openMark; Read.openMark = null;
+    Read.pairQs = o?.qs || null;
     if (!o || o.pos !== S.engine.location().pos || !o.c.node.isConnected) return;
     a = o.c; b = lineAtY(bot, true); long = true;
   } else {
@@ -6986,7 +7015,7 @@ function dictCtl(render) {
   } });
   return el('div', { class: 'segs' }, b);
 }
-const APP_VERSION = 67;
+const APP_VERSION = 69;
 function settingsSheet() {
   modal((box, close) => {
     box.classList.add('settings-modal');
@@ -7425,9 +7454,10 @@ function noteRow(n) {
 function noteEditor(d) {
   // The line drawn with the Citazione tool stays only if the note is saved.
   const qInk = Read.pendingQuoteInk; Read.pendingQuoteInk = null;
+  const pairQs = qInk ? Read.pairQs : null; Read.pairQs = null; // the ┌ of a long quote
   let saved = false;
   modal((box, close) => {
-    if (qInk) box.addEventListener('close', () => { if (!saved) dropQuoteInk(qInk); });
+    if (qInk) box.addEventListener('close', () => { if (!saved) { dropQuoteInk(qInk); if (pairQs) dropQuoteInk(pairQs); } });
     box.append(el('h3', { text: d.q ? (d.id ? 'Modifica domanda' : 'Nuova domanda') : d.id ? 'Modifica nota' : d.quote ? 'Nuova nota sulla citazione' : 'Nuova nota' }), el('div', { class: 'small', text: d.label }));
     const quote = d.quote ? el('div', { class: 'quote', text: quoteShown(d), style: { '--qc': COLORS[d.color].solid } }) : null;
     if (quote) box.append(quote);
@@ -7491,7 +7521,7 @@ function noteEditor(d) {
         d.comment = ta.value.trim();
         if ((!d.quote || d.q) && !d.comment && !d.sketch?.length && !d.cloze?.length) { toast(d.q ? 'Scrivi la domanda prima di salvare.' : 'Scrivi qualcosa prima di salvare.'); return; }
         if (!d.sketch?.length) delete d.sketch;
-        saved = true; saveNote(d); close();
+        saved = true; const rec = saveNote(d); if (qInk && rec?.id) tieQuoteInk([qInk, pairQs], rec.id); close();
       } }),
     );
     box.append(foot);
