@@ -556,6 +556,10 @@ label.btn { cursor: pointer; }
 .tag-edit { flex-direction: column; align-items: stretch; }
 .tag-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .modal input.tag-input[type="text"] { height: auto; flex: 1; width: auto; min-width: 120px; margin: 0; border: 0; border-bottom: 1px dashed var(--line); border-radius: 0; background: none; box-shadow: none; padding: 4px 2px; outline: none; }
+.dl-bar { width: 120px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; align-self: center; }
+.dl-bar > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.dict-src { margin-top: 6px; opacity: .8; }
+.dict-head { margin: 8px 0 0; }
 .tag-lbl { font-size: 12px; color: var(--muted); margin-right: 2px; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tag.tc { background: hsl(var(--th) 30% 22%); border-color: hsl(var(--th) 25% 32%); color: hsl(var(--th) 60% 82%); } :root:not([data-theme="light"]) .tag.tc.pick { background: none; color: hsl(var(--th) 40% 70%); } }
 :root[data-theme="dark"] .tag.tc { background: hsl(var(--th) 30% 22%); border-color: hsl(var(--th) 25% 32%); color: hsl(var(--th) 60% 82%); } :root[data-theme="dark"] .tag.tc.pick { background: none; color: hsl(var(--th) 40% 70%); }
@@ -5409,6 +5413,61 @@ function setSpacing(i) {
 }
 
 // ---- Dictionary ----
+// Offline: words from the Wiktionary (CC BY-SA), Italian words with short meanings in English,
+// downloaded once from Impostazioni and kept on the iPad. Every inflected form points to its
+// headword (andavamo → andare).
+const OfflineDict = {
+  map: null, lines: null, loading: null,
+  installed() { try { return localStorage.getItem('appunti-dict-off') === '1'; } catch { return false; } },
+  async download(onProgress) {
+    const res = await fetch('dict-it.bin', { cache: 'no-cache' });
+    if (!res.ok) throw new Error('download ' + res.status);
+    const total = +res.headers.get('content-length') || 3.7e6;
+    const rd = res.body.getReader(), parts = []; let got = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onProgress?.(Math.min(1, got / total)); }
+    await Store.putFile('dict-it', new Blob(parts), 'dict');
+    try { localStorage.setItem('appunti-dict-off', '1'); } catch {}
+    this.map = null; this.lines = null; this.loading = null;
+  },
+  async remove() { await Store.delFile('dict-it'); try { localStorage.removeItem('appunti-dict-off'); } catch {} this.map = null; this.lines = null; },
+  load() {
+    if (this.map) return Promise.resolve(true);
+    if (!this.installed()) return Promise.resolve(false);
+    return this.loading ||= (async () => {
+      const blob = await Store.getFile('dict-it');
+      if (!blob) return false;
+      // Gzipped, unless a server already unpacked it on the way.
+      const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+      const text = head[0] === 0x1f && head[1] === 0x8b ? await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text() : await blob.text();
+      const lines = text.split('\n'), map = new Map();
+      lines.forEach((ln, i) => {
+        const tab = ln.indexOf('\t'); if (tab < 0) return;
+        for (const f of ln.slice(0, tab).split('|')) { const k = f.toLowerCase(); const a = map.get(k); if (!a) map.set(k, [i]); else if (!a.includes(i) && a.length < 6) a.push(i); }
+      });
+      this.lines = lines; this.map = map;
+      return true;
+    })().catch(() => { this.loading = null; return false; });
+  },
+  /** Entries for a word as read in the text: [{head, senses: [{pos, glosses}]}]. */
+  async find(word) {
+    if (!(await this.load())) return null;
+    const w = word.toLowerCase().replace(/[’`]/g, "'");
+    const tries = [w, w.replace(/^[a-zà-ù]+'/, ''), w.replace(/'$/, 'o'), w.replace(/'$/, 'e')];
+    for (const t of tries) {
+      const ids = t && this.map.get(t);
+      if (!ids) continue;
+      // The headword itself first, then the words it is a form of.
+      const ent = ids.map((i) => {
+        const ln = this.lines[i], tab = ln.indexOf('\t'), head = ln.slice(0, tab).split('|')[0];
+        const senses = ln.slice(tab + 1).split('\u001d').map((b) => { const [pos, g] = b.split('\u001f'); return { pos, glosses: (g || '').split('\u001e') }; });
+        return { head, senses };
+      }).sort((a, b) => (b.head.toLowerCase() === t) - (a.head.toLowerCase() === t));
+      return ent.slice(0, 3);
+    }
+    return [];
+  },
+};
+const POS_IT = { noun: 'sostantivo', verb: 'verbo', adj: 'aggettivo', adv: 'avverbio', prep: 'preposizione', pron: 'pronome', conj: 'congiunzione', intj: 'interiezione', name: 'nome proprio', article: 'articolo', det: 'determinante', num: 'numerale', phrase: 'locuzione', prefix: 'prefisso', suffix: 'suffisso', contraction: 'contrazione', particle: 'particella', abbrev: 'abbreviazione' };
 let dictCache = {};
 try { dictCache = JSON.parse(localStorage.getItem('appunti-dict') || '{}'); } catch {}
 function contextOf(range) {
@@ -5445,7 +5504,7 @@ async function lookUp(word, context, opt = {}) {
     };
     const key = word.toLowerCase();
     if (dictCache[key]) { show(dictCache[key]); return; }
-    (async () => {
+    const ask = () => (async () => {
       const sample = window.claude?.use ? await window.claude.use('sample').catch(() => null) : null;
       if (!sample) { body.replaceChildren(el('p', { class: 'small', text: 'Il dizionario integrato non è disponibile qui. Usa i link qui sotto, oppure su iPad tieni premuta la parola e scegli "Cerca".' })); return; }
       const prompt = `Sei un dizionario bilingue italiano-inglese per un lettore italiano, come quello del Kindle.
@@ -5472,6 +5531,23 @@ Rispondi solo con un oggetto JSON con queste chiavi:
           : e?.code === 'rate_limited' ? 'Troppe ricerche di fila: riprova tra poco.' : 'Non sono riuscito a cercare la parola. Usa i link qui sotto.';
         body.replaceChildren(el('p', { class: 'small', text: msg }));
       }
+    })();
+    // The offline dictionary first: instant and without the network. Claude, when it is there,
+    // can still explain the word in its sentence.
+    (async () => {
+      const ent = OfflineDict.installed() ? await OfflineDict.find(word).catch(() => null) : null;
+      if (!ent?.length) { ask(); return; }
+      const kids = [];
+      for (const e of ent) {
+        if (e.head.toLowerCase() !== key) kids.push(el('p', { class: 'dict-head' }, el('strong', { text: e.head })));
+        for (const sn of e.senses) {
+          kids.push(el('p', { class: 'small', text: POS_IT[sn.pos] || sn.pos }));
+          const ol = el('ol'); sn.glosses.forEach((g) => ol.append(el('li', { text: g }))); kids.push(ol);
+        }
+      }
+      kids.push(el('p', { class: 'small dict-src', text: 'Dizionario offline (Wikizionario, significati in inglese)' }));
+      if (window.claude?.use) kids.push(el('button', { type: 'button', class: 'btn ghost small', text: 'Spiegamela nella frase', onclick: () => { body.replaceChildren(el('p', { class: 'small', text: 'Cerco la definizione…' })); ask(); } }));
+      body.replaceChildren(...kids);
     })();
   });
 }
@@ -6805,6 +6881,19 @@ function settingsMenu(anchor) {
   popMenu(anchor, items);
 }
 /** Impostazioni: one sheet with every setting, from the library or from a book. */
+/** Download or remove the offline dictionary, with a progress bar. */
+function dictCtl(render) {
+  if (OfflineDict.installed()) return el('div', { class: 'segs' }, el('span', { class: 'small', text: 'Scaricato ✓' }), el('button', { type: 'button', class: 'btn ghost', text: 'Elimina', onclick: async () => { await OfflineDict.remove(); render(); } }));
+  const bar = el('div', { class: 'dl-bar' }, el('div'));
+  const b = el('button', { type: 'button', class: 'btn', text: 'Scarica', onclick: async () => {
+    b.disabled = true; b.textContent = 'Scarico…'; b.after(bar);
+    try {
+      await OfflineDict.download((f) => { bar.firstChild.style.width = Math.round(f * 100) + '%'; });
+      toast('Dizionario scaricato: funziona anche offline'); render();
+    } catch { b.disabled = false; b.textContent = 'Riprova'; bar.remove(); toast('Download non riuscito: controlla la connessione'); }
+  } });
+  return el('div', { class: 'segs' }, b);
+}
 function settingsSheet() {
   modal((box, close) => {
     box.classList.add('settings-modal');
@@ -6824,6 +6913,8 @@ function settingsSheet() {
         el('h4', { text: 'Scrittura' }),
         row('Gomma', seg([[false, 'Precisa'], [true, 'Tratto intero']], !!Read.eraseWhole, (v) => { Read.eraseWhole = v; try { localStorage.setItem('appunti-erase', v ? 'whole' : 'part'); } catch {} })),
         row('Barra degli strumenti', el('button', { type: 'button', class: 'btn', text: 'Rimetti al suo posto', onclick: () => { Read.barPos = null; try { localStorage.removeItem('appunti-barpos'); } catch {} document.querySelectorAll('.read-tools').forEach((b) => Object.assign(b.style, { left: '', top: '', right: '', transform: '' })); toast('Barra al suo posto'); } })),
+        el('h4', { text: 'Dizionario' }),
+        row('Dizionario offline', dictCtl(render), 'Parole italiane, anche senza rete (Wikizionario, 4,5 MB)'),
         row('Misura fluidità', seg([[false, 'No'], [true, 'Sì']], !!Diag.on, (v) => { if (!!Diag.on !== v) Diag.toggle(); }), 'Fotogrammi al secondo e ritardo della Pencil'),
         el('div', { class: 'foot' }, el('button', { class: 'btn primary', type: 'button', text: 'Fatto', onclick: close })));
     };
