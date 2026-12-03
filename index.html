@@ -173,6 +173,20 @@ mark.hl.wd { background: transparent; color: var(--word, #2f5fd0); text-decorati
 
 /* PDF */
 .pdf-pages { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 16px 12px 80px; width: max-content; min-width: 100%; box-sizing: border-box; }
+.clip-live { position: fixed; inset: 0; z-index: 80; pointer-events: none; }
+.clip-live svg { width: 100%; height: 100%; }
+.clip-live path { fill: color-mix(in srgb, var(--accent) 12%, transparent); stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 5; }
+.cv-card.cv-clip { padding: 6px; max-width: 260px; }
+.cv-card.cv-clip img { display: block; max-width: 240px; max-height: 240px; border-radius: 6px; background: #fff; }
+.quote.cloze-edit { max-height: 40vh; overflow-y: auto; line-height: 1.9; }
+.quote.cloze-edit .cw { padding: 1px 2px; border-radius: 4px; cursor: pointer; }
+.quote.cloze-edit .cw.hole { background: var(--ink); color: var(--ink); }
+.cloze-btn { align-self: flex-start; margin: 4px 0 6px; }
+blockquote.cloze { line-height: 1.9; }
+.cw-blank { display: inline-block; border-bottom: 2px solid var(--accent); line-height: 1.2; }
+.cw-ans { background: color-mix(in srgb, var(--accent) 22%, transparent); border-radius: 4px; padding: 0 2px; font-weight: 600; }
+.back-pill { position: fixed; z-index: 60; left: 50%; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 8px 14px 8px 10px; border: 0; border-radius: 999px; background: var(--ink); color: var(--sheet); font: inherit; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.25); cursor: pointer; animation: pp-in .18s ease-out; }
+.back-pill svg { width: 18px; height: 18px; }
 .zoom-badge { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 7; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--sheet); color: var(--ink); font: inherit; font-size: 13px; box-shadow: 0 2px 8px rgba(0,0,0,.12); cursor: pointer; }
 .pdf-page { position: relative; background: #fff; box-shadow: var(--page-shadow); }
 .pdf-page canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -596,6 +610,7 @@ const ICON = {
   tUnder: '<path d="M5 5h14M5 10h11" opacity=".45"/><path d="M4 14.5h15" stroke-width="2.6"/><path d="M5 19.5h9" opacity=".45"/>',
   tQuote: '<path d="M8.5 4C6.5 4 6.5 5 6.5 7v2.3c0 1.6-1 2.7-2.5 2.7 1.5 0 2.5 1.1 2.5 2.7V17c0 2 0 3 2 3"/><path d="M11.5 8h8.5M11.5 12h8.5M11.5 16h6" opacity=".5"/>',
   tEraser: '<path d="M14 3.5l6.5 6.5-8.8 8.8H7.5L3.5 15z"/><path d="M9.2 8.3l6.5 6.5"/><path d="M12 20.5h8" opacity=".45"/>',
+  tClip: '<path d="M12 3.5c4.7 0 8.5 2.5 8.5 6s-3.8 6-8.5 6-8.5-2.5-8.5-6 3.8-6 8.5-6z" stroke-dasharray="2.6 2.4"/><path d="M7 15.5l-2 5 3-1.2 1.5 2.7 1.3-5"/>',
   grip: '<circle cx="9" cy="6" r="1" fill="currentColor"/><circle cx="15" cy="6" r="1" fill="currentColor"/><circle cx="9" cy="12" r="1" fill="currentColor"/><circle cx="15" cy="12" r="1" fill="currentColor"/><circle cx="9" cy="18" r="1" fill="currentColor"/><circle cx="15" cy="18" r="1" fill="currentColor"/>',
   marker: '<path d="M6 20h12"/><path d="M8 16l2-6 6-6 4 4-6 6-6 2z"/>',
   eraser: '<path d="M8 20h12"/><path d="M4 15l9-9 6 6-7 7H8z"/>',
@@ -1678,7 +1693,7 @@ async function PdfEngine(book, blob, pane) {
     modal((box, close) => {
       box.classList.add('nav-modal', 'wide-modal');
       const inp = el('input', { type: 'number', min: '1', max: String(pages.length), inputmode: 'numeric', value: String(current + 1), 'aria-label': 'Numero di pagina' });
-      const go = () => { const n = parseInt(inp.value, 10); if (n >= 1 && n <= pages.length) { close(); scrollToPage(n - 1); } else toast(`Scegli una pagina tra 1 e ${pages.length}`); };
+      const go = () => { const n = parseInt(inp.value, 10); if (n >= 1 && n <= pages.length) { close(); Back.mark(); scrollToPage(n - 1); } else toast(`Scegli una pagina tra 1 e ${pages.length}`); };
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
       box.append(el('div', { class: 'row goto' }, el('span', { text: 'Pagina' }), inp, el('span', { class: 'small', text: `di ${pages.length}` }), el('button', { class: 'btn primary', type: 'button', onclick: go }, 'Vai')));
       // Two views: the pages as thumbnails (with what you wrote on them), or the outline.
@@ -1697,7 +1712,7 @@ async function PdfEngine(book, blob, pane) {
         const list = el('div', { class: 'toc-list', role: 'list' });
         let here = -1; toc.forEach((t, i) => { if (t.page != null && t.page <= current) here = i; });
         toc.forEach((t, i) => list.append(el('button', { type: 'button', role: 'listitem', class: 'toc-item' + (i === here ? ' here' : ''), style: { paddingLeft: 12 + t.depth * 16 + 'px' }, disabled: t.page == null,
-          onclick: () => { close(); scrollToPage(t.page); } }, el('span', { text: t.title }), el('span', { class: 'pg', text: t.page != null ? String(t.page + 1) : '' }))));
+          onclick: () => { close(); Back.mark(); scrollToPage(t.page); } }, el('span', { text: t.title }), el('span', { class: 'pg', text: t.page != null ? String(t.page + 1) : '' }))));
         requestAnimationFrame(() => list.querySelector('.here')?.scrollIntoView({ block: 'center' }));
         return list;
       }
@@ -1733,7 +1748,7 @@ async function PdfEngine(book, blob, pane) {
           const tags = el('div', { class: 'pg-marks' });
           if (m?.notes) tags.append(el('span', { class: 'pg-mark note', title: 'Note', text: String(m.notes) }));
           if (m?.ink) tags.append(el('span', { class: 'pg-mark ink', title: 'Scritto a mano', html: icon('pen') }));
-          grid.append(el('button', { type: 'button', class: 'pg-tile' + (p.i === current ? ' here' : '') + (m ? ' marked' : ''), 'aria-label': `Pagina ${p.i + 1}` + (m ? ', con appunti' : ''), onclick: () => { close(); scrollToPage(p.i); } },
+          grid.append(el('button', { type: 'button', class: 'pg-tile' + (p.i === current ? ' here' : '') + (m ? ' marked' : ''), 'aria-label': `Pagina ${p.i + 1}` + (m ? ', con appunti' : ''), onclick: () => { close(); Back.mark(); scrollToPage(p.i); } },
             c, tags, el('span', { class: 'pg-num', text: String(p.i + 1) })));
           io.observe(c);
         }
@@ -1788,9 +1803,55 @@ async function PdfEngine(book, blob, pane) {
     },
     location: () => ({ pos: current, label: `p. ${current + 1}` }),
     goTo(pos, note) {
-      const r = note?.rects?.[0];
+      const r = note?.rects?.[0] || note?.clip;
       scrollToPage(r ? r.p : pos, r ? r.y : 0);
     },
+    snap: () => ({ pos: current, top: scroller.scrollTop, left: scroller.scrollLeft }),
+    /** Ritaglio: the area of the page inside the loop (client coordinates) becomes a picture,
+     *  a note that sits on the canvas as a card and leads back to this page. */
+    async clip(pts) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      const p = pages.find((q) => { const b = q.div.getBoundingClientRect(); return cx >= b.left && cx <= b.right && cy >= b.top && cy <= b.bottom; });
+      if (!p) { toast('Cerchia un\'area dentro la pagina'); return; }
+      const b = p.div.getBoundingClientRect();
+      x0 = Math.max(x0, b.left); x1 = Math.min(x1, b.right); y0 = Math.max(y0, b.top); y1 = Math.min(y1, b.bottom);
+      if (x1 - x0 < 16 || y1 - y0 < 16) { toast('Area troppo piccola: cerchiala più grande'); return; }
+      const fx = (x0 - b.left) / b.width, fy = (y0 - b.top) / b.height, fw = (x1 - x0) / b.width, fh = (y1 - y0) / b.height;
+      try {
+        const page = await doc.getPage(p.i + 1);
+        const base = page.getViewport({ scale: 1 });
+        const scale = Math.min(4, Math.max(1.5, 900 / (fw * base.width)));
+        const vp = page.getViewport({ scale });
+        const W = Math.max(1, Math.round(fw * vp.width)), H = Math.max(1, Math.round(fh * vp.height));
+        const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+        const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+        await page.render({ canvasContext: ctx, viewport: vp, transform: [1, 0, 0, 1, -fx * vp.width, -fy * vp.height] }).promise;
+        // The handwriting on that part of the page comes along.
+        const svg = p.div.querySelector('svg.ink-layer');
+        if (svg?.querySelector('path')) {
+          const s = svg.cloneNode(true); s.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+          s.querySelectorAll('path').forEach((q) => { if (q.getAttribute('fill')?.startsWith('url(')) q.setAttribute('fill', '#555'); });
+          s.setAttribute('width', b.width); s.setAttribute('height', b.height);
+          const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(s));
+          await img.decode().catch(() => {});
+          if (img.naturalWidth) ctx.drawImage(img, -fx * vp.width, -fy * vp.height, vp.width, vp.height);
+        }
+        const out = document.createElement('canvas'); out.width = W; out.height = H;
+        const o = out.getContext('2d');
+        o.beginPath(); pts.forEach(([x, y], k) => { const X = (x - x0) / (x1 - x0) * W, Y = (y - y0) / (y1 - y0) * H; k ? o.lineTo(X, Y) : o.moveTo(X, Y); }); o.closePath(); o.clip();
+        o.drawImage(cv, 0, 0);
+        const blob = await new Promise((res) => out.toBlob(res, 'image/png'));
+        const note = { id: 'n' + uid().replace(/-/g, '').slice(0, 16), type: 'note', bookId: book.id, quote: '', comment: '', color: 'blue', pos: p.i, label: `p. ${p.i + 1}`, rects: null, occ: null, clip: { p: p.i, x: +fx.toFixed(4), y: +fy.toFixed(4), w: +fw.toFixed(4), h: +fh.toFixed(4) }, created: now() };
+        await Store.putFile('clip-' + note.id, blob, 'png');
+        Store.put(note);
+        Canvas.autoPlace(note);
+        Read.undo.push({ kind: 'note', id: note.id });
+        toast('Ritaglio messo sulla Tela: toccalo lì per tornare a questa pagina');
+      } catch (err) { console.warn(err); toast('Non sono riuscito a ritagliare quest\'area'); }
+    },
+    restore(s) { scroller.scrollTop = s.top; scroller.scrollLeft = s.left || 0; },
     refreshHighlights() { pages.filter((p) => p.rendered).forEach((p) => { drawHighlights(p); drawParas(p); }); renderMargins(); },
     scroller,
     setMargin() { relayout(); },
@@ -1838,7 +1899,7 @@ async function FlowEngine(book, blob, pane) {
     if (i < 0 || i >= src.chapters.length) { toast(d > 0 ? 'Sei all\'ultimo capitolo' : 'Sei al primo capitolo'); return; }
     show(i).then(() => toast(src.chapters[i]?.title || `Sezione ${i + 1}`));
   };
-  select.addEventListener('change', () => show(+select.value));
+  select.addEventListener('change', () => { Back.mark(); show(+select.value); });
   const ovBtn = ibtn('list', 'Panoramica del capitolo', () => showOverview(true));
   // All the chapters as tiles, with how many notes and whether you wrote by hand in each.
   const gridBtn = ibtn('grid', 'Capitoli e appunti', () => modal((box, close) => {
@@ -1853,7 +1914,7 @@ async function FlowEngine(book, blob, pane) {
       const tags = el('div', { class: 'pg-marks' });
       if (m?.notes) tags.append(el('span', { class: 'pg-mark note', title: 'Note', text: String(m.notes) }));
       if (m?.ink) tags.append(el('span', { class: 'pg-mark ink', title: 'Scritto a mano', html: icon('pen') }));
-      grid.append(el('button', { type: 'button', class: 'pg-tile' + (i === groupOf(index) ? ' here' : '') + (m ? ' marked' : ''), 'aria-label': (c.title || `Sezione ${i + 1}`) + (m ? ', con appunti' : ''), onclick: () => { close(); show(i); } },
+      grid.append(el('button', { type: 'button', class: 'pg-tile' + (i === groupOf(index) ? ' here' : '') + (m ? ' marked' : ''), 'aria-label': (c.title || `Sezione ${i + 1}`) + (m ? ', con appunti' : ''), onclick: () => { close(); Back.mark(); show(i); } },
         el('div', { class: 'chap-card' }, el('span', { class: 'chap-n', text: String(gi + 1) }), el('span', { class: 'chap-t', text: c.title || `Sezione ${i + 1}` })), tags));
     });
     box.append(el('h3', { text: 'Capitoli' }), grid, el('div', { class: 'foot' }, el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Chiudi')));
@@ -2169,6 +2230,7 @@ async function FlowEngine(book, blob, pane) {
     if (a) {
       e.preventDefault();
       const ci = a.dataset.chap === '' ? index : +a.dataset.chap;
+      Back.mark();
       show(ci, null, a.dataset.frag || null);
     }
   });
@@ -2193,6 +2255,9 @@ async function FlowEngine(book, blob, pane) {
     capture() { const c = cached; cached = null; return c && Date.now() - c.at < 5 * 60 * 1000 ? c : null; },
     location: () => ({ pos: index, label: src.chapters[index]?.title || `Sezione ${index + 1}` }),
     goTo(pos, note) { return show(pos, note); },
+    // Where you are, and back there ("Torna dov'ero").
+    snap: () => ({ pos: index, top: scroller.scrollTop }),
+    async restore(s) { await show(s.pos); scroller.scrollTop = s.top; if (scroller.paged) { alignTop(); fitMask(); } syncPageNo(); },
     refreshHighlights() { if (index >= 0) { applyHighlights(); decorateParas(); syncMargin(); fitMask(); } },
     removeHighlight(id) { unwrap(id); },
     setMargin: syncMargin,
@@ -3589,7 +3654,7 @@ try {
   Read.eraseWhole = localStorage.getItem('appunti-erase') === 'whole';
   const t = localStorage.getItem('appunti-tool');
   // The Pencil always writes: there is no "read" tool any more (the finger selects text).
-  if (['hl', 'ul', 'pen', 'pencil', 'lasso', 'quote'].includes(t)) Read.tool = t;
+  if (['hl', 'ul', 'pen', 'pencil', 'lasso', 'quote', 'clip'].includes(t)) Read.tool = t;
   Read.color = localStorage.getItem('appunti-hlc') || 'yellow';
   Read.pen = localStorage.getItem('appunti-penc') || 'red';
   Read.size = localStorage.getItem('appunti-size') || 'm';
@@ -4428,7 +4493,7 @@ function bindReaderPen(scroller, api) {
     if (e.target.closest('.margin') && e.pointerType !== 'touch') return; // the margin has its own Pencil
     // The empty strip beyond a margin (or beside the page) still starts a stroke, in the nearest
     // margin: before, a stroke started there was simply lost.
-    if (e.pointerType !== 'touch' && !api.inkAt(e.clientX, e.clientY)) {
+    if (e.pointerType !== 'touch' && Read.tool !== 'clip' && !api.inkAt(e.clientX, e.clientY)) {
       const mg = nearMargin(scroller, e.clientX, e.clientY);
       if (mg) {
         e.preventDefault();
@@ -4491,6 +4556,11 @@ function bindReaderPen(scroller, api) {
       mode = 'draw';
       armPalette(e);
       { const ink0 = curInk, s0 = cur; PenHold.start(e, () => cur === s0 && isLoop(s0.p, ink0.unitsPerPx())); }
+    } else if (Read.tool === 'clip') {
+      // Ritaglio (PDF): circle an area of the page; it becomes a card on the canvas.
+      if (!S.engine?.clip) return;
+      mode = 'clip'; clip = { pts: [[e.clientX, e.clientY]], svg: el('div', { class: 'clip-live', html: '<svg><path/></svg>' }) };
+      document.body.append(clip.svg);
     } else if (Read.tool === 'eraser') {
       mode = 'erase'; erased = { inks: [], notes: [] };
       eraseAt(e.clientX, e.clientY);
@@ -4522,6 +4592,11 @@ function bindReaderPen(scroller, api) {
       if (!scroller.paged || !zoomedIn()) return; // iPadOS scrolls; pages turn, they don't slide
       scroller.scrollLeft = pan.l - (e.clientX - pan.x);
       scroller.scrollTop = pan.t - (e.clientY - pan.y);
+      return;
+    }
+    if (mode === 'clip') {
+      for (const ev of coalesced(e)) clip.pts.push([ev.clientX, ev.clientY]);
+      clip.svg.querySelector('path').setAttribute('d', 'M' + clip.pts.map((q) => q.join(' ')).join('L') + 'Z');
       return;
     }
     if (mode === 'draw') {
@@ -4567,7 +4642,7 @@ function bindReaderPen(scroller, api) {
   };
   // Hold the Pencil still on the page for a moment: the tools open right under its tip
   // (web pages can't read the Pencil Pro squeeze, this is the closest thing).
-  let palTimer = null, palAt = null;
+  let palTimer = null, palAt = null, clip = null;
   const armPalette = (e) => {
     clearTimeout(palTimer); palAt = [e.clientX, e.clientY];
     palTimer = setTimeout(() => {
@@ -4600,6 +4675,11 @@ function bindReaderPen(scroller, api) {
     if (!m) return;
     if (e.pointerType === 'pen') { penTimer = setTimeout(() => { penActive = false; }, 400); }
     Read.suppressClick = Date.now() + 500;
+    if (m === 'clip') {
+      const c = clip; clip = null; c.svg.remove();
+      if (e.type === 'pointerup' && c.pts.length > 8) S.engine?.clip?.(c.pts);
+      return;
+    }
     if (m === 'draw') {
       LiveInk.settle(cur, (cx, cy) => curInk.toUnits(cx, cy));
       curInk.update(curPath, cur); curPath.style.visibility = ''; LiveInk.end();
@@ -4789,6 +4869,8 @@ function readerToolbar(opts = {}) {
     S.engine?.scroller?.classList.add('penmode');
     const lassoHere = !!opts.canvas;
     if (Read.tool === 'lasso' && !lassoHere && !opts.canvas) Read.tool = 'pen';
+    const clipHere = !opts.canvas && S.book?.format === 'pdf';
+    if (Read.tool === 'clip' && !clipHere) Read.tool = 'pen';
     // Compact, Concepts-like: the tools, one round button with the current color and
     // size (tap it, or the active tool again, for the choices), undo, redo.
     const toolColor = (key) => key === 'pen' || key === 'pencil' ? Notebook.colorOf(Read.pen) : key === 'hl' || key === 'ul' ? COLORS[Read.color]?.solid : null;
@@ -4811,10 +4893,11 @@ function readerToolbar(opts = {}) {
       t('hl', 'tMarker', 'Evidenzia'),
       t('ul', 'tUnder', 'Sottolinea'),
       t('quote', 'tQuote', 'Citazione: traccia una riga accanto al testo'),
+      clipHere ? t('clip', 'tClip', 'Ritaglia: cerchia un\'area della pagina e mettila sulla Tela') : null,
       t('eraser', 'tEraser', 'Gomma'),
       lassoHere ? t('lasso', 'lasso', 'Lazo') : null,
     ])].filter(Boolean);
-    if (Read.tool !== 'lasso' && Read.tool !== 'quote') {
+    if (Read.tool !== 'lasso' && Read.tool !== 'quote' && Read.tool !== 'clip') {
       const sw = el('button', { type: 'button', class: 'btn style-btn', title: 'Colore e spessore', 'aria-label': 'Colore e spessore', onclick: () => openFly() });
       if (Read.tool === 'eraser') sw.innerHTML = icon(Read.eraseWhole ? 'eraseWhole' : 'erasePart');
       else {
@@ -4912,7 +4995,7 @@ async function lookUp(word, context, opt = {}) {
     const n = opt.note;
     box.append(el('h3', { text: word }), body, links, el('div', { class: 'foot' },
       n ? el('button', { class: 'btn ghost danger', type: 'button', text: 'Togli dalle parole', onclick: () => { close(); S.engine?.removeHighlight?.(n.id); Store.remove(n.id); } }) : null,
-      n && opt.open ? el('button', { class: 'btn ghost', type: 'button', text: 'Apri nel libro', onclick: () => { close(); openBook(n.bookId, () => S.engine?.goTo(n.pos, n)); } }) : null,
+      n && opt.open ? el('button', { class: 'btn ghost', type: 'button', text: 'Apri nel libro', onclick: () => { close(); Back.mark(); openBook(n.bookId, () => S.engine?.goTo(n.pos, n)); } }) : null,
       el('button', { class: 'btn primary', type: 'button', text: 'Chiudi', onclick: close })));
     const show = (d) => {
       const kids = [];
@@ -5427,6 +5510,13 @@ const Canvas = {
       const n = Store.get(it.noteId);
       const card = el('div', { class: 'cv-card' + (n ? '' : ' gone'), 'data-id': it.id, role: 'button', tabindex: '0', 'aria-label': n ? `Nota: ${n.label}` : 'Nota eliminata', style: { left: it.x + 'px', top: it.y + 'px' } });
       if (n?.q) card.classList.add('question');
+      if (n?.clip) {
+        // A piece cut from a PDF page: its picture (kept on this device).
+        card.classList.add('cv-clip');
+        const img = el('img', { alt: `Ritaglio da ${n.label}` });
+        card.append(img);
+        clipURL(n.id).then((u) => { if (u) img.src = u; else img.replaceWith(el('div', { class: 'small', text: 'Immagine non disponibile su questo dispositivo' })); });
+      }
       if (n?.mark) card.append(el('span', { class: 'sym-preview' }, symbolSVG(n.mark.s, n.mark.w, n.mark.h, 'var(--accent)')));
       const txt = el('div', { class: 'cv-card-text' }, el('strong', { text: n ? n.label : 'Nota eliminata' }));
       if (n?.comment || n?.quote) txt.append(el('span', { text: (n.comment || quoteShown(n)).slice(0, 80) }));
@@ -5623,6 +5713,7 @@ const Canvas = {
     if (it?.kind === 'sheet') { this.openSheet(it.pageId); return; }
     const n = it && Store.get(it.noteId);
     if (!n) { toast('Questa nota non esiste più.'); return; }
+    if (n.clip) { this.close(); Back.mark(); S.engine?.goTo(n.pos, n); return; } // a cut-out leads back to its page
     if (n.mark) sketchEditor(n); else noteEditor({ ...n });
   },
   cardMenu(card, it) {
@@ -5637,12 +5728,23 @@ const Canvas = {
     const n = Store.get(it.noteId);
     navigator.vibrate?.(10);
     popMenu(card, [
-      n ? { label: 'Apri la nota', onClick: () => this.openCard(it.id) } : null,
-      n ? { label: 'Vai nel libro', onClick: () => { this.close(); S.engine?.goTo(n.pos, n); } } : null,
+      n && !n.clip ? { label: 'Apri la nota', onClick: () => this.openCard(it.id) } : null,
+      n ? { label: 'Vai nel libro', onClick: () => { this.close(); Back.mark(); S.engine?.goTo(n.pos, n); } } : null,
       { label: 'Togli dalla tela', onClick: () => { this.snapshot(); this.items = this.items.filter((x) => x !== it); this.renderItems(); this.markDirty(); } },
     ].filter(Boolean));
   },
 };
+
+/** The picture of a cut-out (Ritaglio), as an object URL (cached). */
+const CLIP_URLS = new Map();
+async function clipURL(id) {
+  if (CLIP_URLS.has(id)) return CLIP_URLS.get(id);
+  const b = await Store.getFile('clip-' + id).catch(() => null);
+  if (!b) return null;
+  const u = URL.createObjectURL(new Blob([await b.arrayBuffer()], { type: 'image/png' }));
+  CLIP_URLS.set(id, u);
+  return u;
+}
 // ---------- App ----------
 const S = {
   view: 'library',
@@ -5686,6 +5788,7 @@ async function boot() {
 
 // ---------- Library ----------
 function renderLibrary() {
+  Back.hide();
   S.view = 'library';
   document.body.classList.remove('reading', 'immersive');
   const books = Store.all('book').sort((a, b) => (b.lastOpened || b.added) - (a.lastOpened || a.added));
@@ -5833,7 +5936,7 @@ function renderWords(tab = S.wordsTab || 'w') {
         c ? ctx : null,
         el('span', { class: 'src', text: titleOf(n.bookId) })));
     } else {
-      ul.append(el('button', { class: 'word-row', type: 'button', onclick: () => openBook(n.bookId, () => S.engine?.goTo(n.pos, n)) },
+      ul.append(el('button', { class: 'word-row', type: 'button', onclick: () => Back.mark() || openBook(n.bookId, () => S.engine?.goTo(n.pos, n)) },
         el('span', { class: 'q', text: n.quote }),
         el('span', { class: 'src', text: titleOf(n.bookId) + (n.label ? ' · ' + n.label : '') })));
     }
@@ -6353,8 +6456,8 @@ function openMark(n) {
 
 function saveNote(d) {
   const rec = d.id ? Store.get(d.id) : null;
-  if (rec) { rec.comment = d.comment; rec.color = d.color; rec.q = !!d.q; if (d.sketch?.length) rec.sketch = d.sketch; else delete rec.sketch; if (d.tags?.length) rec.tags = d.tags; else delete rec.tags; Store.put(rec); return rec; }
-  const n = { id: 'n' + uid().replace(/-/g, '').slice(0, 16), type: 'note', bookId: d.bookId, quote: d.quote, comment: d.comment, color: d.color, style: d.style || null, short: d.short || undefined, q: !!d.q || undefined, pos: d.pos, label: d.label, rects: d.rects, occ: d.occ, created: now() };
+  if (rec) { if (d.cloze?.length) rec.cloze = d.cloze; else delete rec.cloze; rec.comment = d.comment; rec.color = d.color; rec.q = !!d.q; if (d.sketch?.length) rec.sketch = d.sketch; else delete rec.sketch; if (d.tags?.length) rec.tags = d.tags; else delete rec.tags; Store.put(rec); return rec; }
+  const n = { id: 'n' + uid().replace(/-/g, '').slice(0, 16), type: 'note', bookId: d.bookId, quote: d.quote, comment: d.comment, color: d.color, style: d.style || null, short: d.short || undefined, q: !!d.q || undefined, cloze: d.cloze?.length ? d.cloze : undefined, pos: d.pos, label: d.label, rects: d.rects, occ: d.occ, created: now() };
   if (d.sketch?.length) n.sketch = d.sketch;
   if (d.tags?.length) n.tags = d.tags;
   Store.put(n);
@@ -6388,6 +6491,13 @@ function tagEditor(d) {
   return wrap;
 }
 /** The quote as shown: in quotes for bracket notes, shortened (start … end) for long passages. */
+/** The words of a quote, as the scheda a buchi counts them. */
+const clozeWords = (q) => (q || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+/** A quote with its hidden words: blanks (question) or marked (answer). */
+function clozeView(n, shown) {
+  const holes = new Set(n.cloze || []);
+  return el('blockquote', { class: 'cloze' }, ...clozeWords(n.quote).flatMap((w, i) => [holes.has(i) ? el('span', { class: shown ? 'cw-ans' : 'cw-blank', text: shown ? w : '\u00a0'.repeat(Math.max(4, Math.round(w.length * 1.2))) }) : w, ' ']));
+}
 function quoteShown(n) {
   let q = (n.quote || '').replace(/\s+/g, ' ').trim();
   if (n.short) { const w = q.split(' '); if (w.length > 30) q = w.slice(0, 14).join(' ') + ' … ' + w.slice(-14).join(' '); }
@@ -6417,16 +6527,46 @@ function linkTargets(excludeId) {
   return out;
 }
 
+// ---- "Torna dov'ero" ----
+// After a jump (a link, a note, a symbol, the contents, a page number) a small button brings
+// you back to where you were reading, even in another book.
+const Back = {
+  snap: null, pill: null, timer: 0,
+  mark() {
+    if (!S.book || !S.engine?.snap || S.view === 'library') return;
+    this.snap = { bookId: S.book.id, ...S.engine.snap() };
+    setTimeout(() => this.show(), 400);
+  },
+  show() {
+    this.pill?.remove(); clearTimeout(this.timer);
+    if (!this.snap) return;
+    this.pill = el('button', { class: 'back-pill', type: 'button', 'aria-label': 'Torna dov\'eri', html: icon('back') + '<span>Torna dov\'ero</span>', onclick: () => this.go() });
+    document.body.append(this.pill);
+    this.timer = setTimeout(() => this.hide(), 30000);
+  },
+  hide() { this.pill?.remove(); this.pill = null; clearTimeout(this.timer); },
+  async go() {
+    const s = this.snap; this.hide();
+    if (!s) return;
+    // Going back is itself a jump: the button then leads forward again.
+    const here = S.book && S.engine?.snap ? { bookId: S.book.id, ...S.engine.snap() } : null;
+    if (S.book?.id !== s.bookId || S.view !== 'reader') await openBook(s.bookId, () => S.engine?.restore?.(s));
+    else await S.engine?.restore?.(s);
+    if (here) { this.snap = here; setTimeout(() => this.show(), 400); }
+  },
+};
+
 function followLink(url) {
   const m = /^appunti:(note|pos):(.+)$/.exec(url || '');
   if (!m) return;
   if (m[1] === 'note') {
     const n = Store.get(m[2]);
     if (!n) { toast('Questa nota non esiste più.'); return; }
+    Back.mark();
     if (S.book && n.bookId === S.book.id) { closeOverlayOnNarrow(); S.engine?.goTo(n.pos, n); }
     else openBook(n.bookId, () => S.engine?.goTo(n.pos, n));
   } else {
-    closeOverlayOnNarrow();
+    closeOverlayOnNarrow(); Back.mark();
     S.engine?.goTo(parseInt(m[2], 10) || 0);
   }
 }
@@ -6533,7 +6673,7 @@ function noteRow(n) {
   } });
   row.append(el('div', { class: 'acts' },
     el('button', { class: 'btn', type: 'button', text: 'Modifica', onclick: (e) => { e.stopPropagation(); if (n.mark) sketchEditor(n); else noteEditor({ ...n }); } }), del));
-  const go = () => { closeOverlayOnNarrow(); S.engine?.goTo(n.pos, n); };
+  const go = () => { closeOverlayOnNarrow(); Back.mark(); S.engine?.goTo(n.pos, n); };
   row.addEventListener('click', (e) => { if (!e.target.closest('a,button')) go(); });
   row.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   return row;
@@ -6548,6 +6688,31 @@ function noteEditor(d) {
     box.append(el('h3', { text: d.q ? (d.id ? 'Modifica domanda' : 'Nuova domanda') : d.id ? 'Modifica nota' : d.quote ? 'Nuova nota sulla citazione' : 'Nuova nota' }), el('div', { class: 'small', text: d.label }));
     const quote = d.quote ? el('div', { class: 'quote', text: quoteShown(d), style: { '--qc': COLORS[d.color].solid } }) : null;
     if (quote) box.append(quote);
+    // Scheda a buchi: tap words of the quote to hide them; the note becomes a review question
+    // ("complete the quote").
+    const words = clozeWords(d.quote);
+    if (quote && words.length > 2 && words.length <= 400) {
+      const wasQ = !!d.q && !d.cloze?.length;
+      const holes = new Set(d.cloze || []);
+      const clozeBtn = el('button', { type: 'button', class: 'btn ghost small cloze-btn' });
+      const syncBtn = () => { clozeBtn.textContent = quote.classList.contains('cloze-edit') ? (holes.size ? `Fatto (${holes.size} ${holes.size === 1 ? 'buco' : 'buchi'})` : 'Fatto') : (holes.size ? `Scheda a buchi: ${holes.size}` : 'Scheda a buchi'); };
+      const editHoles = () => {
+        quote.classList.add('cloze-edit');
+        quote.replaceChildren(...words.flatMap((w, i) => [el('span', { class: 'cw' + (holes.has(i) ? ' hole' : ''), text: w, role: 'button', tabindex: '0', onclick: (e) => {
+          if (holes.has(i)) holes.delete(i); else holes.add(i);
+          e.currentTarget.classList.toggle('hole', holes.has(i));
+          d.cloze = [...holes].sort((p, q) => p - q); if (!d.cloze.length) delete d.cloze;
+          d.q = !!d.cloze || wasQ; syncBtn();
+        } }), ' ']));
+        syncBtn();
+      };
+      clozeBtn.addEventListener('click', () => {
+        if (quote.classList.contains('cloze-edit')) { quote.classList.remove('cloze-edit'); quote.textContent = quoteShown(d); syncBtn(); }
+        else { editHoles(); toast('Tocca le parole da nascondere: diventa una domanda nel ripasso'); }
+      });
+      syncBtn();
+      box.append(clozeBtn);
+    }
     const ta = el('textarea', { id: 'note-text', placeholder: d.q ? 'Domanda' : '' });
     ta.value = d.comment || '';
     // One sheet, like a page of paper: the Pencil writes and draws anywhere on it,
@@ -6574,7 +6739,7 @@ function noteEditor(d) {
       el('button', { class: 'btn ghost', type: 'button', text: 'Annulla', onclick: close }),
       el('button', { class: 'btn primary', type: 'button', text: 'Salva', onclick: () => {
         d.comment = ta.value.trim();
-        if ((!d.quote || d.q) && !d.comment && !d.sketch?.length) { toast(d.q ? 'Scrivi la domanda prima di salvare.' : 'Scrivi qualcosa prima di salvare.'); return; }
+        if ((!d.quote || d.q) && !d.comment && !d.sketch?.length && !d.cloze?.length) { toast(d.q ? 'Scrivi la domanda prima di salvare.' : 'Scrivi qualcosa prima di salvare.'); return; }
         if (!d.sketch?.length) delete d.sketch;
         saved = true; saveNote(d); close();
       } }),
@@ -6673,14 +6838,16 @@ function reviewSession(g) {
       }
       const n = qs[i];
       const answer = el('div', { class: 'review-answer', hidden: true });
-      if (n.quote) answer.append(el('blockquote', { text: n.quote }));
-      answer.append(el('button', { class: 'btn ghost small', type: 'button', onclick: async () => { close(); await openBook(n.bookId, () => S.engine?.goTo(n.pos, n)); } }, 'Apri nel libro'));
+      if (n.cloze?.length) answer.append(clozeView(n, true));
+      else if (n.quote) answer.append(el('blockquote', { text: n.quote }));
+      answer.append(el('button', { class: 'btn ghost small', type: 'button', onclick: async () => { close(); Back.mark(); await openBook(n.bookId, () => S.engine?.goTo(n.pos, n)); } }, 'Apri nel libro'));
       const reveal = el('button', { class: 'btn', type: 'button', onclick: () => { answer.hidden = false; reveal.hidden = true; grade.hidden = false; } }, 'Mostra il passo');
       const grade = el('div', { class: 'foot', hidden: true },
         el('button', { class: 'btn ghost', type: 'button', onclick: () => { i++; show(); } }, 'Non ricordavo'),
         el('button', { class: 'btn primary', type: 'button', onclick: () => { ok++; i++; show(); } }, 'Ricordavo'));
       box.append(el('p', { class: 'small', text: `${g.label} · ${i + 1} di ${qs.length}` }),
-        el('h3', { class: 'review-q', text: n.comment || (n.mark ? 'Domanda a mano:' : 'Domanda') }));
+        el('h3', { class: 'review-q', text: n.comment || (n.cloze?.length ? 'Completa la citazione' : n.mark ? 'Domanda a mano:' : 'Domanda') }));
+      if (n.cloze?.length) box.append(clozeView(n, false));
       if (n.mark || n.sketch?.length) box.append(sketchThumb(n));
       box.append(el('p', { class: 'small', text: 'Rispondi a voce o su un foglio, poi controlla.' }), reveal, answer, grade);
     };
