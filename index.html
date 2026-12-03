@@ -63,7 +63,48 @@ html:root[data-style="giardino"] {
 /* The page: a white sheet with round corners, floating on the cream. */
 [data-style="giardino"] body.reading .pane > .scroller { margin: 8px 12px 14px; border-radius: 28px; background: var(--sheet); box-shadow: 0 6px 0 #f3e3cd; clip-path: inset(0 round 28px); }
 [data-style="giardino"] body.reading .page-mask { background: var(--sheet); }
-[data-style="giardino"] .cover { border-radius: 18px; box-shadow: 0 5px 0 rgba(0,0,0,.06); }
+[data-style="giardino"] .cover, [data-style="giardino"] .library .cover { border-radius: 18px; box-shadow: 0 5px 0 rgba(0,0,0,.06); }
+/* Generated covers: the sketch's pastels, dark text, a round in the corner. */
+[data-style="giardino"] .cover .gen { color: var(--ink); filter: none; overflow: hidden; }
+[data-style="giardino"] .cover .gen::after { content: ''; position: absolute; right: -28%; top: -12%; width: 70%; aspect-ratio: 1; border-radius: 50%; background: rgba(255,255,255,.35); }
+[data-style="giardino"] .cover .gen::before { content: ''; position: absolute; left: 12%; top: 9%; width: 20%; aspect-ratio: 1; border-radius: 50%; background: rgba(255,255,255,.55); }
+[data-style="giardino"] .cover .gen b { font-family: var(--font-ui); font-weight: 800; margin-top: auto; position: relative; z-index: 1; }
+[data-style="giardino"] .cover .gen small { position: relative; z-index: 1; opacity: .7; }
+[data-style="giardino"] .cover .gen[data-p="0"] { background: #FFD3C9 !important; }
+[data-style="giardino"] .cover .gen[data-p="1"] { background: #FFE7A3 !important; }
+[data-style="giardino"] .cover .gen[data-p="2"] { background: #C9F2DD !important; }
+[data-style="giardino"] .cover .gen[data-p="3"] { background: #DCD3FF !important; }
+[data-style="giardino"] .cover .gen[data-p="4"] { background: #CDE8FF !important; }
+[data-style="giardino"] .cover .gen[data-p="5"] { background: #FFD9EC !important; }
+/* Room above the chapter's title for the floating chapter bar. */
+[data-style="giardino"] .flow-zoom { padding-top: 58px; }
+/* The colour lines under the tool icons blend with the pastels: the dot at the bottom says it. */
+[data-style="giardino"] .read-tools .tool-tip { display: none; }
+/* The pen wheel in cream and pastels instead of charcoal. */
+[data-style="giardino"] .pp-wheel, [data-style="giardino"] .pp-band { filter: drop-shadow(0 5px 0 #f0dfc8) drop-shadow(0 10px 24px rgba(120,80,40,.15)); }
+[data-style="giardino"] .pp-disc { fill: #fff8ee; stroke: #f1e3cf; stroke-width: 1.5; }
+[data-style="giardino"] .pp-lit { fill: #fde3de; }
+[data-style="giardino"] .pp-sep { stroke: #f1e3cf; }
+[data-style="giardino"] .pp-band path { stroke: #fff8ee; }
+[data-style="giardino"] .pp-tool { color: #7a7287; }
+[data-style="giardino"] .pp-tool.on { color: #e9776b; }
+[data-style="giardino"] .pp-color { box-shadow: inset 0 0 0 1.5px rgba(45,42,62,.1); }
+[data-style="giardino"] .pp-color.on { box-shadow: 0 0 0 2px #fff8ee, 0 0 0 4px #f2a79e; }
+[data-style="giardino"] .pp-size span { background: #7a7287; }
+[data-style="giardino"] .pp-size.on { background: #fde3de; }
+[data-style="giardino"] .pp-hub { background: #fff; box-shadow: 0 0 0 1.5px #f1e3cf; }
+/* The notes panel: a rounded sheet like the page. */
+[data-style="giardino"] body.reading .side { margin: 8px 12px 14px 0; border-radius: 28px; background: var(--sheet); box-shadow: 0 6px 0 #f3e3cd; clip-path: inset(0 round 28px); }
+[data-style="giardino"] .side-head { border-bottom: 0; }
+[data-style="giardino"] .note .quote { border-left-color: rgba(45,42,62,.28) !important; }
+[data-style="giardino"] .note .acts { display: none; }
+[data-style="giardino"] .note:focus-within .acts, [data-style="giardino"] .note.pen-hover .acts { display: flex; }
+@media (hover: hover) and (pointer: fine) { [data-style="giardino"] .note:hover .acts { display: flex; } }
+[data-style="giardino"] .note .acts .danger, [data-style="giardino"] .note .acts .btn:last-child { color: #b8433a; }
+/* Settings and dialogs over a cream veil instead of grey. */
+[data-style="giardino"] .scrim { background: rgba(253,243,230,.7); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+[data-style="giardino"] .modal { box-shadow: 0 6px 0 #f0dfc8, 0 20px 50px rgba(120,80,40,.18); }
+[data-style="giardino"] .modal h3 { font-size: 26px; font-weight: 800; }
 [data-style="giardino"] .read-tools { border-radius: 26px; padding: 8px 6px; gap: 6px; background: #fff8ee; border: 1.5px solid #f1e3cf; box-shadow: 0 5px 0 #f0dfc8; }
 [data-style="giardino"] .read-tools .tool { border-radius: 14px; transition: transform .12s ease, box-shadow .12s ease; }
 [data-style="giardino"] .read-tools .tool:nth-of-type(6n+1) { background: #fde3de; }
@@ -78,11 +119,11 @@ html:root[data-style="giardino"] {
 [data-style="giardino"] .tool-fly { background: #fff8ee; border: 1.5px solid #f1e3cf; border-radius: 20px; box-shadow: 0 5px 0 #f0dfc8, 0 10px 30px rgba(120,80,40,.1); }
 [data-style="giardino"] .chapbar select { background: #fff8ee; border-color: #f1e3cf; border-radius: 999px; }
 [data-style="giardino"] .side { background: var(--paper); border-left: 0; }
-[data-style="giardino"] .note { margin: 10px 12px; border: 0; border-radius: 18px; padding: 14px 16px; box-shadow: 0 4px 0 rgba(0,0,0,.05); transform: rotate(-.6deg); }
+[data-style="giardino"] .note { margin: 10px 12px; border: 0; border-radius: 18px; padding: 14px 16px; box-shadow: 0 4px 0 rgba(0,0,0,.05); transform: rotate(-.3deg); }
 [data-style="giardino"] .note:nth-child(4n+1) { background: #fde7a8; }
-[data-style="giardino"] .note:nth-child(4n+2) { background: #fdd5cf; transform: rotate(.5deg); }
-[data-style="giardino"] .note:nth-child(4n+3) { background: #e2dafc; transform: rotate(-.3deg); }
-[data-style="giardino"] .note:nth-child(4n) { background: #c9f0dc; transform: rotate(.7deg); }
+[data-style="giardino"] .note:nth-child(4n+2) { background: #fdd5cf; transform: rotate(.25deg); }
+[data-style="giardino"] .note:nth-child(4n+3) { background: #e2dafc; transform: rotate(-.15deg); }
+[data-style="giardino"] .note:nth-child(4n) { background: #c9f0dc; transform: rotate(.3deg); }
 [data-style="giardino"] .modal { border-radius: 26px; }
 [data-style="giardino"] .tag { border-radius: 999px; }
 [data-style="giardino"] .para-sym.done::before { filter: hue-rotate(0deg); }
@@ -5925,7 +5966,7 @@ Rispondi solo con un oggetto JSON con queste chiavi:
   let id = null, timer = 0, lit = [];
   const off = () => { for (const n of lit) n.classList.remove('pen-hover'); lit = []; };
   const targetAt = (x, y) => {
-    const t = document.elementsFromPoint(x, y).find((n) => n.matches?.('.symbol[data-id], mark[data-note], .cv-card, .para-sym, .menu button, .set-row'));
+    const t = document.elementsFromPoint(x, y).find((n) => n.matches?.('.symbol[data-id], mark[data-note], .cv-card, .para-sym, .menu button, .set-row, .side .note'));
     if (t) return t.matches('mark') ? 'm:' + t.dataset.note : t.matches('.symbol') ? 's:' + t.dataset.id : t;
     const sq = typeof sideQuoteAt === 'function' && S.view === 'reader' ? sideQuoteAt(x, y) : null;
     return sq?.id ? 'm:' + sq.id : null;
@@ -6732,7 +6773,7 @@ function renderLibrary() {
 function bookCard(b, notes) {
   const cover = el('div', { class: 'cover' });
   const hue = parseInt(b.id.slice(1, 4), 16) % 360;
-  const gen = el('div', { class: 'gen', style: { background: `linear-gradient(160deg, hsl(${hue} 30% 42%), hsl(${(hue + 30) % 360} 34% 30%))` } },
+  const gen = el('div', { class: 'gen', 'data-p': String(hue % 6), style: { background: `linear-gradient(160deg, hsl(${hue} 30% 42%), hsl(${(hue + 30) % 360} 34% 30%))` } },
     el('b', { text: b.title }), el('small', { text: b.author || '' }));
   cover.append(gen);
   if (S.coverUrls.has(b.id)) cover.append(el('img', { src: S.coverUrls.get(b.id), alt: '' }));
@@ -7220,7 +7261,7 @@ function reloadApp() {
   toast('Ricarico…');
   setTimeout(() => location.reload(), 600);
 }
-const APP_VERSION = 81;
+const APP_VERSION = 82;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
@@ -7228,7 +7269,19 @@ function setStyle(id) {
   if (id === 'classico') { delete r.dataset.style; delete r.dataset.theme; }
   else { r.dataset.style = id; r.dataset.theme = id === 'notte' ? 'dark' : 'light'; }
   try { localStorage.setItem('appunti-style', id); } catch {}
+  curStyle = id;
+  stylePalette(id);
   if (document.body) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.body).backgroundColor);
+}
+// Giardino has its own softer highlighter pastels and coral symbols.
+const COLORS_BASE = JSON.parse(JSON.stringify(COLORS));
+const GARDEN = { yellow: '#FFE7A3', green: '#C9F2DD', blue: '#CDE8FF', pink: '#FFD3C9', purple: '#DCD3FF', magenta: '#FFD9EC' };
+function stylePalette(id) {
+  for (const k of Object.keys(COLORS_BASE)) Object.assign(COLORS[k], COLORS_BASE[k]);
+  if (id === 'giardino') for (const [k, c] of Object.entries(GARDEN)) Object.assign(COLORS[k], { solid: c, css: c + 'D9' });
+  const r = document.documentElement.style;
+  if (id === 'giardino' && ['#e5776f', '#1b1f2a'].includes(SYM_COLOR.toLowerCase())) r.setProperty('--sym', '#e9776b');
+  else r.setProperty('--sym', SYM_COLOR);
 }
 let curStyle = 'classico';
 try { curStyle = localStorage.getItem('appunti-style') || 'classico'; } catch {}
@@ -7239,7 +7292,7 @@ function settingsSheet() {
     const seg = (items, cur, set) => el('div', { class: 'segs' }, ...items.map(([v, label]) => el('button', { type: 'button', class: 'seg' + (v === cur ? ' on' : ''), 'aria-pressed': String(v === cur), text: label, onclick: () => { set(v); render(); } })));
     const row = (label, ctl, sub) => el('div', { class: 'set-row' }, el('div', { class: 'set-l' }, el('span', { text: label }), sub ? el('span', { class: 'small', text: sub }) : null), ctl);
     const render = () => {
-      const symSw = ['#e5776f', '#f2a65a', '#7fb685', '#6f9ceb', '#b38fd6', '#1b1f2a'];
+      const symSw = curStyle === 'giardino' ? ['#e9776b', '#f2a65a', '#7fcfa2', '#8fb8ee', '#b8a4f2', '#f29bc4'] : ['#e5776f', '#f2a65a', '#7fb685', '#6f9ceb', '#b38fd6', '#1b1f2a'];
       box.replaceChildren(el('h3', { text: 'Impostazioni' }),
         el('h4', { text: 'Simboli e citazioni' }),
         row('Colore', el('div', { class: 'set-sw' }, ...symSw.map((c) => el('button', { type: 'button', class: 'swatch' + (SYM_COLOR.toLowerCase() === c ? ' on' : ''), 'aria-label': 'Colore ' + c, style: { background: c }, onclick: () => { setSymColor(c); render(); } })),
