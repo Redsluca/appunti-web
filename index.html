@@ -529,12 +529,12 @@ label.btn { cursor: pointer; }
 .review-item .a { font-size: 13px; color: var(--muted); }
 .review-modal .review-q { font-size: 20px; line-height: 1.35; }
 .review-answer blockquote { margin: 12px 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 6px; }
-.para-sym { display: inline-block; width: 13px; height: 13px; margin: 0 0 0 6px; padding: 0; border: 1.5px solid #d6453d; border-radius: 50%; background: transparent; vertical-align: middle; cursor: pointer; opacity: .6; text-indent: 0; line-height: 0; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
-.para-sym::before { content: ''; display: block; width: 5px; height: 5px; margin: 2.5px auto 0; border-radius: 50%; background: #d6453d; }
-.para-sym:hover { opacity: 1; }
-.para-sym.done { border-color: var(--accent); background: var(--accent); opacity: .85; }
-.para-sym.done::before { background: #fff; }
-.para-layer { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.para-sym { display: inline-block; width: 18px; height: 18px; margin: 0 0 0 6px; padding: 0; border: 0; border-radius: 5px; background: transparent; vertical-align: middle; cursor: pointer; opacity: .38; text-indent: 0; line-height: 0; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+/* Three short lines, like a summary: grey and faint until written, then in the app's blue. */
+.para-sym::before { content: ''; display: block; width: 12px; height: 9px; margin: 4.5px auto 0; background: linear-gradient(var(--muted, #8a8f99), var(--muted, #8a8f99)) 0 0 / 12px 1.6px no-repeat, linear-gradient(var(--muted, #8a8f99), var(--muted, #8a8f99)) 0 3.7px / 12px 1.6px no-repeat, linear-gradient(var(--muted, #8a8f99), var(--muted, #8a8f99)) 0 7.4px / 7px 1.6px no-repeat; }
+.para-sym:hover { opacity: .8; }
+.para-sym.done { opacity: .9; }
+.para-sym.done::before { background: linear-gradient(var(--accent), var(--accent)) 0 0 / 12px 1.8px no-repeat, linear-gradient(var(--accent), var(--accent)) 0 3.7px / 12px 1.8px no-repeat, linear-gradient(var(--accent), var(--accent)) 0 7.4px / 7px 1.8px no-repeat; }
 .para-layer .para-sym { position: absolute; margin: 0; transform: translateY(-50%); pointer-events: auto; }
 .live-ink { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 60; }
 .diag { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 70; padding: 6px 12px; border-radius: 999px; background: rgba(20,22,28,.85); color: #fff; font: 12px/1.3 ui-monospace, Menlo, monospace; white-space: nowrap; cursor: pointer; }
@@ -3549,6 +3549,29 @@ function sketchPad(d, box, opts = {}) {
   const surf = opts.surface || canvas;
   if (opts.surface) {
     surf.addEventListener('touchstart', (e) => { if (e.cancelable && ([...e.touches].some((t) => t.touchType === 'stylus') || Palm.touch(e))) e.preventDefault(); }, { passive: false });
+    // A finger dragging on the sheet scrolls the note (iPadOS doesn't always pass it on from
+    // the text box); a tap still puts the caret in the text.
+    let fs = null;
+    surf.addEventListener('touchstart', (e) => {
+      const t = e.touches[0];
+      fs = e.touches.length === 1 && t.touchType !== 'stylus' && !e.defaultPrevented ? { y: t.clientY, x: t.clientX, top: box.scrollTop, on: false, ly: t.clientY, lt: performance.now(), v: 0 } : null;
+    }, { passive: true });
+    surf.addEventListener('touchmove', (e) => {
+      if (!fs || e.touches.length !== 1) return;
+      const t = e.touches[0], dy = t.clientY - fs.y;
+      if (!fs.on && Math.abs(dy) > 6 && Math.abs(dy) > Math.abs(t.clientX - fs.x)) fs.on = true;
+      if (!fs.on) return;
+      if (e.cancelable) e.preventDefault();
+      const now = performance.now(); fs.v = (fs.ly - t.clientY) / Math.max(1, now - fs.lt); fs.ly = t.clientY; fs.lt = now;
+      box.scrollTop = fs.top - dy;
+    }, { passive: false });
+    surf.addEventListener('touchend', (e) => {
+      if (!fs?.on) { fs = null; return; }
+      if (e.cancelable) e.preventDefault(); // no caret, no keyboard after a scroll
+      let v = fs.v * 16; fs = null;
+      const glide = () => { if (Math.abs(v) < 0.5) return; box.scrollTop += v; v *= 0.94; requestAnimationFrame(glide); };
+      requestAnimationFrame(glide);
+    }, { passive: false });
   } else noTouchDefault(canvas);
   let downAt = null;
   surf.addEventListener('pointerdown', (e) => {
@@ -3580,7 +3603,10 @@ function sketchPad(d, box, opts = {}) {
     }
     const low = cur && opts.onGrow && cur.p.some((v, i) => i % 3 === 1 && v > H() - SKGROW * 0.45);
     cur = null; erasing = false; downAt = null;
-    if (low) grow(); // wrote near the bottom: more paper below
+    if (low) { // wrote near the bottom: more paper below, scrolled into view
+      grow();
+      requestAnimationFrame(() => { const r = canvas.getBoundingClientRect(), b = box.getBoundingClientRect(); if (r.bottom > b.bottom) box.scrollTop += Math.min(r.bottom - b.bottom, r.height * SKGROW / H() * 0.8); });
+    }
   };
   surf.addEventListener('pointerup', end); surf.addEventListener('pointercancel', end);
   let lastE = null;
@@ -3601,7 +3627,11 @@ function sketchEditor(note) {
     const head = el('div', { class: 'row' });
     const sym = el('div', { class: 'sym-preview' }, symbolSVG(d.mark.s, d.mark.w, d.mark.h, 'var(--sym)'));
     head.append(sym, el('div', {}, el('h3', { text: d.recap ? 'Cosa è successo in questo paragrafo?' : 'Nota a mano' }), el('div', { class: 'small', text: d.label })));
-    const { tools, canvas, redraw } = sketchPad(d, box);
+    // Like the note sheet: the paper grows downward as you write near its end, or with the button.
+    const fit = (h) => { canvas.style.aspectRatio = `${SKW} / ${h}`; };
+    const { tools, canvas, redraw, grow, H } = sketchPad(d, box, d.recap ? {} : { onGrow: (h) => fit(h) });
+    fit(H());
+    const more = el('button', { type: 'button', class: 'sheet-more', text: '+ spazio sotto', 'aria-label': 'Allunga il foglio', onclick: () => { grow(); requestAnimationFrame(() => more.scrollIntoView({ block: 'nearest' })); } });
 
     const ta = el('textarea', { id: 'sketch-text', placeholder: 'Testo' });
     ta.value = d.comment || '';
@@ -3615,12 +3645,12 @@ function sketchEditor(note) {
     const qToggle = el('label', { class: 'qtoggle' }, el('input', { type: 'checkbox', id: 'sketch-q' }), ' È una domanda');
     qToggle.querySelector('input').checked = !!d.q;
     const tagsEl = tagEditor(d);
-    box.append(head, tools, canvas, ta, tagsEl, el('div', { class: 'row' }, qToggle),
+    box.append(head, tools, canvas, ...(d.recap ? [] : [more]), ta, tagsEl, el('div', { class: 'row' }, qToggle),
       el('div', { class: 'foot' }, del, el('div', { class: 'spacer' }),
         el('button', { class: 'btn ghost', type: 'button', text: 'Annulla', onclick: close }),
         el('button', { class: 'btn primary', type: 'button', text: 'Salva', onclick: () => {
           const rec = Store.get(d.id) || d;
-          rec.sketch = d.sketch; rec.comment = ta.value.trim(); rec.q = qToggle.querySelector('input').checked || undefined;
+          rec.sketch = d.sketch; rec.comment = ta.value.trim(); if (d.sheetH > SKH) rec.sheetH = d.sheetH; else delete rec.sheetH; rec.q = qToggle.querySelector('input').checked || undefined;
           if (d.tags?.length) rec.tags = d.tags; else delete rec.tags;
           // An empty paragraph summary is not kept (the red dot stays empty).
           if (rec.recap && !rec.sketch.length && !rec.comment) { if (Store.get(rec.id)) Store.remove(rec.id); close(); return; }
@@ -7116,7 +7146,7 @@ function reloadApp() {
   toast('Ricarico…');
   setTimeout(() => location.reload(), 600);
 }
-const APP_VERSION = 76;
+const APP_VERSION = 77;
 function settingsSheet() {
   modal((box, close) => {
     box.classList.add('settings-modal');
