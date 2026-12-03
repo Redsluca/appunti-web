@@ -12,6 +12,7 @@
   --muted: #5d6475;
   --line: #dde1e8;
   --accent: #2f4fd1;
+  --sym: #e5776f; /* symbols and quote marks: a soft pastel red */
   --accent-soft: #e6eafb;
   --danger: #c23a3a;
   --page-shadow: 0 1px 3px rgba(20, 25, 40, .12), 0 6px 20px rgba(20, 25, 40, .06);
@@ -203,6 +204,19 @@ blockquote.cloze { line-height: 1.9; }
 .lens-h-br { right: -9px; cursor: nwse-resize; } .lens-h-bl { left: -9px; cursor: nesw-resize; }
 .lens-h-r::after, .lens-h-l::after { content: ""; position: absolute; top: 50%; left: 5px; width: 4px; height: 26px; margin-top: -13px; border-radius: 2px; background: var(--accent); }
 .lens-h-br::after { content: ""; position: absolute; right: 7px; bottom: 7px; width: 10px; height: 10px; border-right: 3px solid var(--accent); border-bottom: 3px solid var(--accent); border-radius: 0 0 3px 0; }
+.swatch.all-colors { box-shadow: inset 0 0 0 2px var(--sheet); }
+.color-modal { max-width: 320px; }
+.cp-sv { width: 260px; height: 170px; border-radius: 10px; touch-action: none; display: block; }
+.cp-hue { width: 260px; height: 24px; border-radius: 12px; margin-top: 10px; touch-action: none; display: block; }
+.cp-recent { display: flex; gap: 8px; margin-top: 10px; }
+.cp-row { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
+.cp-prev { width: 40px; height: 40px; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }
+.cp-hex { flex: 1; font-family: ui-monospace, monospace; }
+.settings-modal { max-width: 560px; }
+.settings-modal h4 { margin: 18px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.set-l { display: flex; flex-direction: column; gap: 2px; }
+.set-sw { display: flex; gap: 8px; flex-wrap: wrap; }
 .back-pill { position: fixed; z-index: 60; left: 50%; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 8px 14px 8px 10px; border: 0; border-radius: 999px; background: var(--ink); color: var(--sheet); font: inherit; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.25); cursor: pointer; animation: pp-in .18s ease-out; }
 .back-pill svg { width: 18px; height: 18px; }
 .zoom-badge { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 7; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--sheet); color: var(--ink); font: inherit; font-size: 13px; box-shadow: 0 2px 8px rgba(0,0,0,.12); cursor: pointer; }
@@ -2297,6 +2311,15 @@ async function FlowEngine(book, blob, pane) {
 const PW = 1000, PH = 1414;
 const PEN_COLORS = { ink: null, blue: '#2f4fd1', red: '#c8372d', green: '#1f8a4c', orange: '#e07b00' };
 const SIZES = { s: 2, m: 3.5, l: 6 };
+/** Symbols and quote marks share one soft pastel red. */
+let SYM_COLOR = '#e5776f';
+try { const v = localStorage.getItem('appunti-symc'); if (/^#[0-9a-f]{6}$/i.test(v || '')) SYM_COLOR = v; } catch {}
+document.documentElement.style.setProperty('--sym', SYM_COLOR);
+function setSymColor(hex) {
+  SYM_COLOR = hex; document.documentElement.style.setProperty('--sym', hex);
+  try { localStorage.setItem('appunti-symc', hex); } catch {}
+  S.engine?.refreshHighlights?.(); Canvas.root && Canvas.renderItems?.();
+}
 
 const Notebook = {
   side: null, book: null, pageIdx: 0, page: null, strokes: [], items: [],
@@ -2363,6 +2386,8 @@ const Notebook = {
 
   colorOf(key, type) {
     if (type === 'hl') return COLORS[key]?.solid || '#ffd633';
+    if (key === 'sym') return SYM_COLOR;
+    if (typeof key === 'string' && key[0] === '#') return key; // a colour picked from the full palette
     if (key === 'ink' || !PEN_COLORS[key]) return inkColor();
     return PEN_COLORS[key];
   },
@@ -2894,6 +2919,8 @@ const Grain = {
   tiles: new Map(), ids: new Map(), defs: null,
   /** Graphite for black, the pencil colours otherwise. */
   color(c) {
+    if (c === 'sym') return SYM_COLOR;
+    if (typeof c === 'string' && c[0] === '#') return c;
     if (c !== 'ink' && PEN_COLORS[c]) return PEN_COLORS[c];
     const ink = inkColor().replace('#', ''); const v = parseInt(ink.length === 3 ? ink.replace(/./g, '$&$&') : ink, 16);
     return ((v >> 16) + ((v >> 8) & 255) + (v & 255)) / 3 > 128 ? '#c9ccd2' : '#3c4047';
@@ -3195,6 +3222,7 @@ function paintStroke(path, s) {
     if (!c || c.p !== s.p || c.n !== s.p.length || c.w !== s.w) SVG_OUTLINES.set(s, c = { p: s.p, n: s.p.length, w: s.w, d: inkOutline(s.p, s.w, pc ? pencilCurve : undefined) });
     path.setAttribute('d', c.d);
     path.setAttribute('fill', pc ? Grain.fill(Grain.color(s.c)) : Notebook.colorOf(s.c));
+    path.style.fill = s.c === 'sym' && !pc ? 'var(--sym)' : ''; // quote marks follow the symbols' colour
     path.removeAttribute('stroke');
     if (pc) path.setAttribute('fill-opacity', String(pencilAlpha(s.p))); else path.removeAttribute('fill-opacity');
   }
@@ -3344,7 +3372,7 @@ function makeMargin(opts) {
       const cx = (mk.x + mk.w / 2) * k, cy = (top ?? mk.y * hu * k) + (mk.h / 2) * k;
       const sym = el('button', { class: 'symbol', type: 'button', title: 'Apri la nota', 'aria-label': `Nota a mano, ${n.label}`,
         style: { left: cx - bw / 2 + 'px', top: cy - bh / 2 + 'px', width: bw + 'px', height: bh + 'px', '--sw': (mk.w + 12) * k + 'px', '--sh': (mk.h + 12) * k + 'px' } });
-      sym.append(symbolSVG(mk.s, mk.w, mk.h, 'var(--accent)'));
+      sym.append(symbolSVG(mk.s, mk.w, mk.h, 'var(--sym)'));
       bindSymbol(sym, n);
       m.append(sym);
     }
@@ -3482,7 +3510,7 @@ function sketchEditor(note) {
   modal((box, close) => {
     box.classList.add('wide-modal', 'noselect');
     const head = el('div', { class: 'row' });
-    const sym = el('div', { class: 'sym-preview' }, symbolSVG(d.mark.s, d.mark.w, d.mark.h, 'var(--accent)'));
+    const sym = el('div', { class: 'sym-preview' }, symbolSVG(d.mark.s, d.mark.w, d.mark.h, 'var(--sym)'));
     head.append(sym, el('div', {}, el('h3', { text: d.recap ? 'Cosa è successo in questo paragrafo?' : 'Nota a mano' }), el('div', { class: 'small', text: d.label })));
     const { tools, canvas, redraw } = sketchPad(d, box);
 
@@ -3516,7 +3544,7 @@ function sketchEditor(note) {
 /** Small image of a sketch for the notes list. */
 function sketchThumb(n) {
   const wrap = el('div', { class: 'thumbrow' });
-  if (n.mark) wrap.append(el('span', { class: 'sym-preview small-sym' }, symbolSVG(n.mark.s, n.mark.w, n.mark.h, 'var(--accent)')));
+  if (n.mark) wrap.append(el('span', { class: 'sym-preview small-sym' }, symbolSVG(n.mark.s, n.mark.w, n.mark.h, 'var(--sym)')));
   if (n.sketch?.length) {
     const c = el('canvas', { class: 'sketch-thumb', width: '300', height: '210' });
     const ctx = c.getContext('2d');
@@ -3558,7 +3586,7 @@ function symbolEditor(note) {
       svg.replaceChildren();
       for (const s of strokes) {
         const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        path.setAttribute('d', strokePath(s.p)); path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'var(--accent)');
+        path.setAttribute('d', strokePath(s.p)); path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'var(--sym)');
         path.setAttribute('stroke-width', String((s.w || 4) / scaleBack)); path.setAttribute('stroke-linecap', 'round'); path.setAttribute('stroke-linejoin', 'round');
         svg.append(path);
       }
@@ -3657,6 +3685,62 @@ function paraButton(book, pos, k, label, existing) {
   b.addEventListener('click', open);
   return b;
 }
+
+// ---------- Full colour picker (like Concepts) ----------
+// Hue bar plus a saturation/brightness square; the colours you pick are kept as recent ones.
+const RecentColors = {
+  get() { try { return JSON.parse(localStorage.getItem('appunti-colors') || '[]').filter((c) => /^#[0-9a-f]{6}$/i.test(c)); } catch { return []; } },
+  add(c) { const l = [c, ...this.get().filter((x) => x.toLowerCase() !== c.toLowerCase())].slice(0, 6); try { localStorage.setItem('appunti-colors', JSON.stringify(l)); } catch {} },
+};
+function hsv2hex(h, s, v) {
+  const f = (n) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return '#' + [f(5), f(3), f(1)].map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
+}
+function hex2hsv(hex) {
+  const v0 = parseInt((hex || '#c8372d').slice(1), 16), r = (v0 >> 16) / 255, g = ((v0 >> 8) & 255) / 255, b = (v0 & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0; if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(h * 60 + 360) % 360, mx ? d / mx : 0, mx];
+}
+const rainbow = 'conic-gradient(#e53935, #fdd835, #43a047, #1e88e5, #8e24aa, #e53935)';
+function colorPicker(initial, onPick, title = 'Colore') {
+  let [h, s, v] = hex2hsv(typeof initial === 'string' && initial[0] === '#' ? initial : '#c8372d');
+  modal((box, close) => {
+    box.classList.add('color-modal');
+    const W = 260, H = 170;
+    const sv = el('canvas', { class: 'cp-sv', width: String(W * 2), height: String(H * 2), 'aria-label': 'Saturazione e luminosità' });
+    const hue = el('canvas', { class: 'cp-hue', width: String(W * 2), height: '48', 'aria-label': 'Tinta' });
+    const prev = el('div', { class: 'cp-prev' }), hexIn = el('input', { type: 'text', class: 'cp-hex', 'aria-label': 'Codice colore', maxlength: '7' });
+    const cur = () => hsv2hex(h, s, v);
+    const draw = () => {
+      const c = sv.getContext('2d'), w = sv.width, hh = sv.height;
+      c.fillStyle = hsv2hex(h, 1, 1); c.fillRect(0, 0, w, hh);
+      let g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, hh);
+      g = c.createLinearGradient(0, 0, 0, hh); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); c.fillStyle = g; c.fillRect(0, 0, w, hh);
+      c.strokeStyle = v > 0.5 ? '#000' : '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(s * w, (1 - v) * hh, 12, 0, 7); c.stroke();
+      const k = hue.getContext('2d'), hw = hue.width;
+      for (let x = 0; x < hw; x++) { k.fillStyle = hsv2hex((x / hw) * 360, 1, 1); k.fillRect(x, 0, 1, hue.height); }
+      k.strokeStyle = '#fff'; k.lineWidth = 4; k.strokeRect((h / 360) * hw - 5, 2, 10, hue.height - 4);
+      prev.style.background = cur(); if (document.activeElement !== hexIn) hexIn.value = cur();
+    };
+    const drag = (cv, fn) => cv.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch {}
+      const at = (ev) => { const r = cv.getBoundingClientRect(); fn(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height))); draw(); };
+      at(e); const mv = (ev) => at(ev); cv.addEventListener('pointermove', mv);
+      cv.addEventListener('pointerup', () => cv.removeEventListener('pointermove', mv), { once: true });
+    });
+    drag(sv, (x, y) => { s = x; v = 1 - y; });
+    drag(hue, (x) => { h = x * 359.9; });
+    hexIn.addEventListener('input', () => { if (/^#[0-9a-f]{6}$/i.test(hexIn.value)) { [h, s, v] = hex2hsv(hexIn.value); draw(); } });
+    const recent = RecentColors.get();
+    box.append(...[el('h3', { text: title }), sv, hue,
+      recent.length ? el('div', { class: 'cp-recent' }, ...recent.map((c) => el('button', { type: 'button', class: 'swatch', 'aria-label': c, style: { background: c }, onclick: () => { [h, s, v] = hex2hsv(c); draw(); } }))) : null,
+      el('div', { class: 'cp-row' }, prev, hexIn),
+      el('div', { class: 'foot' }, el('button', { class: 'btn ghost', type: 'button', text: 'Annulla', onclick: close }),
+        el('button', { class: 'btn primary', type: 'button', text: 'Usa', onclick: () => { const c = cur(); RecentColors.add(c); close(); onPick(c); } }))].filter(Boolean));
+    requestAnimationFrame(draw);
+  });
+}
 // ---------- Writing on the book ----------
 // Reading tools: Leggi (normal), Evidenzia / Sottolinea (drag the Pencil over the
 // text and it is marked as you go), Penna (write by hand on the page), Gomma.
@@ -3720,7 +3804,7 @@ function makeInk(book, pos, opt = {}) {
       const bw = Math.max(44, (mk.w + 12) * k), bh = Math.max(44, (mk.h + 12) * k);
       const sym = el('button', { class: 'symbol', type: 'button', title: 'Apri la nota', 'aria-label': `Nota a mano, ${n.label}`,
         style: { left: (mk.x + mk.w / 2) * k - bw / 2 + 'px', top: (symTop(host, art, mk.a) ?? mk.y * k) + (mk.h / 2) * k - bh / 2 + 'px', width: bw + 'px', height: bh + 'px', '--sw': (mk.w + 12) * k + 'px', '--sh': (mk.h + 12) * k + 'px' } });
-      sym.append(symbolSVG(mk.s, mk.w, mk.h, 'var(--accent)'));
+      sym.append(symbolSVG(mk.s, mk.w, mk.h, 'var(--sym)'));
       // Opened on pointer up, not click: a Pencil tap never produces a click here
       // (the reader cancels the Pencil's touches so the page doesn't scroll).
       let down = null;
@@ -4249,7 +4333,11 @@ function pencilPalette(x, y) {
   const names = { ink: 'Nero', blue: 'Blu', red: 'Rosso', green: 'Verde', orange: 'Arancione' };
   const sw = hlTool ? hlColors().map(([k, c]) => [k, c.solid, c.name, () => applyTool({ color: k }), Read.color === k])
     : Object.keys(PEN_COLORS).map((k) => [k, Notebook.colorOf(k), names[k] || k, () => applyTool({ tool: inkTool, pen: k }), Read.pen === k]);
-  const cs = 26; // degrees between colours, centred on the top
+  if (!hlTool) {
+    for (const c of RecentColors.get().slice(0, 2)) sw.push([c, c, 'Colore ' + c, () => applyTool({ tool: inkTool, pen: c }), Read.pen === c]);
+    sw.push(['all', rainbow, 'Tutti i colori', () => colorPicker(Notebook.colorOf(Read.pen), (c) => applyTool({ tool: inkTool, pen: c }), 'Colore della penna'), false]);
+  }
+  const cs = 24; // degrees between colours, centred on the top
   sw.forEach(([k, c, label, go, on], i) => pal.append(at(el('button', { type: 'button', class: 'pp-color' + (on ? ' on' : ''), title: label, 'aria-label': label, style: { background: c }, onclick: () => { go(); close(); } }), R2, -((sw.length - 1) * cs) / 2 + i * cs)));
   if (!hlTool) Object.entries(SIZES).forEach(([k, px], i) => pal.append(at(el('button', { type: 'button', class: 'pp-size' + (Read.size === k ? ' on' : ''), title: ['Sottile', 'Medio', 'Spesso'][i], 'aria-label': ['Sottile', 'Medio', 'Spesso'][i], onclick: () => { applyTool({ size: k, tool: inkTool }); close(); } }, el('span', { style: { width: px * 2 + 'px', height: px * 2 + 'px' } })), R2, 180 - (i - 1) * 28)));
   pal.append(el('div', { class: 'pp-ring' }), el('div', { class: 'pp-center', style: { background: hlTool ? COLORS[Read.color]?.solid : Notebook.colorOf(Read.pen) } }));
@@ -4423,7 +4511,7 @@ function nearInk(api, cx, cy) {
 /** A new pen or pencil stroke at (x, y) in ink units. upp: ink units per screen px at 100% zoom. */
 function newPenStroke(upp, x, y, e) {
   const pencil = Read.tool === 'pencil';
-  const s = { t: 'pen', c: Read.pen, w: +((SIZES[Read.size] || 3.5) * (pencil ? 0.5 : 0.63) * upp).toFixed(2), p: [Math.round(x * 10) / 10, Math.round(y * 10) / 10, pressure(e)] };
+  const s = { t: 'pen', c: Read.tool === 'quote' ? 'sym' : Read.pen, w: +((SIZES[Read.size] || 3.5) * (pencil ? 0.5 : 0.63) * upp).toFixed(2), p: [Math.round(x * 10) / 10, Math.round(y * 10) / 10, pressure(e)] };
   if (pencil) s.m = 'pc';
   return s;
 }
@@ -5102,7 +5190,9 @@ function readerToolbar(opts = {}) {
       };
       if (Read.tool === 'pen' || Read.tool === 'pencil') {
         const names = { ink: 'Nero', blue: 'Blu', red: 'Rosso', green: 'Verde', orange: 'Arancione' };
-        rows.push(el('div', { class: 'fly-row' }, ...Object.keys(PEN_COLORS).map((k) => el('button', { type: 'button', class: 'swatch' + (Read.pen === k ? ' on' : ''), title: names[k] || k, 'aria-label': names[k] || k, style: { background: Notebook.colorOf(k) }, onclick: () => { Read.pen = k; save(); sync(); openFly(); } }))), sizeRow());
+        rows.push(el('div', { class: 'fly-row' }, ...Object.keys(PEN_COLORS).map((k) => el('button', { type: 'button', class: 'swatch' + (Read.pen === k ? ' on' : ''), title: names[k] || k, 'aria-label': names[k] || k, style: { background: Notebook.colorOf(k) }, onclick: () => { Read.pen = k; save(); sync(); openFly(); } }))),
+          el('div', { class: 'fly-row' }, ...RecentColors.get().slice(0, 4).map((c) => el('button', { type: 'button', class: 'swatch' + (Read.pen === c ? ' on' : ''), 'aria-label': 'Colore ' + c, style: { background: c }, onclick: () => { Read.pen = c; save(); sync(); openFly(); } })),
+            el('button', { type: 'button', class: 'swatch all-colors', title: 'Tutti i colori', 'aria-label': 'Tutti i colori', style: { background: rainbow }, onclick: () => { fly.remove(); colorPicker(Notebook.colorOf(Read.pen), (c) => { Read.pen = c; save(); sync(); }, 'Colore della penna'); } })), sizeRow());
       } else if (Read.tool === 'hl' || Read.tool === 'ul') {
         rows.push(el('div', { class: 'fly-row' }, ...hlColors().map(([k, c]) => el('button', { type: 'button', class: 'swatch' + (Read.color === k ? ' on' : ''), title: c.name, 'aria-label': c.name, style: { background: c.solid }, onclick: () => { Read.color = k; save(); sync(); openFly(); } }))));
         if (opts.canvas && Read.tool === 'hl') rows.push(sizeRow());
@@ -5705,7 +5795,7 @@ const Canvas = {
         card.append(img);
         clipURL(n.id).then((u) => { if (u) img.src = u; else img.replaceWith(el('div', { class: 'small', text: 'Immagine non disponibile su questo dispositivo' })); });
       }
-      if (n?.mark) card.append(el('span', { class: 'sym-preview' }, symbolSVG(n.mark.s, n.mark.w, n.mark.h, 'var(--accent)')));
+      if (n?.mark) card.append(el('span', { class: 'sym-preview' }, symbolSVG(n.mark.s, n.mark.w, n.mark.h, 'var(--sym)')));
       const txt = el('div', { class: 'cv-card-text' }, el('strong', { text: n ? n.label : 'Nota eliminata' }));
       if (n?.comment || n?.quote) txt.append(el('span', { text: (n.comment || quoteShown(n)).slice(0, 80) }));
       if (n?.tags?.length) txt.append(el('span', { class: 'cv-tags', text: n.tags.map((t) => '#' + t).join(' ') }));
@@ -5989,6 +6079,7 @@ function renderLibrary() {
   add.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#filePick').click(); } });
   const more = ibtn('more', 'Altro', (e) => popMenu(e.currentTarget, [
     { label: 'Incolla un libro', onClick: pasteDialog },
+    { label: 'Impostazioni', onClick: settingsSheet },
     'sep',
     { label: 'Esporta tutto', onClick: exportAll },
     { label: 'Importa una copia', onClick: () => $('#filePick').click() },
@@ -6404,7 +6495,7 @@ async function openBook(id, then) {
   const back = ibtn('back', 'Libreria', () => { Lens.close(); Canvas.close(); Notebook.close(); S.engine?.destroy?.(); S.engine = null; S.book = null; hideSelPill(); renderLibrary(); });
   const bar = el('header', { class: 'bar' }, back, el('div', { class: 'title', text: book.title }));
   actions.push(
-    ibtn('settings', 'Impostazioni: margini e testo', (e) => settingsMenu(e.currentTarget)),
+    ibtn('settings', 'Impostazioni', () => settingsSheet()),
     ibtn('bookmark', 'Segnalibro: aggiungi o togli qui', () => toggleBookmark()),
     ibtn('canvas', 'Tela infinita', () => { Canvas.open(S.book); }, { cls: 'tog-canvas' }),
     ibtn('notes', 'Note', () => togglePanel('notes'), { cls: 'tog-notes' }),
@@ -6499,6 +6590,32 @@ function settingsMenu(anchor) {
       ...SPACINGS.map((sp, i) => ({ label: `${i === spacing ? '✓ ' : ''}Spazio tra le righe: ${sp.name.toLowerCase()}`, sub: i ? 'Lascia spazio per scrivere tra le righe' : '', onClick: () => setSpacing(i) })));
   }
   popMenu(anchor, items);
+}
+/** Impostazioni: one sheet with every setting, from the library or from a book. */
+function settingsSheet() {
+  modal((box, close) => {
+    box.classList.add('settings-modal');
+    const seg = (items, cur, set) => el('div', { class: 'segs' }, ...items.map(([v, label]) => el('button', { type: 'button', class: 'seg' + (v === cur ? ' on' : ''), 'aria-pressed': String(v === cur), text: label, onclick: () => { set(v); render(); } })));
+    const row = (label, ctl, sub) => el('div', { class: 'set-row' }, el('div', { class: 'set-l' }, el('span', { text: label }), sub ? el('span', { class: 'small', text: sub }) : null), ctl);
+    const render = () => {
+      const symSw = ['#e5776f', '#f2a65a', '#7fb685', '#6f9ceb', '#b38fd6', '#1b1f2a'];
+      box.replaceChildren(el('h3', { text: 'Impostazioni' }),
+        el('h4', { text: 'Simboli e citazioni' }),
+        row('Colore', el('div', { class: 'set-sw' }, ...symSw.map((c) => el('button', { type: 'button', class: 'swatch' + (SYM_COLOR.toLowerCase() === c ? ' on' : ''), 'aria-label': 'Colore ' + c, style: { background: c }, onclick: () => { setSymColor(c); render(); } })),
+          el('button', { type: 'button', class: 'swatch all-colors' + (symSw.includes(SYM_COLOR.toLowerCase()) ? '' : ' on'), title: 'Tutti i colori', 'aria-label': 'Tutti i colori', style: { background: rainbow }, onclick: () => colorPicker(SYM_COLOR, (c) => { setSymColor(c); settingsSheet(); }, 'Colore di simboli e citazioni') })), 'I simboli nei margini e i segni delle citazioni'),
+        el('h4', { text: 'Lettura' }),
+        row('Margini', seg([['both', 'Entrambi'], ['left', 'Sinistro'], ['right', 'Destro'], ['none', 'Nessuno']], marginMode, setMarginMode)),
+        row('Vista', seg([[false, 'Scorrimento'], [true, 'A pagine']], !!Read.paged, setPaged), 'Libri EPUB e MOBI'),
+        row('Testo', el('div', { class: 'segs' }, el('button', { type: 'button', class: 'seg', text: 'A−', 'aria-label': 'Testo più piccolo', onclick: () => setFont(fontScale - 0.1) }), el('button', { type: 'button', class: 'seg', text: 'A+', 'aria-label': 'Testo più grande', onclick: () => setFont(fontScale + 0.1) }), el('button', { type: 'button', class: 'seg', text: 'Normale', onclick: () => setFont(1) }))),
+        row('Spazio tra le righe', seg(SPACINGS.map((sp, i) => [i, sp.name]), spacing, setSpacing), 'Più spazio per scrivere tra le righe'),
+        el('h4', { text: 'Scrittura' }),
+        row('Gomma', seg([[false, 'Precisa'], [true, 'Tratto intero']], !!Read.eraseWhole, (v) => { Read.eraseWhole = v; try { localStorage.setItem('appunti-erase', v ? 'whole' : 'part'); } catch {} })),
+        row('Barra degli strumenti', el('button', { type: 'button', class: 'btn', text: 'Rimetti al suo posto', onclick: () => { Read.barPos = null; try { localStorage.removeItem('appunti-barpos'); } catch {} document.querySelectorAll('.read-tools').forEach((b) => Object.assign(b.style, { left: '', top: '', right: '', transform: '' })); toast('Barra al suo posto'); } })),
+        row('Misura fluidità', seg([[false, 'No'], [true, 'Sì']], !!Diag.on, (v) => { if (!!Diag.on !== v) Diag.toggle(); }), 'Fotogrammi al secondo e ritardo della Pencil'),
+        el('div', { class: 'foot' }, el('button', { class: 'btn primary', type: 'button', text: 'Fatto', onclick: close })));
+    };
+    render();
+  });
 }
 function setPaged(on) {
   Read.paged = !!on;
