@@ -5420,11 +5420,14 @@ const OfflineDict = {
   map: null, lines: null, loading: null,
   installed() { try { return localStorage.getItem('appunti-dict-off') === '1'; } catch { return false; } },
   async download(onProgress) {
-    const res = await fetch('dict-it.bin', { cache: 'no-cache' });
-    if (!res.ok) throw new Error('download ' + res.status);
-    const total = +res.headers.get('content-length') || 3.7e6;
-    const rd = res.body.getReader(), parts = []; let got = 0;
-    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onProgress?.(Math.min(1, got / total)); }
+    // Two plain text halves (the web server compresses them on the way: about 4.5 MB).
+    const files = ['dict-it-1.txt', 'dict-it-2.txt'], parts = [], total = 18.2e6; let got = 0;
+    for (const f of files) {
+      const res = await fetch(f, { cache: 'no-cache' });
+      if (!res.ok) throw new Error('download ' + res.status);
+      const rd = res.body.getReader();
+      for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onProgress?.(Math.min(1, got / total)); }
+    }
     await Store.putFile('dict-it', new Blob(parts), 'dict');
     try { localStorage.setItem('appunti-dict-off', '1'); } catch {}
     this.map = null; this.lines = null; this.loading = null;
