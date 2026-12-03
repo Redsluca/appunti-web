@@ -704,6 +704,7 @@ const COLORS = {
   blue: { name: 'Blu', css: 'rgba(150, 190, 248, .46)', solid: '#a2c3f6' },
   pink: { name: 'Rosa', css: 'rgba(245, 168, 196, .46)', solid: '#f4b0c8' },
   purple: { name: 'Viola', css: 'rgba(196, 172, 245, .46)', solid: '#c9b4f4' },
+  magenta: { name: 'Magenta', css: 'rgba(236, 132, 214, .42)', solid: '#ec84d6' },
   // The pen's inks, for a line drawn with the pen under the text (not offered as highlighter colours).
   pen_ink: { name: 'Nero', css: 'rgba(27, 31, 42, .25)', solid: '#1b1f2a', pen: true },
   pen_red: { name: 'Rosso', css: 'rgba(224, 122, 114, .32)', solid: '#e07a72', pen: true },
@@ -4046,7 +4047,7 @@ const quoteKind = (p, upp) => { const k = sideMarkKind(p, upp); return k === 'op
 /** Scratch to erase, like Notes on iPad: a dense zig-zag over strokes deletes them and itself.
  *  Returns true when it erased something (the scribble is then gone too). */
 /** A straight line drawn with the pen under the text, then the Pencil held still for half a
- *  second: the text above is highlighted and the line goes. Without the pause it stays ink. */
+ *  second: the text above is underlined and the line goes. Without the pause it stays ink. */
 function penUnderline(ink, s, dry = false) {
   const p = s.p, upp = ink.unitsPerPx(), hr = ink.hostRect?.();
   if (!hr || !S.engine?.cacheSelection || p.length / 3 < 3) return false;
@@ -4057,35 +4058,41 @@ function penUnderline(ink, s, dry = false) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, len = 0;
   q.forEach(([x, y], i) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); if (i) len += Math.hypot(x - q[i - 1][0], y - q[i - 1][1]); });
   const w = (x1 - x0) / upp, h = (y1 - y0) / upp;
-  if (w < 14 || h > Math.max(12, 0.16 * w) || len / upp > 1.5 * w + 14) return false;
-  const left = hr.left + x0 / upp, right = hr.left + x1 / upp, ym = hr.top + (y0 + y1) / 2 / upp;
+  penUnderline.why = 'shape';
+  if (w < 14 || h > Math.max(14, 0.18 * w) || len / upp > 1.5 * w + 14) return false;
+  penUnderline.why = 'text';
+  // Each end at its own height: a hand-drawn line slopes a little.
+  const qa = q.reduce((m, v) => (v[0] < m[0] ? v : m)), qb = q.reduce((m, v) => (v[0] > m[0] ? v : m));
+  const left = hr.left + x0 / upp, right = hr.left + x1 / upp, ya = hr.top + qa[1] / upp, yb = hr.top + qb[1] / upp, ym = (ya + yb) / 2;
   let a = null, b = null;
-  for (const dy of [6, 9, 12, 15, 19, 23]) {
-    const ca = caretAt1(left + 2, ym - dy), cb = caretAt1(right - 2, ym - dy);
+  for (const dy of [6, 9, 12, 15, 19, 23, 27]) {
+    const ca = caretAt1(left + 2, ya - dy), cb = caretAt1(right - 2, yb - dy);
     if (!ca || !cb) continue;
     const ra = document.createRange(); ra.setStart(ca.node, ca.offset);
     const rb = document.createRange(); rb.setStart(cb.node, cb.offset);
     const ta = ra.getBoundingClientRect(), tb = rb.getBoundingClientRect();
     // Both ends on the same line of text, and that line just above the stroke.
-    if (Math.abs(ta.top - tb.top) > 6 || ym - ta.bottom > 18 || ym < ta.top) continue;
+    if (Math.abs(ta.top - tb.top) > 8 || ym - ta.bottom > 22 || ym < ta.top) continue;
     a = ca; b = cb; break;
   }
   if (!a) return false;
+  penUnderline.why = '';
   const range = rangeBetween(a, b);
   const text = range.toString().trim();
   if (!text) return false;
   if (dry) return true;
-  // The line plus the half-second pause: the text under it becomes highlighted, the line goes.
+  // The line plus the half-second pause: the text above is underlined in the pen's colour,
+  // the drawn line goes.
   S.engine.cacheSelection(range);
-  const n = highlightSelection(Read.color && COLORS[Read.color] && !COLORS[Read.color].pen ? Read.color : 'yellow', false, null, true);
+  const n = highlightSelection(COLORS['pen_' + Read.pen] ? 'pen_' + Read.pen : 'pen_red', false, 'u', true);
   if (!n) return false;
   ink.remove(s);
   Read.undo.push({ kind: 'note', id: n.id });
-  toast('Evidenziato');
+  toast('Sottolineato');
   return true;
 }
-/** A quick circle (no pause) around a word or a few words of one line underlines them in the
- *  pen's colour. With the half-second pause at the end the circle makes a symbol instead. */
+/** A quick circle (no pause) around a word or a few words of one line highlights them in
+ *  magenta. With the half-second pause at the end the circle makes a symbol instead. */
 function penCircleWord(ink, s) {
   const upp = ink.unitsPerPx(), hr = ink.hostRect?.();
   if (!hr || !S.engine?.cacheSelection || !isLoop(s.p, upp)) return false;
@@ -4115,11 +4122,11 @@ function penCircleWord(ink, s) {
   const tl = Math.min(...rr.map((q) => q.left)), tr = Math.max(...rr.map((q) => q.right)), lh = Math.max(...rr.map((q) => q.height));
   if (!rr.length || tl < left - 12 || tr > right + 12 || (bottom - top) < lh * 0.8) return false;
   S.engine.cacheSelection(range);
-  const n = highlightSelection(COLORS['pen_' + Read.pen] ? 'pen_' + Read.pen : 'pen_red', false, 'u', true);
+  const n = highlightSelection('magenta', false, null, true);
   if (!n) return false;
   ink.remove(s);
   Read.undo.push({ kind: 'note', id: n.id });
-  toast('Sottolineata (cerchio con pausa = simbolo)');
+  toast('Evidenziato (cerchio con pausa = simbolo)');
   return true;
 }
 function scribbleErase(ink, s) {
@@ -4971,7 +4978,11 @@ function bindReaderPen(scroller, api) {
       if (Read.tool === 'quote') { PenHold.end(); if (!cancel || cur.p.length > 6) quoteStroke(curInk, cur); else curInk.remove(cur); cur = null; curInk = null; curPath = null; return; }
       // A circle around marks on the page turns them into a symbol, like in the margins.
       if (!cancel && scribbleErase(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
-      if (!cancel && PenHold.held() && penUnderline(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
+      if (!cancel && PenHold.held() && !isLoop(cur.p, curInk.unitsPerPx())) {
+        if (penUnderline(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
+        // Say why, so a line that should have highlighted isn't a silent mystery.
+        if (penUnderline.why === 'text') toast('Riga + pausa: non trovo il testo subito sopra la riga');
+      }
       const loops = !cancel && symbolLoops(curInk.all(), cur, curInk.unitsPerPx());
       const held = PenHold.held();
       PenHold.end();
@@ -6907,6 +6918,7 @@ function dictCtl(render) {
   } });
   return el('div', { class: 'segs' }, b);
 }
+const APP_VERSION = 62;
 function settingsSheet() {
   modal((box, close) => {
     box.classList.add('settings-modal');
@@ -6929,7 +6941,7 @@ function settingsSheet() {
         el('h4', { text: 'Dizionario' }),
         row('Dizionario offline', dictCtl(render), 'Parole italiane, anche senza rete (Wikizionario, 4,5 MB)'),
         row('Misura fluidità', seg([[false, 'No'], [true, 'Sì']], !!Diag.on, (v) => { if (!!Diag.on !== v) Diag.toggle(); }), 'Fotogrammi al secondo e ritardo della Pencil'),
-        el('div', { class: 'foot' }, el('button', { class: 'btn primary', type: 'button', text: 'Fatto', onclick: close })));
+        el('div', { class: 'foot' }, el('span', { class: 'small', style: { marginRight: 'auto', alignSelf: 'center' }, text: 'Versione ' + APP_VERSION }), el('button', { class: 'btn primary', type: 'button', text: 'Fatto', onclick: close })));
     };
     render();
   });
