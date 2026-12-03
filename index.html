@@ -2041,22 +2041,32 @@ async function FlowEngine(book, blob, pane) {
   // the view jumps a screen at a time, starting on a whole line, and the line cut
   // at the bottom is covered until the next page.
   let pageStack = [];
-  const lineAt = (y) => {
-    // The text line crossing y (client coordinates), if any: {top, bottom}.
-    const ar = article.getBoundingClientRect();
-    let best = null;
-    document.body.classList.add('probing'); // the floating bars must not hide the text from the probe
-    for (const x of [ar.left + 14, ar.left + ar.width / 2, ar.right - 14]) {
-      const r = document.caretRangeFromPoint?.(x, y);
-      if (!r || !article.contains(r.startContainer)) continue;
-      const rc = r.getClientRects()[0] || r.getBoundingClientRect();
-      if (!rc || !rc.height || rc.top >= y || rc.bottom <= y) continue;
-      if (!best || rc.top < best.top) best = { top: rc.top, bottom: rc.bottom };
+  // Every line of text and every image, as {top, bottom} in client coordinates: a page
+  // ends above the first one that would be cut.
+  const boxes = () => {
+    const out = [], r = document.createRange();
+    const tw = document.createTreeWalker(article, NodeFilter.SHOW_TEXT, { acceptNode: (n) => /\S/.test(n.data) ? 1 : 2 });
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      r.selectNodeContents(n);
+      for (const rc of r.getClientRects()) if (rc.height > 2 && rc.width > 0) out.push({ top: rc.top, bottom: rc.bottom });
     }
-    document.body.classList.remove('probing');
-    return best;
+    article.querySelectorAll('img, svg, video, canvas, hr, table tr, math').forEach((e) => { const rc = e.getBoundingClientRect(); if (rc.height > 2) out.push({ top: rc.top, bottom: rc.bottom }); });
+    return out;
   };
-  const pageBottom = () => { const sr = scroller.getBoundingClientRect(), l = lineAt(sr.bottom - 1); return l && l.top > sr.top + 40 ? l.top : sr.bottom; };
+  // Room kept at the bottom for the page number (and the home bar).
+  const reserve = () => { if (pageNo.hidden) return 0; const sr = scroller.getBoundingClientRect(), r = pageNo.getBoundingClientRect(); return r.height ? sr.bottom - r.top + 6 : 0; };
+  const pageBottom = () => {
+    const sr = scroller.getBoundingClientRect();
+    let b = sr.bottom - Math.max(40, reserve());
+    const all = boxes();
+    for (let k = 0; k < 6; k++) {
+      let nb = b;
+      for (const x of all) if (x.top < nb - 1 && x.bottom > nb + 1 && x.top > sr.top + 40) nb = Math.min(nb, x.top);
+      if (nb === b) break;
+      b = nb;
+    }
+    return b;
+  };
   const fitMask = () => {
     if (!scroller.paged) { pageMask.hidden = true; return; }
     const sr = scroller.getBoundingClientRect(), pr = pane.getBoundingClientRect(), b = pageBottom();
@@ -2065,9 +2075,11 @@ async function FlowEngine(book, blob, pane) {
     pageMask.style.left = (sr.left - pr.left) + 'px'; pageMask.style.width = scroller.clientWidth + 'px';
   };
   const alignTop = () => {
-    // Start the page on a whole line.
-    const sr = scroller.getBoundingClientRect(), l = lineAt(sr.top + 1);
-    if (l && l.top < sr.top) scroller.scrollTop -= Math.ceil(sr.top - l.top) + 2;
+    // Start the page on a whole line: none may be cut at the top.
+    const sr = scroller.getBoundingClientRect(), y = sr.top + 1;
+    let t = y;
+    for (const x of boxes()) if (x.top < y && x.bottom > y + 1 && x.bottom - x.top < sr.height * 0.8) t = Math.min(t, x.top);
+    if (t < y) scroller.scrollTop -= Math.ceil(y - t) + 2;
   };
   const flash = () => scroller.animate?.([{ opacity: 0.55 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
   scroller.pageTurn = async (d) => {
@@ -2078,14 +2090,14 @@ async function FlowEngine(book, blob, pane) {
       // The chapter changes only with a deliberate hold on the edge (3 seconds), not a tap.
       if (endShown) { toast(index + 1 < src.chapters.length ? 'Fine del capitolo: tieni premuto 3 secondi sul bordo destro per andare avanti' : 'Fine del libro'); return; }
       const b = pageBottom();
-      let nt = top + (b - sr.top);
-      if (nt < top + h * 0.3) nt = top + h - 24;
+      let nt = top + (b - sr.top) - 1;
+      if (nt < top + h * 0.3) nt = top + h - 60;
       pageStack.push(top);
       scroller.scrollTop = nt;
     } else {
       if (top <= 2) { toast(index === 0 ? 'Sei all\'inizio del libro' : 'Inizio del capitolo: tieni premuto 3 secondi sul bordo sinistro per tornare indietro'); return; }
       if (pageStack.length && pageStack[pageStack.length - 1] < top) scroller.scrollTop = pageStack.pop();
-      else { pageStack = []; scroller.scrollTop = Math.max(0, top - h + 24); if (scroller.scrollTop > 0) alignTop(); }
+      else { pageStack = []; scroller.scrollTop = Math.max(0, top - h + Math.max(40, reserve()) + 8); if (scroller.scrollTop > 0) alignTop(); }
     }
     fitMask(); flash(); syncPageNo();
   };
@@ -2094,7 +2106,7 @@ async function FlowEngine(book, blob, pane) {
     scroller.classList.toggle('paged', scroller.paged);
     pageStack = [];
     if (scroller.paged) alignTop();
-    fitMask(); syncPageNo();
+    syncPageNo(); fitMask();
   };
   const sro = new ResizeObserver(debounce(() => { if (scroller.paged) { alignTop(); fitMask(); } }, 150));
   sro.observe(scroller); cleanup.push(() => sro.disconnect());
@@ -4128,23 +4140,28 @@ function penUnderline(ink, s, dry = false) {
   q.forEach(([x, y], i) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); if (i) len += Math.hypot(x - q[i - 1][0], y - q[i - 1][1]); });
   const w = (x1 - x0) / upp, h = (y1 - y0) / upp;
   penUnderline.why = 'shape'; penUnderline.dims = { w, h, len: len / upp };
-  if (w < 14 || h > Math.max(14, 0.18 * w) || len / upp > 1.5 * w + 14) return false;
+  // Any longish, roughly horizontal stroke: wavy or slanted is fine, a loop or a zig-zag is not.
+  const ends = Math.hypot(q[q.length - 1][0] - q[0][0], q[q.length - 1][1] - q[0][1]) / upp;
+  if (w < 18 || h > Math.max(36, 0.45 * w) || len / upp > 2.2 * w + 30 || ends < 0.6 * w) return false;
   penUnderline.why = 'text';
   // Each end at its own height: a hand-drawn line slopes a little.
   const qa = q.reduce((m, v) => (v[0] < m[0] ? v : m)), qb = q.reduce((m, v) => (v[0] > m[0] ? v : m));
   const left = hr.left + x0 / upp, right = hr.left + x1 / upp, ya = hr.top + qa[1] / upp, yb = hr.top + qb[1] / upp, ym = (ya + yb) / 2;
   // The line of text just above the stroke: the words whose bottom sits a little above it,
   // across the stroke's width (the nearest such line wins).
-  const near = wordsRange({ left, right, top: Math.min(ya, yb) - 40, bottom: Math.max(ya, yb) + 4 }, (q) => {
-    const yl = ya + (yb - ya) * (((q.left + q.right) / 2 - left) / Math.max(1, right - left));
+  // The stroke's height under a word: the mean of its points across the word (it may wave).
+  const yAt = (a, b) => { let n = 0, t = 0; for (const [x, y] of q) { const cx = hr.left + x / upp; if (cx >= a && cx <= b) { n++; t += y; } } return n ? hr.top + t / n / upp : ya + (yb - ya) * (((a + b) / 2 - left) / Math.max(1, right - left)); };
+  // Words just above the stroke, or crossed by it.
+  const near = wordsRange({ left, right, top: hr.top + y0 / upp - 44, bottom: hr.top + y1 / upp + 4 }, (q) => {
+    const yl = yAt(q.left, q.right);
     const ov = Math.min(q.right, right) - Math.max(q.left, left);
-    return q.bottom <= yl + 6 && yl - q.bottom <= 26 && ov >= Math.min(q.width, right - left) * 0.5;
+    return q.top < yl + 2 && yl - q.bottom <= 30 && ov >= Math.min(q.width, right - left) * 0.4;
   });
   if (!near) return false;
   // Keep only the last line (the one right above the stroke).
   const lines = [...near.getClientRects()].filter((q) => q.width);
   const lineBottom = Math.max(...lines.map((q) => q.bottom));
-  const range = wordsRange({ left, right, top: lineBottom - 4, bottom: lineBottom + 1 }, (q) => Math.abs(q.bottom - lineBottom) < 4 && (Math.min(q.right, right) - Math.max(q.left, left)) >= Math.min(q.width, right - left) * 0.5);
+  const range = wordsRange({ left, right, top: lineBottom - 4, bottom: lineBottom + 1 }, (q) => Math.abs(q.bottom - lineBottom) < 4 && (Math.min(q.right, right) - Math.max(q.left, left)) >= Math.min(q.width, right - left) * 0.4);
   if (!range) return false;
   penUnderline.why = '';
   const text = range.toString().trim();
@@ -5066,12 +5083,13 @@ function bindReaderPen(scroller, api) {
       // The quote tool: any line beside the text quotes the lines it spans; the line itself goes.
       if (Read.tool === 'quote') { PenHold.end(); if (!cancel || cur.p.length > 6) quoteStroke(curInk, cur); else curInk.remove(cur); cur = null; curInk = null; curPath = null; return; }
       // A circle around marks on the page turns them into a symbol, like in the margins.
+      // A line then the pause underlines first: a wavy line must not read as a scribble.
+      if (!cancel && PenHold.held() && penUnderline(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
       if (!cancel && scribbleErase(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
       if (!cancel && PenHold.held() && !isLoop(cur.p, curInk.unitsPerPx())) {
-        if (penUnderline(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
         // Say why, so a line that should have highlighted isn't a silent mystery.
         if (penUnderline.why === 'text') toast('Riga + pausa: non trovo il testo subito sopra la riga');
-        else if (penUnderline.why === 'shape' && penUnderline.dims && penUnderline.dims.w > 40 && penUnderline.dims.h < 40) toast(`Riga + pausa: la riga non sembra dritta (${Math.round(penUnderline.dims.h)} px di dislivello, ${Math.round(penUnderline.dims.len / Math.max(1, penUnderline.dims.w) * 100)}% di lunghezza)`);
+        else if (penUnderline.why === 'shape' && penUnderline.dims && penUnderline.dims.w > 40 && penUnderline.dims.h < 40) toast('Riga + pausa: la riga sembra un cerchio o uno scarabocchio');
       }
       const loops = !cancel && symbolLoops(curInk.all(), cur, curInk.unitsPerPx());
       const held = PenHold.held();
@@ -7079,7 +7097,7 @@ function reloadApp() {
   toast('Ricarico…');
   setTimeout(() => location.reload(), 600);
 }
-const APP_VERSION = 72;
+const APP_VERSION = 73;
 function settingsSheet() {
   modal((box, close) => {
     box.classList.add('settings-modal');
