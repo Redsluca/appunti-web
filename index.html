@@ -55,9 +55,9 @@ html:root[data-style="giardino"] {
 [data-style="giardino"] .bar .btn.primary { background: var(--ink); color: #fff; box-shadow: 0 3px 0 #c9b9a3; }
 [data-style="giardino"] .cover .gen { filter: saturate(.75) brightness(1.15); }
 [data-style="giardino"] .bar { background: transparent; border-bottom: 0; }
-[data-style="giardino"] body.reading .app > .bar { background: transparent; box-shadow: none; pointer-events: none; }
-[data-style="giardino"] body.reading .app > .bar > * { pointer-events: auto; }
-[data-style="giardino"] body.reading .app > .bar h1, [data-style="giardino"] body.reading .app > .bar .title { background: var(--paper); border-radius: 999px; padding: 4px 12px; flex: 0 1 auto; margin-right: auto; }
+[data-style="giardino"] body.reading .app > .bar { background: var(--paper); box-shadow: 0 6px 14px -10px rgba(120,90,50,.35); }
+[data-style="giardino"] body.reading .pane > .chapbar { background: var(--paper); border-radius: 0; border-bottom: 1px solid var(--line); box-shadow: 0 6px 14px -10px rgba(120,90,50,.35); }
+[data-style="giardino"] body.reading .app > .bar h1, [data-style="giardino"] body.reading .app > .bar .title { background: var(--sheet); border-radius: 999px; padding: 4px 12px; flex: 0 1 auto; margin-right: auto; }
 [data-style="giardino"] .bar .btn, [data-style="giardino"] .chapbar { background: var(--sheet); border-radius: 999px; box-shadow: 0 3px 0 #f0dfc8; }
 [data-style="giardino"] .lib-bar h1 { font-weight: 800; font-size: 32px; }
 [data-style="giardino"] .btn { border-radius: 14px; }
@@ -515,11 +515,14 @@ mark.hl { color: inherit; border-radius: 2px; cursor: pointer; padding: 0; }
 body.reading .app { position: relative; }
 body.reading .app > .bar { position: absolute; top: 0; left: 0; right: 0; z-index: 25; box-shadow: 0 2px 12px rgba(0,0,0,.08); transition: transform .22s ease, opacity .22s ease; }
 /* The chapter controls float under the top bar, away from the bottom edge (iPadOS's home gesture lives there). */
-body.reading .pane > .chapbar { position: absolute; top: 62px; left: 50%; right: auto; bottom: auto; width: min(620px, calc(100% - 150px)); transform: translateX(-50%); z-index: 7; border: 1px solid var(--line); border-radius: 14px; padding: 5px 8px; box-shadow: 0 4px 16px rgba(0,0,0,.12); transition: transform .22s ease, opacity .22s ease; }
+body.reading .pane > .chapbar { position: absolute; top: 52px; left: 0; right: 0; bottom: auto; width: auto; transform: none; z-index: 7; justify-content: center; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 2px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); box-shadow: 0 6px 14px -10px rgba(0,0,0,.25); transition: transform .22s ease, opacity .22s ease; }
+body.reading .pane > .chapbar select { max-width: 560px; }
+/* With the chapter bar, the top bar and the chapter bar form one solid band from edge to edge. */
+body.reading .app:has(.pane > .chapbar) > .bar { box-shadow: none; border-bottom-color: transparent; }
 body.reading .page-badge, body.reading .zoom-badge, body.reading .read-tools { transition: opacity .22s ease; }
 body.reading .pane:has(.chapbar) .read-tools { top: 50%; max-height: calc(100% - 16px); }
 body.immersive .app > .bar { transform: translateY(-100%); opacity: 0; pointer-events: none; }
-body.immersive .pane > .chapbar { transform: translate(-50%, -140%); opacity: 0; pointer-events: none; }
+body.immersive .pane > .chapbar { transform: translateY(calc(-100% - 60px)); opacity: 0; pointer-events: none; }
 body.immersive .page-badge, body.immersive .read-tools { opacity: 0; pointer-events: none; }
 /* The zoom stays reachable with the bars hidden: a tap goes back to 100%. */
 body.immersive .zoom-badge { opacity: .75; }
@@ -539,7 +542,7 @@ body.probing .bar, body.probing .chapbar, body.probing .page-mask, body.probing 
 .pen-cursor.eraser { opacity: 1; background: rgba(255,255,255,.35); border: 1.5px solid rgba(60,64,72,.75); box-shadow: 0 0 0 1px rgba(255,255,255,.7); }
 body.immersive.tools-peek .read-tools { opacity: 1; pointer-events: auto; }
 body.immersive.top-peek .app > .bar { transform: none; opacity: 1; pointer-events: auto; }
-body.immersive.top-peek .pane > .chapbar { transform: translateX(-50%); opacity: 1; pointer-events: auto; }
+body.immersive.top-peek .pane > .chapbar { transform: none; opacity: 1; pointer-events: auto; }
 .pen-palette { position: fixed; z-index: 95; width: 0; height: 0; animation: pp-in .14s ease-out; }
 .pen-palette.out { opacity: 0; transition: opacity .12s; }
 .pen-palette > * { position: absolute; transform: translate(-50%, -50%); }
@@ -7333,7 +7336,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 88;
+const APP_VERSION = 89;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
