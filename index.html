@@ -194,7 +194,15 @@ blockquote.cloze { line-height: 1.9; }
 .lens-ctl .btn { min-width: 34px; min-height: 34px; padding: 0 6px; font-size: 18px; }
 .lens-frame { position: fixed; z-index: 39; border: 1.5px solid var(--accent); border-radius: 4px; pointer-events: none; background: color-mix(in srgb, var(--accent) 5%, transparent); }
 .lens-tab { position: absolute; left: -2px; top: -22px; width: 34px; height: 20px; border-radius: 6px 6px 0 0; background: var(--accent); pointer-events: auto; cursor: grab; touch-action: none; }
-.lens-frame.busy .lens-tab { pointer-events: none; }
+.lens-frame.busy .lens-tab, .lens-frame.busy .lens-h { pointer-events: none; }
+.lens-h { position: absolute; pointer-events: auto; touch-action: none; }
+.lens-h-l, .lens-h-r { top: 10px; bottom: 10px; width: 14px; cursor: ew-resize; }
+.lens-h-l { left: -9px; } .lens-h-r { right: -9px; }
+.lens-h-b { left: 18px; right: 18px; bottom: -9px; height: 14px; cursor: ns-resize; }
+.lens-h-br, .lens-h-bl { bottom: -9px; width: 18px; height: 18px; }
+.lens-h-br { right: -9px; cursor: nwse-resize; } .lens-h-bl { left: -9px; cursor: nesw-resize; }
+.lens-h-r::after, .lens-h-l::after { content: ""; position: absolute; top: 50%; left: 5px; width: 4px; height: 26px; margin-top: -13px; border-radius: 2px; background: var(--accent); }
+.lens-h-br::after { content: ""; position: absolute; right: 7px; bottom: 7px; width: 10px; height: 10px; border-right: 3px solid var(--accent); border-bottom: 3px solid var(--accent); border-radius: 0 0 3px 0; }
 .back-pill { position: fixed; z-index: 60; left: 50%; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 8px 14px 8px 10px; border: 0; border-radius: 999px; background: var(--ink); color: var(--sheet); font: inherit; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.25); cursor: pointer; animation: pp-in .18s ease-out; }
 .back-pill svg { width: 18px; height: 18px; }
 .zoom-badge { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 7; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--sheet); color: var(--ink); font: inherit; font-size: 13px; box-shadow: 0 2px 8px rgba(0,0,0,.12); cursor: pointer; }
@@ -348,11 +356,12 @@ mark.hl { color: inherit; border-radius: 2px; cursor: pointer; padding: 0; }
 /* Immersive reading: the bars float over the page and slide away while you read */
 body.reading .app { position: relative; }
 body.reading .app > .bar { position: absolute; top: 0; left: 0; right: 0; z-index: 25; box-shadow: 0 2px 12px rgba(0,0,0,.08); transition: transform .22s ease, opacity .22s ease; }
-body.reading .pane > .chapbar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 7; box-shadow: 0 -2px 12px rgba(0,0,0,.08); transition: transform .22s ease, opacity .22s ease; }
+/* The chapter controls float under the top bar, away from the bottom edge (iPadOS's home gesture lives there). */
+body.reading .pane > .chapbar { position: absolute; top: 62px; left: 50%; right: auto; bottom: auto; width: min(620px, calc(100% - 150px)); transform: translateX(-50%); z-index: 7; border: 1px solid var(--line); border-radius: 14px; padding: 5px 8px; box-shadow: 0 4px 16px rgba(0,0,0,.12); transition: transform .22s ease, opacity .22s ease; }
 body.reading .page-badge, body.reading .zoom-badge, body.reading .read-tools { transition: opacity .22s ease; }
 body.reading .pane:has(.chapbar) .read-tools { top: 50%; max-height: calc(100% - 16px); }
 body.immersive .app > .bar { transform: translateY(-100%); opacity: 0; pointer-events: none; }
-body.immersive .pane > .chapbar { transform: translateY(100%); opacity: 0; pointer-events: none; }
+body.immersive .pane > .chapbar { transform: translate(-50%, -140%); opacity: 0; pointer-events: none; }
 body.immersive .page-badge, body.immersive .read-tools { opacity: 0; pointer-events: none; }
 /* The zoom stays reachable with the bars hidden: a tap goes back to 100%. */
 body.immersive .zoom-badge { opacity: .75; }
@@ -4863,9 +4872,10 @@ const Lens = {
     const ed = textEdges(pr.top + pr.height * 0.3) || { l: pr.left + 40 };
     this.f = { x: Math.max(pr.left + 4, ed.l - 8), y: pr.top + pr.height * 0.25, w: fw, h: fh };
     this.lineX = this.f.x;
-    this.frame = el('div', { class: 'lens-frame' }, el('span', { class: 'lens-tab', title: 'Trascina la lente', 'aria-label': 'Trascina la lente', role: 'button' }));
+    this.frame = el('div', { class: 'lens-frame' }, el('span', { class: 'lens-tab', title: 'Trascina la lente', 'aria-label': 'Trascina la lente', role: 'button' }),
+      ...['l', 'r', 'b', 'br', 'bl'].map((k) => el('span', { class: 'lens-h lens-h-' + k, 'data-h': k, 'aria-hidden': 'true' })));
     document.body.append(this.frame);
-    this.bindTab(); this.bindStrip();
+    this.bindTab(); this.bindResize(); this.bindStrip();
     this.onScroll = () => { const d = sc.scrollTop - this.lastTop; this.lastTop = sc.scrollTop; if (d) { this.f.y -= d; this.place(); this.refreshSoon(); } };
     sc.addEventListener('scroll', this.onScroll, { passive: true });
     this.place(); this.refresh();
@@ -4899,6 +4909,28 @@ const Lens = {
     const r = this.sc.getBoundingClientRect();
     if (this.f.x + this.f.w >= r.right - 2) { this.newLine(); return; }
     this.f.x += this.f.w * 0.6; this.place(); this.refresh();
+  },
+  /** Drag an edge or a corner of the frame to make it bigger or smaller (it keeps the strip's
+   *  shape, so a bigger frame shows the page less enlarged). */
+  bindResize() {
+    for (const h of this.frame.querySelectorAll('.lens-h')) h.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      try { h.setPointerCapture(e.pointerId); } catch {}
+      const k = h.dataset.h, f0 = { ...this.f }, x0 = e.clientX, y0 = e.clientY;
+      const W = this.strip.clientWidth, H = this.strip.clientHeight;
+      const mv = (ev) => {
+        const dx = ev.clientX - x0, dy = ev.clientY - y0;
+        let w = f0.w;
+        if (k.includes('r')) w = f0.w + dx; else if (k.includes('l')) w = f0.w - dx;
+        if (k === 'b') w = f0.w + dy * W / H;
+        w = Math.max(W / 5, Math.min(W / 1.2, w));
+        this.s = W / w; this.f.w = w; this.f.h = w * H / W;
+        this.f.x = k.includes('l') ? f0.x + f0.w - w : k === 'b' ? f0.x + (f0.w - w) / 2 : f0.x;
+        this.place(); this.refreshSoon();
+      };
+      const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); this.lineX = this.f.x; this.refresh(); };
+      h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+    });
   },
   bindTab() {
     const tab = this.frame.querySelector('.lens-tab');
