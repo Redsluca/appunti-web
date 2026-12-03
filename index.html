@@ -63,8 +63,16 @@ html:root[data-style="giardino"] {
 [data-style="giardino"] .btn { border-radius: 14px; }
 [data-style="giardino"] .btn.primary { background: var(--ink); color: #fff; border-radius: 999px; }
 /* The page: a white sheet with round corners, floating on the cream. */
-[data-style="giardino"] body.reading .pane > .scroller { margin: 14px max(26px, env(safe-area-inset-left, 0px)) calc(30px + env(safe-area-inset-bottom, 0px)); border-radius: 28px; background: var(--sheet); box-shadow: 0 6px 0 #f3e3cd; clip-path: inset(0 round 28px); }
-[data-style="giardino"] body.reading .page-mask { background: var(--sheet); }
+/* The page: a white sheet with round corners that stays put while the text scrolls over it.
+   The scroller itself fills the pane, so the Pencil also writes on the cream around the page. */
+[data-style="giardino"] body.reading .pane > .scroller { background: transparent; position: relative; z-index: 1;
+  -webkit-mask-image: linear-gradient(transparent 14px, #000 14px, #000 calc(100% - 30px - env(safe-area-inset-bottom, 0px)), transparent calc(100% - 30px - env(safe-area-inset-bottom, 0px)));
+          mask-image: linear-gradient(transparent 14px, #000 14px, #000 calc(100% - 30px - env(safe-area-inset-bottom, 0px)), transparent calc(100% - 30px - env(safe-area-inset-bottom, 0px))); }
+[data-style="giardino"] body.reading .pane::before { content: ''; position: absolute; z-index: 0; pointer-events: none;
+  top: 14px; left: max(26px, env(safe-area-inset-left, 0px)); right: max(26px, env(safe-area-inset-left, 0px)); bottom: calc(30px + env(safe-area-inset-bottom, 0px));
+  border-radius: 28px; background: var(--sheet); box-shadow: 0 6px 0 #f3e3cd; }
+[data-style="giardino"] body.reading .page-mask { background: var(--sheet); border-radius: 0 0 28px 28px; }
+
 [data-style="giardino"] .cover, [data-style="giardino"] .library .cover { border-radius: 18px; box-shadow: 0 5px 0 rgba(0,0,0,.06); }
 /* Generated covers: the sketch's pastels, dark text, a round in the corner. */
 [data-style="giardino"] .cover .gen { color: var(--ink); filter: none; overflow: hidden; }
@@ -151,6 +159,8 @@ html:root[data-style="notte"] {
   color-scheme: dark;
 }
 [data-style="notte"] .btn.primary { color: #15171c; }
+/* Toolbar icons in a soft anthracite rather than black (the dark style keeps its light icons). */
+html:not([data-style="notte"]) .read-tools, html:not([data-style="notte"]) .tool-fly { color: #4a4d57; }
 html, body { height: 100%; }
 body {
   background: var(--paper); color: var(--ink); font-family: var(--font-ui); font-size: 15px;
@@ -2152,7 +2162,7 @@ async function FlowEngine(book, blob, pane) {
     const h = Math.max(1, scroller.clientHeight - 24), total = Math.max(1, Math.ceil((article.scrollHeight + 40) / h));
     const at = Math.min(total, Math.floor((scroller.scrollTop + 4) / h) + 1);
     const end = article.getBoundingClientRect().bottom <= scroller.getBoundingClientRect().bottom + 2;
-    pageNo.hidden = false; pageNo.textContent = end ? `Fine del capitolo · tieni premuto sul bordo per il successivo` : `${at} / ${total}`;
+    pageNo.hidden = false; pageNo.textContent = end ? `Fine del capitolo · gira pagina per il successivo` : `${at} / ${total}`;
   };
   scroller.addEventListener('scroll', debounce(syncPageNo, 80), { passive: true });
   pane.replaceChildren(scroller, pageMask, pageNo, el('nav', { class: 'chapbar' }, prev, gridBtn, select, ovBtn, next));
@@ -2191,9 +2201,13 @@ async function FlowEngine(book, blob, pane) {
   const fitMask = () => {
     if (!scroller.paged) { pageMask.hidden = true; return; }
     const sr = scroller.getBoundingClientRect(), pr = pane.getBoundingClientRect(), b = pageBottom();
-    pageMask.hidden = b >= sr.bottom - 1;
-    pageMask.style.top = (b - pr.top) + 'px'; pageMask.style.height = (sr.bottom - b) + 'px';
-    pageMask.style.left = (sr.left - pr.left) + 'px'; pageMask.style.width = scroller.clientWidth + 'px';
+    // A style may draw the page as a sheet inside the pane (Giardino): the mask stops at its edges.
+    const pg = getComputedStyle(pane, '::before'), sheet = pg.content !== 'none' && pg.position === 'absolute';
+    const bottom = sheet ? pr.bottom - (parseFloat(pg.bottom) || 0) : sr.bottom;
+    const left = sheet ? pr.left + (parseFloat(pg.left) || 0) : sr.left, right = sheet ? pr.right - (parseFloat(pg.right) || 0) : sr.left + scroller.clientWidth;
+    pageMask.hidden = b >= bottom - 1;
+    pageMask.style.top = (b - pr.top) + 'px'; pageMask.style.height = Math.max(0, bottom - b) + 'px';
+    pageMask.style.left = (left - pr.left) + 'px'; pageMask.style.width = (right - left) + 'px';
   };
   const alignTop = () => {
     // Start the page on a whole line: none may be cut at the top.
@@ -2209,14 +2223,34 @@ async function FlowEngine(book, blob, pane) {
     if (d > 0) {
       const endShown = article.getBoundingClientRect().bottom <= sr.bottom + 2;
       // The chapter changes only with a deliberate hold on the edge (3 seconds), not a tap.
-      if (endShown) { toast(index + 1 < src.chapters.length ? 'Fine del capitolo: tieni premuto 3 secondi sul bordo destro per andare avanti' : 'Fine del libro'); return; }
+      // At the chapter's last page the next turn opens the next chapter, at its start.
+      if (endShown) {
+        if (index + 1 >= src.chapters.length) { toast('Fine del libro'); return; }
+        const i = index + 1; chapPos.set(i, 0);
+        await show(i); scroller.scrollTop = 0; pageStack = []; fitMask(); flash(); syncPageNo();
+        toast(src.chapters[i]?.title || `Sezione ${i + 1}`);
+        return;
+      }
       const b = pageBottom();
       let nt = top + (b - sr.top) - 1;
       if (nt < top + h * 0.3) nt = top + h - 60;
       pageStack.push(top);
       scroller.scrollTop = nt;
     } else {
-      if (top <= 2) { toast(index === 0 ? 'Sei all\'inizio del libro' : 'Inizio del capitolo: tieni premuto 3 secondi sul bordo sinistro per tornare indietro'); return; }
+      // At the first page, back opens the previous chapter at its last page.
+      if (top <= 2) {
+        if (index === 0) { toast('Sei all\'inizio del libro'); return; }
+        const i = index - 1; chapPos.set(i, 0);
+        await show(i); pageStack = [];
+        scroller.scrollTop = scroller.scrollHeight;
+        const h = scroller.clientHeight, maxTop = scroller.scrollTop;
+        // The last page starts on a whole line, a page above the chapter's end.
+        const end = maxTop + h - (scroller.scrollHeight - (article.offsetTop + article.offsetHeight)) ;
+        scroller.scrollTop = Math.max(0, Math.min(maxTop, end - h + 40)); alignTop();
+        fitMask(); flash(); syncPageNo();
+        toast(src.chapters[i]?.title || `Sezione ${i + 1}`);
+        return;
+      }
       if (pageStack.length && pageStack[pageStack.length - 1] < top) scroller.scrollTop = pageStack.pop();
       else { pageStack = []; scroller.scrollTop = Math.max(0, top - h + Math.max(40, reserve()) + 8); if (scroller.scrollTop > 0) alignTop(); }
     }
@@ -5050,7 +5084,7 @@ function bindReaderPen(scroller, api) {
         selectRange(rangeBetween(c, c));
         navigator.vibrate?.(10);
       }, 300);
-      // Reading by pages: hold a finger still on the edge for 3 seconds to change chapter.
+      // Reading by pages: hold a finger still on the edge for 2 seconds to change chapter.
       clearTimeout(chapHold.t); chapHold.ring?.remove();
       const zone = edgeZone(sr0);
       const side = e.clientX - sr0.left < zone ? -1 : sr0.right - e.clientX < zone ? 1 : 0;
@@ -5062,7 +5096,7 @@ function bindReaderPen(scroller, api) {
           if (mode !== 'pan' || pan.moved) return;
           mode = null; Read.suppressClick = Date.now() + 800; navigator.vibrate?.(15);
           scroller.onSwipe?.(side);
-        }, 3000);
+        }, 2000);
       }
       return; // no capture: a tap still reaches highlights and links
     }
@@ -7265,7 +7299,7 @@ function reloadApp() {
   toast('Ricarico…');
   setTimeout(() => location.reload(), 600);
 }
-const APP_VERSION = 83;
+const APP_VERSION = 84;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
