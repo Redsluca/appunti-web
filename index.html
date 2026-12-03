@@ -406,6 +406,8 @@ body.probing .bar, body.probing .chapbar, body.probing .page-mask, body.probing 
 .pen-cursor { position: fixed; left: 0; top: 0; z-index: 90; border-radius: 50%; pointer-events: none; display: none; opacity: .55; will-change: transform; }
 .pen-cursor.eraser { opacity: 1; background: rgba(255,255,255,.35); border: 1.5px solid rgba(60,64,72,.75); box-shadow: 0 0 0 1px rgba(255,255,255,.7); }
 body.immersive.tools-peek .read-tools { opacity: 1; pointer-events: auto; }
+body.immersive.top-peek .app > .bar { transform: none; opacity: 1; pointer-events: auto; }
+body.immersive.top-peek .pane > .chapbar { transform: translateX(-50%); opacity: 1; pointer-events: auto; }
 .pen-palette { position: fixed; z-index: 95; width: 0; height: 0; animation: pp-in .14s ease-out; }
 .pen-palette.out { opacity: 0; transition: opacity .12s; }
 .pen-palette > * { position: absolute; transform: translate(-50%, -50%); }
@@ -5766,9 +5768,22 @@ Rispondi solo con un oggetto JSON con queste chiavi:
     if (over) document.body.classList.add('tools-peek');
     else if (document.body.classList.contains('tools-peek') && !document.querySelector('.tool-fly')) peekTimer = setTimeout(() => document.body.classList.remove('tools-peek'), e.buttons ? 0 : 600);
   };
+  // The same for the bar at the top (and the chapter controls under it): the Pencil hovering
+  // near the top edge brings them back, while writing there does not.
+  let topTimer = null;
+  const peekTop = (e) => {
+    const B = document.body.classList;
+    if (!B.contains('immersive')) { B.remove('top-peek'); return; }
+    let zone = 50;
+    if (B.contains('top-peek')) { const cb = document.querySelector('.pane > .chapbar'); zone = Math.max(90, (cb ? cb.getBoundingClientRect().bottom : 60) + 30); }
+    const over = e.target?.closest?.('.app > .bar, .chapbar, .menu') || (!e.buttons && e.clientY <= zone);
+    clearTimeout(topTimer);
+    if (over) B.add('top-peek');
+    else if (B.contains('top-peek') && !document.querySelector('.menu')) topTimer = setTimeout(() => B.remove('top-peek'), e.buttons ? 0 : 700);
+  };
   const show = (e) => {
     if (e.pointerType !== 'pen') return;
-    peek(e);
+    peek(e); peekTop(e);
     const t = e.target;
     const drawable = t?.closest?.('.scroller, .margin, .nb-page, .cv-stage, canvas.sketch, .sheet-view') && !t.closest('button, .read-tools, .menu, .modal .foot, input, textarea');
     if (!drawable || (Read.tool !== 'eraser' && Read.tool !== 'pen' && Read.tool !== 'pencil' && !t.closest('canvas.sketch'))) { hide(); return; }
@@ -7099,7 +7114,7 @@ function reloadApp() {
   toast('Ricarico…');
   setTimeout(() => location.reload(), 600);
 }
-const APP_VERSION = 74;
+const APP_VERSION = 75;
 function settingsSheet() {
   modal((box, close) => {
     box.classList.add('settings-modal');
