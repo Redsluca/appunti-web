@@ -4034,9 +4034,9 @@ function dropQuoteInk(q) {
 const quoteKind = (p, upp) => { const k = sideMarkKind(p, upp); return k === 'open' || k === 'close' ? k : 'bracket'; };
 /** Scratch to erase, like Notes on iPad: a dense zig-zag over strokes deletes them and itself.
  *  Returns true when it erased something (the scribble is then gone too). */
-/** A straight line drawn with the pen under the text: one word becomes a word to review
- *  (it changes colour), more words become an underline. Both are saved as notes. */
-function penUnderline(ink, s) {
+/** A straight line drawn with the pen under the text, then the Pencil held still for half a
+ *  second: the text above is highlighted and the line goes. Without the pause it stays ink. */
+function penUnderline(ink, s, dry = false) {
   const p = s.p, upp = ink.unitsPerPx(), hr = ink.hostRect?.();
   if (!hr || !S.engine?.cacheSelection || p.length / 3 < 3) return false;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, len = 0;
@@ -4062,15 +4062,14 @@ function penUnderline(ink, s) {
   const range = rangeBetween(a, b);
   const text = range.toString().trim();
   if (!text) return false;
-  const word = !/\s/.test(text);
-  const ctx = contextOf(range);
+  if (dry) return true;
+  // The line plus the half-second pause: the text under it becomes highlighted, the line goes.
   S.engine.cacheSelection(range);
-  const n = highlightSelection(word ? 'blue' : (COLORS['pen_' + Read.pen] ? 'pen_' + Read.pen : 'pen_red'), false, word ? 'w' : 'u', true);
+  const n = highlightSelection(Read.color && COLORS[Read.color] && !COLORS[Read.color].pen ? Read.color : 'yellow', false, null, true);
   if (!n) return false;
-  if (word) { n.ctx = ctx.trim(); Store.put(n); }
   ink.remove(s);
   Read.undo.push({ kind: 'note', id: n.id });
-  toast(word ? `“${text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')}” tra le parole da ripassare` : 'Sottolineatura salvata');
+  toast('Evidenziato');
   return true;
 }
 /** A quick circle (no pause) around a word or a few words of one line underlines them in the
@@ -4802,7 +4801,7 @@ function bindReaderPen(scroller, api) {
       { const hr = curInk.hostRect?.(); LiveInk.begin(e, { color: Notebook.colorOf(cur.c), width: cur.w / curInk.unitsPerPx(), pencil: cur.m === 'pc' && cur.c, grainPx: PENCIL_GRAIN / curInk.unitsPerPx(), origin: hr ? [hr.left, hr.top] : null }); }
       mode = 'draw';
       armPalette(e);
-      { const ink0 = curInk, s0 = cur; PenHold.start(e, () => cur === s0 && isLoop(s0.p, ink0.unitsPerPx())); }
+      { const ink0 = curInk, s0 = cur; PenHold.start(e, () => cur === s0 && (isLoop(s0.p, ink0.unitsPerPx()) || (Read.tool === 'pen' && penUnderline(ink0, s0, true)))); }
     } else if (Read.tool === 'clip') {
       // Ritaglio (PDF): circle an area of the page; it becomes a card on the canvas.
       if (!S.engine?.clip) return;
@@ -4825,7 +4824,7 @@ function bindReaderPen(scroller, api) {
     if (mode === 'fsel') {
       if (e.pointerType !== 'touch') return;
       const c = caretAt(e.clientX, e.clientY);
-      if (c) selectRange(rangeBetween(selStart, c));
+      if (c) { selectRange(rangeBetween(selStart, c)); if (Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 14) selStart.dragged = true; }
       return;
     }
     if (mode === 'pan') {
@@ -4910,7 +4909,21 @@ function bindReaderPen(scroller, api) {
     if (mode === 'pan' && e.pointerId !== pan.id) return;
     const m = mode; mode = null;
     clearTimeout(holdTimer); clearTimeout(chapHold.t); chapHold.ring?.remove(); chapHold.ring = null;
-    if (m === 'fsel') { Read.suppressClick = Date.now() + 400; return; }
+    if (m === 'fsel') {
+      Read.suppressClick = Date.now() + 400;
+      // Hold the finger, then drag along the text: it is underlined (highlighted with the
+      // highlighter). Only holding, without dragging, keeps the selection and its menu.
+      const sel = window.getSelection();
+      if (selStart?.dragged && e.type === 'pointerup' && sel && !sel.isCollapsed && sel.toString().trim()) {
+        S.engine.cacheSelection(sel.getRangeAt(0));
+        const hl = Read.tool === 'hl';
+        const color = hl || Read.tool === 'ul' ? Read.color : (COLORS['pen_' + Read.pen] ? 'pen_' + Read.pen : 'pen_red');
+        const n = highlightSelection(color, false, hl ? null : 'u', true);
+        clearSelection(); hideSelPill?.();
+        if (n) { Read.undo.push({ kind: 'note', id: n.id }); toast(hl ? 'Evidenziato' : 'Sottolineato'); }
+      }
+      return;
+    }
     if (m === 'pan') {
       // A sideways swipe from the edge of the page turns the chapter, when the page isn't zoomed.
       // Swipes are read by the touch handlers above; here only the tap.
@@ -4939,7 +4952,7 @@ function bindReaderPen(scroller, api) {
       if (Read.tool === 'quote') { PenHold.end(); if (!cancel || cur.p.length > 6) quoteStroke(curInk, cur); else curInk.remove(cur); cur = null; curInk = null; curPath = null; return; }
       // A circle around marks on the page turns them into a symbol, like in the margins.
       if (!cancel && scribbleErase(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
-      if (!cancel && penUnderline(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
+      if (!cancel && PenHold.held() && penUnderline(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
       const loops = !cancel && symbolLoops(curInk.all(), cur, curInk.unitsPerPx());
       const held = PenHold.held();
       PenHold.end();
