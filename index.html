@@ -546,7 +546,12 @@ body.immersive.top-peek .pane > .chapbar { transform: translateX(-50%); opacity:
 .menu { position: fixed; z-index: 60; background: var(--sheet); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.2); max-height: 60vh; overflow: auto; min-width: 240px; max-width: min(360px, calc(100vw - 32px)); padding: 4px; }
 .menu button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 9px 10px; border-radius: 6px; }
 .menu button:hover { background: var(--accent-soft); }
-.menu button small { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu button small { display: none; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The explanations under menu items and settings show only with the Pencil held over them
+   (or a mouse pointer), so the lists stay short. */
+.menu button.pen-hover small, .set-row.pen-hover .set-l .small { display: block; }
+@media (hover: hover) and (pointer: fine) { .menu button:hover small, .set-row:hover .set-l .small { display: block; } }
+.set-row .set-l .small { display: none; }
 .menu .sep { height: 1px; background: var(--line); margin: 4px 0; }
 
 /* Notebook */
@@ -5920,7 +5925,7 @@ Rispondi solo con un oggetto JSON con queste chiavi:
   let id = null, timer = 0, lit = [];
   const off = () => { for (const n of lit) n.classList.remove('pen-hover'); lit = []; };
   const targetAt = (x, y) => {
-    const t = document.elementsFromPoint(x, y).find((n) => n.matches?.('.symbol[data-id], mark[data-note], .cv-card, .para-sym'));
+    const t = document.elementsFromPoint(x, y).find((n) => n.matches?.('.symbol[data-id], mark[data-note], .cv-card, .para-sym, .menu button, .set-row'));
     if (t) return t.matches('mark') ? 'm:' + t.dataset.note : t.matches('.symbol') ? 's:' + t.dataset.id : t;
     const sq = typeof sideQuoteAt === 'function' && S.view === 'reader' ? sideQuoteAt(x, y) : null;
     return sq?.id ? 'm:' + sq.id : null;
@@ -6681,7 +6686,6 @@ function renderLibrary() {
   const more = ibtn('more', 'Altro', (e) => popMenu(e.currentTarget, [
     { label: 'Incolla un libro', onClick: pasteDialog },
     { label: 'Impostazioni', onClick: settingsSheet },
-    { label: 'Ricarica app', sub: 'Carica l\'ultima versione', onClick: reloadApp },
     'sep',
     { label: 'Esporta tutto', onClick: exportAll },
     { label: 'Esporta Markdown', sub: 'Le note di tutti i libri, un file per libro', onClick: exportAllMd },
@@ -7216,7 +7220,7 @@ function reloadApp() {
   toast('Ricarico…');
   setTimeout(() => location.reload(), 600);
 }
-const APP_VERSION = 80;
+const APP_VERSION = 81;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
