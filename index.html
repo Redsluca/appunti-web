@@ -5537,61 +5537,112 @@ function setSpacing(i) {
 // Offline: words from the Wiktionary (CC BY-SA), Italian words with short meanings in English,
 // downloaded once from Impostazioni and kept on the iPad. Every inflected form points to its
 // headword (andavamo → andare).
+// Each pack is plain text: "form|form\tsenses", where senses are pos\u001fgloss\u001egloss
+// separated by \u001d. Packs: Italian (Wiktionary, meanings in English), English → Italian
+// (translations, CC BY-SA) and English (WordNet, meanings in English).
+const DICT_PACKS = [
+  { id: 'it', lang: 'it', label: 'Italiano', sub: 'Parole italiane con i significati in inglese (Wikizionario, 4,5 MB)', src: 'Wikizionario, significati in inglese', files: ['dict-it-1.txt', 'dict-it-2.txt'], size: 18.2e6, flag: 'appunti-dict-off', store: 'dict-it' },
+  { id: 'enit', lang: 'en', label: 'Inglese → italiano', sub: 'Parole inglesi tradotte in italiano (Wiktionary, 2 MB)', src: 'Wiktionary, inglese → italiano', files: ['dict-enit.txt'], size: 5.9e6, flag: 'appunti-dict-enit', store: 'dict-enit' },
+  { id: 'en', lang: 'en', label: 'Inglese', sub: 'Definizioni in inglese (WordNet, 5 MB)', src: 'WordNet, definizioni in inglese', files: ['dict-en-00.txt', 'dict-en-01.txt'], size: 16.2e6, flag: 'appunti-dict-en', store: 'dict-en' },
+];
+function makeDictPack(cfg) {
+  return {
+    ...cfg, map: null, lines: null, loading: null,
+    installed() { try { return localStorage.getItem(cfg.flag) === '1'; } catch { return false; } },
+    async download(onProgress) {
+      const parts = []; let got = 0;
+      for (const f of cfg.files) {
+        const res = await fetch(f, { cache: 'no-cache' });
+        if (!res.ok) throw new Error('download ' + res.status);
+        const rd = res.body.getReader();
+        for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onProgress?.(Math.min(1, got / cfg.size)); }
+      }
+      await Store.putFile(cfg.store, new Blob(parts), 'dict');
+      try { localStorage.setItem(cfg.flag, '1'); } catch {}
+      this.map = null; this.lines = null; this.loading = null;
+    },
+    async remove() { await Store.delFile(cfg.store); try { localStorage.removeItem(cfg.flag); } catch {} this.map = null; this.lines = null; this.loading = null; },
+    load() {
+      if (this.map) return Promise.resolve(true);
+      if (!this.installed()) return Promise.resolve(false);
+      return this.loading ||= (async () => {
+        const blob = await Store.getFile(cfg.store);
+        if (!blob) return false;
+        const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+        const text = head[0] === 0x1f && head[1] === 0x8b ? await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text() : await blob.text();
+        const lines = text.split('\n'), map = new Map();
+        lines.forEach((ln, i) => {
+          const tab = ln.indexOf('\t'); if (tab < 0) return;
+          for (const f of ln.slice(0, tab).split('|')) { const k = f.toLowerCase(); const a = map.get(k); if (!a) map.set(k, [i]); else if (!a.includes(i) && a.length < 6) a.push(i); }
+        });
+        this.lines = lines; this.map = map;
+        return true;
+      })().catch(() => { this.loading = null; return false; });
+    },
+    /** Entries for a word as read in the text: [{head, senses: [{pos, glosses}]}]. */
+    async find(word) {
+      if (!(await this.load())) return null;
+      const w = word.toLowerCase().replace(/[’`]/g, "'");
+      const tries = cfg.lang === 'it' ? [w, w.replace(/^[a-zà-ù]+'/, ''), w.replace(/'$/, 'o'), w.replace(/'$/, 'e')] : englishBases(w);
+      for (const t of tries) {
+        const ids = t && this.map.get(t);
+        if (!ids) continue;
+        const ent = ids.map((i) => {
+          const ln = this.lines[i], tab = ln.indexOf('\t'), head = ln.slice(0, tab).split('|')[0];
+          const senses = ln.slice(tab + 1).split('\u001d').map((b) => { const [pos, g] = b.split('\u001f'); return { pos, glosses: (g || '').split('\u001e') }; });
+          return { head, senses };
+        }).sort((a, b) => (b.head.toLowerCase() === t) - (a.head.toLowerCase() === t));
+        return ent.slice(0, 3);
+      }
+      return [];
+    },
+  };
+}
+/** The word, then the base forms it may come from (books → book, studied → study, running → run). */
+function englishBases(w) {
+  w = w.replace(/'s$/, '');
+  const out = [w];
+  const add = (x) => { if (x && x.length > 1 && !out.includes(x)) out.push(x); };
+  const irr = { was: 'be', were: 'be', is: 'be', are: 'be', been: 'be', am: 'be', has: 'have', had: 'have', did: 'do', does: 'do', done: 'do', went: 'go', gone: 'go', made: 'make', said: 'say', took: 'take', taken: 'take', saw: 'see', seen: 'see', came: 'come', knew: 'know', known: 'know', got: 'get', gave: 'give', given: 'give', found: 'find', thought: 'think', told: 'tell', became: 'become', felt: 'feel', left: 'leave', brought: 'bring', began: 'begin', begun: 'begin', kept: 'keep', held: 'hold', wrote: 'write', written: 'write', stood: 'stand', heard: 'hear', meant: 'mean', met: 'meet', ran: 'run', paid: 'pay', sat: 'sit', spoke: 'speak', spoken: 'speak', led: 'lead', grew: 'grow', grown: 'grow', lost: 'lose', fell: 'fall', fallen: 'fall', sent: 'send', built: 'build', understood: 'understand', drew: 'draw', drawn: 'draw', broke: 'break', broken: 'break', spent: 'spend', rose: 'rise', risen: 'rise', drove: 'drive', driven: 'drive', bought: 'buy', wore: 'wear', worn: 'wear', chose: 'choose', chosen: 'choose', sought: 'seek', threw: 'throw', thrown: 'throw', caught: 'catch', fought: 'fight', taught: 'teach', slept: 'sleep', ate: 'eat', eaten: 'eat', men: 'man', women: 'woman', children: 'child', feet: 'foot', teeth: 'tooth', mice: 'mouse', people: 'person', better: 'good', best: 'good', worse: 'bad', worst: 'bad' };
+  add(irr[w]);
+  if (/ies$/.test(w)) add(w.slice(0, -3) + 'y');
+  if (/ied$/.test(w)) add(w.slice(0, -3) + 'y');
+  if (/(s|x|z|ch|sh)es$/.test(w)) add(w.slice(0, -2));
+  if (/s$/.test(w) && !/ss$/.test(w)) add(w.slice(0, -1));
+  if (/ves$/.test(w)) { add(w.slice(0, -3) + 'f'); add(w.slice(0, -3) + 'fe'); }
+  for (const suf of ['ed', 'ing', 'er', 'est']) {
+    if (!w.endsWith(suf) || w.length < suf.length + 2) continue;
+    const st = w.slice(0, -suf.length);
+    add(st); add(st + 'e');
+    if (/([b-df-hj-np-tv-z])\1$/.test(st)) add(st.slice(0, -1));
+    if (/i$/.test(st)) add(st.slice(0, -1) + 'y');
+  }
+  if (/ly$/.test(w)) { add(w.slice(0, -2)); if (/ily$/.test(w)) add(w.slice(0, -3) + 'y'); }
+  return out;
+}
 const OfflineDict = {
-  map: null, lines: null, loading: null,
-  installed() { try { return localStorage.getItem('appunti-dict-off') === '1'; } catch { return false; } },
-  async download(onProgress) {
-    // Two plain text halves (the web server compresses them on the way: about 4.5 MB).
-    const files = ['dict-it-1.txt', 'dict-it-2.txt'], parts = [], total = 18.2e6; let got = 0;
-    for (const f of files) {
-      const res = await fetch(f, { cache: 'no-cache' });
-      if (!res.ok) throw new Error('download ' + res.status);
-      const rd = res.body.getReader();
-      for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onProgress?.(Math.min(1, got / total)); }
-    }
-    await Store.putFile('dict-it', new Blob(parts), 'dict');
-    try { localStorage.setItem('appunti-dict-off', '1'); } catch {}
-    this.map = null; this.lines = null; this.loading = null;
+  packs: DICT_PACKS.map(makeDictPack),
+  pack(id) { return this.packs.find((p) => p.id === id); },
+  installed() { return this.packs.some((p) => p.installed()); },
+  /** Language of a sentence from its small words: 'it', 'en' or ''. */
+  langOf(text, word = '') {
+    const skip = word.toLowerCase(), ws = ((text || '').toLowerCase().match(/[a-zà-ù']+/g) || []).filter((w) => w !== skip);
+    const IT = new Set('il lo la gli le un una di da in con su per tra fra che non è sono ma come anche più del della dei delle nel nella al alla questo questa'.split(' '));
+    const EN = new Set('the a an of to in and is are was were that this with for on not it be as at by from or but have has which you he she they'.split(' '));
+    let it = 0, en = 0; for (const w of ws) { if (IT.has(w)) it++; if (EN.has(w)) en++; }
+    return it > en ? 'it' : en > it ? 'en' : '';
   },
-  async remove() { await Store.delFile('dict-it'); try { localStorage.removeItem('appunti-dict-off'); } catch {} this.map = null; this.lines = null; },
-  load() {
-    if (this.map) return Promise.resolve(true);
-    if (!this.installed()) return Promise.resolve(false);
-    return this.loading ||= (async () => {
-      const blob = await Store.getFile('dict-it');
-      if (!blob) return false;
-      // Gzipped, unless a server already unpacked it on the way.
-      const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
-      const text = head[0] === 0x1f && head[1] === 0x8b ? await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text() : await blob.text();
-      const lines = text.split('\n'), map = new Map();
-      lines.forEach((ln, i) => {
-        const tab = ln.indexOf('\t'); if (tab < 0) return;
-        for (const f of ln.slice(0, tab).split('|')) { const k = f.toLowerCase(); const a = map.get(k); if (!a) map.set(k, [i]); else if (!a.includes(i) && a.length < 6) a.push(i); }
-      });
-      this.lines = lines; this.map = map;
-      return true;
-    })().catch(() => { this.loading = null; return false; });
-  },
-  /** Entries for a word as read in the text: [{head, senses: [{pos, glosses}]}]. */
-  async find(word) {
-    if (!(await this.load())) return null;
-    const w = word.toLowerCase().replace(/[’`]/g, "'");
-    const tries = [w, w.replace(/^[a-zà-ù]+'/, ''), w.replace(/'$/, 'o'), w.replace(/'$/, 'e')];
-    for (const t of tries) {
-      const ids = t && this.map.get(t);
-      if (!ids) continue;
-      // The headword itself first, then the words it is a form of.
-      const ent = ids.map((i) => {
-        const ln = this.lines[i], tab = ln.indexOf('\t'), head = ln.slice(0, tab).split('|')[0];
-        const senses = ln.slice(tab + 1).split('\u001d').map((b) => { const [pos, g] = b.split('\u001f'); return { pos, glosses: (g || '').split('\u001e') }; });
-        return { head, senses };
-      }).sort((a, b) => (b.head.toLowerCase() === t) - (a.head.toLowerCase() === t));
-      return ent.slice(0, 3);
-    }
-    return [];
+  /** [{pack, ent}] of the packs that know the word, those in the sentence's language first. */
+  async find(word, lang) {
+    const guess = lang || (/[àèéìíòóù]/i.test(word) ? 'it' : '');
+    const packs = this.packs.filter((p) => p.installed()).sort((a, b) => (b.lang === guess) - (a.lang === guess));
+    const hits = [];
+    for (const p of packs) { const ent = await p.find(word).catch(() => null); if (ent?.length) hits.push({ pack: p, ent }); }
+    // Words of the other language only when the sentence's language has nothing.
+    return guess && hits.some((h) => h.pack.lang === guess) ? hits.filter((h) => h.pack.lang === guess) : hits;
   },
 };
-const POS_IT = { noun: 'sostantivo', verb: 'verbo', adj: 'aggettivo', adv: 'avverbio', prep: 'preposizione', pron: 'pronome', conj: 'congiunzione', intj: 'interiezione', name: 'nome proprio', article: 'articolo', det: 'determinante', num: 'numerale', phrase: 'locuzione', prefix: 'prefisso', suffix: 'suffisso', contraction: 'contrazione', particle: 'particella', abbrev: 'abbreviazione' };
+const POS_IT = { noun: 'sostantivo', verb: 'verbo', adj: 'aggettivo', adv: 'avverbio', prep: 'preposizione', pron: 'pronome', conj: 'congiunzione', intj: 'interiezione', name: 'nome proprio', article: 'articolo', det: 'determinante', num: 'numerale', phrase: 'locuzione', prefix: 'prefisso', suffix: 'suffisso', contraction: 'contrazione', particle: 'particella', abbrev: 'abbreviazione', adjective: 'aggettivo', adverb: 'avverbio', preposition: 'preposizione', pronoun: 'pronome', conjunction: 'congiunzione', interjection: 'interiezione', 'proper noun': 'nome proprio', numeral: 'numerale', determiner: 'determinante', abbreviation: 'abbreviazione', proverb: 'proverbio', 'prepositional phrase': 'locuzione', symbol: 'simbolo', postposition: 'posposizione', 'adv phrase': 'locuzione avverbiale' };
 let dictCache = {};
 try { dictCache = JSON.parse(localStorage.getItem('appunti-dict') || '{}'); } catch {}
 function contextOf(range) {
@@ -5659,17 +5710,20 @@ Rispondi solo con un oggetto JSON con queste chiavi:
     // The offline dictionary first: instant and without the network. Claude, when it is there,
     // can still explain the word in its sentence.
     (async () => {
-      const ent = OfflineDict.installed() ? await OfflineDict.find(word).catch(() => null) : null;
-      if (!ent?.length) { ask(); return; }
+      const hits = OfflineDict.installed() ? await OfflineDict.find(word, OfflineDict.langOf(context, word)).catch(() => null) : null;
+      if (!hits?.length) { ask(); return; }
       const kids = [];
-      for (const e of ent) {
-        if (e.head.toLowerCase() !== key) kids.push(el('p', { class: 'dict-head' }, el('strong', { text: e.head })));
-        for (const sn of e.senses) {
-          kids.push(el('p', { class: 'small', text: POS_IT[sn.pos] || sn.pos }));
-          const ol = el('ol'); sn.glosses.forEach((g) => ol.append(el('li', { text: g }))); kids.push(ol);
+      for (const hit of hits) {
+        if (hits.length > 1) kids.push(el('h4', { class: 'dict-pack', text: hit.pack.label }));
+        for (const e of hit.ent) {
+          if (e.head.toLowerCase() !== key) kids.push(el('p', { class: 'dict-head' }, el('strong', { text: e.head })));
+          for (const sn of e.senses) {
+            kids.push(el('p', { class: 'small', text: POS_IT[sn.pos] || sn.pos }));
+            const ol = el('ol'); sn.glosses.forEach((g) => ol.append(el('li', { text: g }))); kids.push(ol);
+          }
         }
       }
-      kids.push(el('p', { class: 'small dict-src', text: 'Dizionario offline (Wikizionario, significati in inglese)' }));
+      kids.push(el('p', { class: 'small dict-src', text: 'Dizionario offline (' + hits.map((h) => h.pack.src).join('; ') + ')' }));
       if (window.claude?.use) kids.push(el('button', { type: 'button', class: 'btn ghost small', text: 'Spiegamela nella frase', onclick: () => { body.replaceChildren(el('p', { class: 'small', text: 'Cerco la definizione…' })); ask(); } }));
       body.replaceChildren(...kids);
     })();
@@ -6493,6 +6547,7 @@ function renderLibrary() {
   const more = ibtn('more', 'Altro', (e) => popMenu(e.currentTarget, [
     { label: 'Incolla un libro', onClick: pasteDialog },
     { label: 'Impostazioni', onClick: settingsSheet },
+    { label: 'Ricarica app', sub: 'Carica l\'ultima versione', onClick: reloadApp },
     'sep',
     { label: 'Esporta tutto', onClick: exportAll },
     { label: 'Importa una copia', onClick: () => $('#filePick').click() },
@@ -7006,19 +7061,25 @@ function settingsMenu(anchor) {
 }
 /** Impostazioni: one sheet with every setting, from the library or from a book. */
 /** Download or remove the offline dictionary, with a progress bar. */
-function dictCtl(render) {
-  if (OfflineDict.installed()) return el('div', { class: 'segs' }, el('span', { class: 'small', text: 'Scaricato ✓' }), el('button', { type: 'button', class: 'btn ghost', text: 'Elimina', onclick: async () => { await OfflineDict.remove(); render(); } }));
+function dictCtl(render, pk) {
+  if (pk.installed()) return el('div', { class: 'segs' }, el('span', { class: 'small', text: 'Scaricato ✓' }), el('button', { type: 'button', class: 'btn ghost', text: 'Elimina', onclick: async () => { await pk.remove(); render(); } }));
   const bar = el('div', { class: 'dl-bar' }, el('div'));
   const b = el('button', { type: 'button', class: 'btn', text: 'Scarica', onclick: async () => {
     b.disabled = true; b.textContent = 'Scarico…'; b.after(bar);
     try {
-      await OfflineDict.download((f) => { bar.firstChild.style.width = Math.round(f * 100) + '%'; });
+      await pk.download((f) => { bar.firstChild.style.width = Math.round(f * 100) + '%'; });
       toast('Dizionario scaricato: funziona anche offline'); render();
     } catch { b.disabled = false; b.textContent = 'Riprova'; bar.remove(); toast('Download non riuscito: controlla la connessione'); }
   } });
   return el('div', { class: 'segs' }, b);
 }
-const APP_VERSION = 71;
+/** Save what is pending, then load the app again (its newest version). */
+function reloadApp() {
+  try { saveAll(); } catch {}
+  toast('Ricarico…');
+  setTimeout(() => location.reload(), 600);
+}
+const APP_VERSION = 72;
 function settingsSheet() {
   modal((box, close) => {
     box.classList.add('settings-modal');
@@ -7039,9 +7100,9 @@ function settingsSheet() {
         row('Gomma', seg([[false, 'Precisa'], [true, 'Tratto intero']], !!Read.eraseWhole, (v) => { Read.eraseWhole = v; try { localStorage.setItem('appunti-erase', v ? 'whole' : 'part'); } catch {} })),
         row('Barra degli strumenti', el('button', { type: 'button', class: 'btn', text: 'Rimetti al suo posto', onclick: () => { Read.barPos = null; try { localStorage.removeItem('appunti-barpos'); } catch {} document.querySelectorAll('.read-tools').forEach((b) => Object.assign(b.style, { left: '', top: '', right: '', transform: '' })); toast('Barra al suo posto'); } })),
         el('h4', { text: 'Dizionario' }),
-        row('Dizionario offline', dictCtl(render), 'Parole italiane, anche senza rete (Wikizionario, 4,5 MB)'),
+        ...OfflineDict.packs.map((pk) => row(pk.label, dictCtl(render, pk), pk.sub)),
         row('Misura fluidità', seg([[false, 'No'], [true, 'Sì']], !!Diag.on, (v) => { if (!!Diag.on !== v) Diag.toggle(); }), 'Fotogrammi al secondo e ritardo della Pencil'),
-        el('div', { class: 'foot' }, el('span', { class: 'small', style: { marginRight: 'auto', alignSelf: 'center' }, text: 'Versione ' + APP_VERSION }), el('button', { class: 'btn primary', type: 'button', text: 'Fatto', onclick: close })));
+        el('div', { class: 'foot' }, el('span', { class: 'small', style: { marginRight: 'auto', alignSelf: 'center' }, text: 'Versione ' + APP_VERSION }), el('button', { class: 'btn ghost', type: 'button', text: 'Ricarica app', onclick: reloadApp }), el('button', { class: 'btn primary', type: 'button', text: 'Fatto', onclick: close })));
     };
     render();
   });
