@@ -4052,6 +4052,39 @@ function dropQuoteInk(q) {
 const quoteKind = (p, upp) => { const k = sideMarkKind(p, upp); return k === 'open' || k === 'close' ? k : 'bracket'; };
 /** Scratch to erase, like Notes on iPad: a dense zig-zag over strokes deletes them and itself.
  *  Returns true when it erased something (the scribble is then gone too). */
+/** The words of the page text inside a screen area, without caret hit-testing (iPadOS can
+ *  refuse it on text that isn't selectable while writing). pick(rect) says which words count.
+ *  Returns a Range from the first to the last word picked, or null. */
+function wordsRange(area, pick) {
+  const sc = S.engine?.scroller; if (!sc) return null;
+  const blocks = [...sc.querySelectorAll('.flow p, .flow li, .flow h1, .flow h2, .flow h3, .flow h4, .flow blockquote, .flow div, .textLayer span')].filter((b) => {
+    if (b.querySelector?.('p, li, div') && !b.matches('.textLayer span')) return false;
+    const r = b.getBoundingClientRect();
+    return r.width && r.bottom >= area.top && r.top <= area.bottom && r.right >= area.left && r.left <= area.right;
+  });
+  let first = null, last = null;
+  const rg = document.createRange();
+  for (const b of blocks) {
+    const tw = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      if (n.parentElement?.closest('.margin, .symbol, .page-syms')) continue;
+      const t = n.nodeValue, re = /\S+/g; let m;
+      while ((m = re.exec(t))) {
+        rg.setStart(n, m.index); rg.setEnd(n, m.index + m[0].length);
+        const q = rg.getBoundingClientRect();
+        if (!q.width || q.bottom < area.top || q.top > area.bottom || q.right < area.left || q.left > area.right) continue;
+        if (!pick(q)) continue;
+        const w = { node: n, s: m.index, e: m.index + m[0].length, q };
+        if (!first) first = w;
+        last = w;
+      }
+    }
+  }
+  if (!first) return null;
+  const out = document.createRange();
+  out.setStart(first.node, first.s); out.setEnd(last.node, last.e);
+  return out;
+}
 /** A straight line drawn with the pen under the text, then the Pencil held still for half a
  *  second: the text above is underlined and the line goes. Without the pause it stays ink. */
 function penUnderline(ink, s, dry = false) {
@@ -4064,26 +4097,26 @@ function penUnderline(ink, s, dry = false) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, len = 0;
   q.forEach(([x, y], i) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); if (i) len += Math.hypot(x - q[i - 1][0], y - q[i - 1][1]); });
   const w = (x1 - x0) / upp, h = (y1 - y0) / upp;
-  penUnderline.why = 'shape';
+  penUnderline.why = 'shape'; penUnderline.dims = { w, h, len: len / upp };
   if (w < 14 || h > Math.max(14, 0.18 * w) || len / upp > 1.5 * w + 14) return false;
   penUnderline.why = 'text';
   // Each end at its own height: a hand-drawn line slopes a little.
   const qa = q.reduce((m, v) => (v[0] < m[0] ? v : m)), qb = q.reduce((m, v) => (v[0] > m[0] ? v : m));
   const left = hr.left + x0 / upp, right = hr.left + x1 / upp, ya = hr.top + qa[1] / upp, yb = hr.top + qb[1] / upp, ym = (ya + yb) / 2;
-  let a = null, b = null;
-  for (const dy of [6, 9, 12, 15, 19, 23, 27]) {
-    const ca = caretAt1(left + 2, ya - dy), cb = caretAt1(right - 2, yb - dy);
-    if (!ca || !cb) continue;
-    const ra = document.createRange(); ra.setStart(ca.node, ca.offset);
-    const rb = document.createRange(); rb.setStart(cb.node, cb.offset);
-    const ta = ra.getBoundingClientRect(), tb = rb.getBoundingClientRect();
-    // Both ends on the same line of text, and that line just above the stroke.
-    if (Math.abs(ta.top - tb.top) > 8 || ym - ta.bottom > 22 || ym < ta.top) continue;
-    a = ca; b = cb; break;
-  }
-  if (!a) return false;
+  // The line of text just above the stroke: the words whose bottom sits a little above it,
+  // across the stroke's width (the nearest such line wins).
+  const near = wordsRange({ left, right, top: Math.min(ya, yb) - 40, bottom: Math.max(ya, yb) + 4 }, (q) => {
+    const yl = ya + (yb - ya) * (((q.left + q.right) / 2 - left) / Math.max(1, right - left));
+    const ov = Math.min(q.right, right) - Math.max(q.left, left);
+    return q.bottom <= yl + 6 && yl - q.bottom <= 26 && ov >= Math.min(q.width, right - left) * 0.5;
+  });
+  if (!near) return false;
+  // Keep only the last line (the one right above the stroke).
+  const lines = [...near.getClientRects()].filter((q) => q.width);
+  const lineBottom = Math.max(...lines.map((q) => q.bottom));
+  const range = wordsRange({ left, right, top: lineBottom - 4, bottom: lineBottom + 1 }, (q) => Math.abs(q.bottom - lineBottom) < 4 && (Math.min(q.right, right) - Math.max(q.left, left)) >= Math.min(q.width, right - left) * 0.5);
+  if (!range) return false;
   penUnderline.why = '';
-  const range = rangeBetween(a, b);
   const text = range.toString().trim();
   if (!text) return false;
   if (dry) return true;
@@ -4107,26 +4140,14 @@ function penCircleWord(ink, s) {
   if (h > 80 || w < 14) return false; // a big circle is a drawing (or, with the pause, a symbol)
   if (marksInLoop(ink, [s])) return false; // circling marks of your own: leave it as ink
   const left = hr.left + x0 / upp, right = hr.left + x1 / upp, top = hr.top + y0 / upp, bottom = hr.top + y1 / upp, ym = (top + bottom) / 2;
-  const pad = Math.min(10, w * 0.18);
-  let a = null, b = null;
-  for (const dy of [0, -4, 4, -8, 8]) {
-    const ca = caretAt1(left + pad, ym + dy), cb = caretAt1(right - pad, ym + dy);
-    if (!ca || !cb) continue;
-    const ra = document.createRange(); ra.setStart(ca.node, ca.offset);
-    const rb = document.createRange(); rb.setStart(cb.node, cb.offset);
-    const ta = ra.getBoundingClientRect(), tb = rb.getBoundingClientRect();
-    if (Math.abs(ta.top - tb.top) > 6) continue; // one line only
-    const mid = (ta.top + ta.bottom) / 2;
-    if (mid < top || mid > bottom) continue; // the line runs through the circle
-    a = ca; b = cb; break;
-  }
-  if (!a) return false;
-  const range = rangeBetween(a, b);
-  if (!range.toString().trim()) return false;
-  // The circle goes around the words: a letter "o" written beside or between the lines doesn't.
-  const rr = [...range.getClientRects()].filter((q) => q.width);
-  const tl = Math.min(...rr.map((q) => q.left)), tr = Math.max(...rr.map((q) => q.right)), lh = Math.max(...rr.map((q) => q.height));
-  if (!rr.length || tl < left - 12 || tr > right + 12 || (bottom - top) < lh * 0.8) return false;
+  // The words inside the circle (their middle within it), on one line.
+  const inside = wordsRange({ left, right, top, bottom }, (q) => { const cx = (q.left + q.right) / 2, cy = (q.top + q.bottom) / 2; return cx >= left && cx <= right && cy >= top && cy <= bottom; });
+  if (!inside || !inside.toString().trim()) return false;
+  const rr = [...inside.getClientRects()].filter((q) => q.width);
+  const lh = Math.max(...rr.map((q) => q.height));
+  if (Math.max(...rr.map((q) => q.top)) - Math.min(...rr.map((q) => q.top)) > lh * 0.6) return false; // one line only
+  if ((bottom - top) < lh * 0.8) return false; // a letter "o" written beside the text
+  const range = inside;
   S.engine.cacheSelection(range);
   const n = highlightSelection('magenta', false, null, true);
   if (!n) return false;
@@ -5003,6 +5024,7 @@ function bindReaderPen(scroller, api) {
         if (penUnderline(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
         // Say why, so a line that should have highlighted isn't a silent mystery.
         if (penUnderline.why === 'text') toast('Riga + pausa: non trovo il testo subito sopra la riga');
+        else if (penUnderline.why === 'shape' && penUnderline.dims && penUnderline.dims.w > 40 && penUnderline.dims.h < 40) toast(`Riga + pausa: la riga non sembra dritta (${Math.round(penUnderline.dims.h)} px di dislivello, ${Math.round(penUnderline.dims.len / Math.max(1, penUnderline.dims.w) * 100)}% di lunghezza)`);
       }
       const loops = !cancel && symbolLoops(curInk.all(), cur, curInk.unitsPerPx());
       const held = PenHold.held();
@@ -6949,7 +6971,7 @@ function dictCtl(render) {
   } });
   return el('div', { class: 'segs' }, b);
 }
-const APP_VERSION = 64;
+const APP_VERSION = 65;
 function settingsSheet() {
   modal((box, close) => {
     box.classList.add('settings-modal');
