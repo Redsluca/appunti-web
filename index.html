@@ -4930,16 +4930,16 @@ function bindReaderPen(scroller, api) {
     clearTimeout(holdTimer); clearTimeout(chapHold.t); chapHold.ring?.remove(); chapHold.ring = null;
     if (m === 'fsel') {
       Read.suppressClick = Date.now() + 400;
-      // Hold the finger, then drag along the text: it is underlined (highlighted with the
-      // highlighter). Only holding, without dragging, keeps the selection and its menu.
+      // Hold the finger, then drag along the text: it is highlighted. Only holding, without
+      // dragging, keeps the selection and its menu.
       const sel = window.getSelection();
       if (selStart?.dragged && e.type === 'pointerup' && sel && !sel.isCollapsed && sel.toString().trim()) {
         S.engine.cacheSelection(sel.getRangeAt(0));
-        const hl = Read.tool === 'hl';
-        const color = hl || Read.tool === 'ul' ? Read.color : (COLORS['pen_' + Read.pen] ? 'pen_' + Read.pen : 'pen_red');
-        const n = highlightSelection(color, false, hl ? null : 'u', true);
+        // Always a highlight, in the highlighter's colour, whatever tool is on.
+        const color = COLORS[Read.color] && !COLORS[Read.color].pen ? Read.color : 'yellow';
+        const n = highlightSelection(color, false, null, true);
         clearSelection(); hideSelPill?.();
-        if (n) { Read.undo.push({ kind: 'note', id: n.id }); toast(hl ? 'Evidenziato' : 'Sottolineato'); }
+        if (n) { Read.undo.push({ kind: 'note', id: n.id }); toast('Evidenziato'); }
       }
       return;
     }
