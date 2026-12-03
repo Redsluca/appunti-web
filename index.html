@@ -160,6 +160,15 @@ html:root[data-style="notte"] {
 [data-style="notte"] .btn.primary { color: #15171c; }
 /* Toolbar icons in a soft anthracite rather than black (the dark style keeps its light icons). */
 html:not([data-style="notte"]) .read-tools, html:not([data-style="notte"]) .tool-fly { color: #4a4d57; }
+/* Guida ai gesti */
+.gesture-modal { --g-text: color-mix(in srgb, var(--ink) 14%, transparent); --g-ink: var(--ink); --g-acc: #e9776b; --g-hl: rgba(255, 222, 110, .55); --g-finger: color-mix(in srgb, var(--accent) 22%, var(--sheet)); --g-line: var(--line); --g-wheel: var(--paper); }
+.g-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.g-card { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px 12px; display: grid; gap: 4px; align-content: start; }
+.g-card b { font-size: 15px; }
+.g-card p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.4; }
+.g-pic { background: var(--sheet); border-radius: 10px; }
+.g-anim { display: block; width: 100%; height: auto; }
+[data-style="giardino"] .g-card { border: 0; border-radius: 18px; box-shadow: 0 4px 0 #f0dfc8; }
 html, body { height: 100%; }
 body {
   background: var(--paper); color: var(--ink); font-family: var(--font-ui); font-size: 15px;
@@ -7188,6 +7197,7 @@ async function openBook(id, then) {
     ibtn('bookmark', 'Segnalibro: aggiungi o togli qui', () => toggleBookmark(), { cls: 'bm-btn' }),
     ibtn('canvas', 'Tela infinita', () => { Canvas.open(S.book); }, { cls: 'tog-canvas' }),
     ibtn('notes', 'Note', () => togglePanel('notes'), { cls: 'tog-notes' }),
+    ibtn('reload', 'Ricarica app', reloadApp), // while testing: the newest version from inside a book too
   );
   bar.append(...actions);
   const reader = el('div', { class: 'reader' }, pane, side);
@@ -7314,7 +7324,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 86;
+const APP_VERSION = 87;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
@@ -7350,6 +7360,8 @@ function settingsSheet() {
         el('h4', { text: 'Simboli e citazioni' }),
         row('Colore', el('div', { class: 'set-sw' }, ...symSw.map((c) => el('button', { type: 'button', class: 'swatch' + (SYM_COLOR.toLowerCase() === c ? ' on' : ''), 'aria-label': 'Colore ' + c, style: { background: c }, onclick: () => { setSymColor(c); render(); } })),
           el('button', { type: 'button', class: 'swatch all-colors' + (symSw.includes(SYM_COLOR.toLowerCase()) ? '' : ' on'), title: 'Tutti i colori', 'aria-label': 'Tutti i colori', style: { background: rainbow }, onclick: () => colorPicker(SYM_COLOR, (c) => { setSymColor(c); settingsSheet(); }, 'Colore di simboli e citazioni') })), 'I simboli nei margini e i segni delle citazioni'),
+        el('h4', { text: 'Gesti' }),
+        row('Guida ai gesti', el('button', { type: 'button', class: 'btn', text: 'Apri', onclick: () => { close(); gestureGuide(); } }), 'Cosa fanno la Pencil e le dita'),
         el('h4', { text: 'Stile' }),
         row('Aspetto', seg(STYLES, curStyle, (v) => { curStyle = v; setStyle(v); }), 'Colori e forme dell\'app'),
         el('h4', { text: 'Lettura' }),
@@ -7851,6 +7863,65 @@ function noteEditor(d) {
     );
     box.append(foot);
     setTimeout(() => { if (!d.quote || d.id) ta.focus(); }, 50);
+  });
+}
+
+// ---------- Gesti: what the Pencil and the fingers do, each with a small looping animation ----------
+function gestureGuide() {
+  const D = 'dur="3.2s" repeatCount="indefinite"';
+  const lines = (n = 4) => Array.from({ length: n }, (_, i) => `<rect x="24" y="${16 + i * 20}" width="${i === n - 1 ? 80 : 122}" height="6" rx="3" fill="var(--g-text)"/>`).join('');
+  const draw = (d, color = 'var(--g-ink)', t = '0;.4;.88;1', w = 2.6) => `<path d="${d}" pathLength="1" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1" stroke-dashoffset="1"><animate attributeName="stroke-dashoffset" values="1;0;0;1" keyTimes="${t}" ${D}/></path>`;
+  const show = (inner, t = '0;.5;.58;.88;1') => `<g opacity="0">${inner}<animate attributeName="opacity" values="0;0;1;1;0" keyTimes="${t}" ${D}/></g>`;
+  const hide = (inner, t = '0;.5;.58;1') => `<g>${inner}<animate attributeName="opacity" values="1;1;0;0" keyTimes="${t}" ${D}/></g>`;
+  const pause = (x, y, t = '0;.4;.5;1') => `<circle cx="${x}" cy="${y}" r="4" fill="none" stroke="var(--g-acc)" stroke-width="2" opacity="0"><animate attributeName="r" values="4;4;14;14" keyTimes="${t}" ${D}/><animate attributeName="opacity" values="0;.9;0;0" keyTimes="${t}" ${D}/></circle>`;
+  const finger = (path, t = '0;.15;.7;1', hold = '') => `<circle r="8" fill="var(--g-finger)" stroke="var(--g-ink)" stroke-width="1.2" opacity=".85"><animateMotion path="${path}" keyPoints="0;0;1;1" keyTimes="${t}" calcMode="linear" ${D}/>${hold}</circle>`;
+  const svg = (inner) => `<svg viewBox="0 0 170 100" class="g-anim" aria-hidden="true">${inner}</svg>`;
+  const G = [
+    ['Pencil', [
+      ['Sottolineare', 'Una riga sotto le parole, poi tieni ferma la Pencil mezzo secondo. Va bene anche storta o ondulata.',
+        svg(lines() + draw('M26 29 C60 31 90 27 120 30') + pause(120, 30) + show('<rect x="24" y="26" width="98" height="3" rx="1.5" fill="var(--g-acc)"/>'))],
+      ['Evidenziare una parola', 'Un cerchio veloce intorno a una o più parole: diventano evidenziate in magenta.',
+        svg(lines() + hide(draw('M62 30 C40 30 40 12 70 12 C102 12 104 30 74 31 C66 31 60 29 60 27', 'var(--g-ink)', '0;.35;.9;1')) + show('<rect x="48" y="35" width="44" height="12" rx="3" fill="#ec84d6" opacity=".45"/>', '0;.4;.48;.88;1'))],
+      ['Creare un simbolo', 'Disegna un segno (nel margine o sulla pagina), poi cerchialo e tieni ferma la Pencil: diventa un simbolo che apre una nota.',
+        svg(lines() + `<g>${draw('M150 40 l4 -10 l4 10 l-10 -6 h12 z', 'var(--g-ink)', '0;.2;.9;1', 2)}</g>` + hide(draw('M154 20 C136 20 136 52 154 52 C172 52 172 20 154 22', 'var(--g-ink)', '0;.45;.62;1')) + pause(154, 22, '0;.45;.55;1'))],
+      ['Cancellare', 'Uno scarabocchio a zig-zag sopra tratti, simboli, evidenziazioni o sottolineature li cancella.',
+        svg(lines() + hide('<path d="M40 60 q10 -14 20 0 t20 0" fill="none" stroke="#6b8fd6" stroke-width="2.4" stroke-linecap="round"/>', '0;.55;.62;1') + hide(draw('M36 66 L48 52 L56 68 L66 52 L74 68 L84 54', 'var(--g-ink)', '0;.4;.88;1'), '0;.55;.62;1'))],
+      ['Citare un passo', 'Con lo strumento Citazione, una graffa o una riga nel margine accanto alle righe le cita in una nota.',
+        svg(lines() + draw('M16 14 C10 14 12 34 8 40 C12 46 10 66 16 68', 'var(--g-acc)') + show('<rect x="20" y="14" width="3" height="54" rx="1.5" fill="var(--g-acc)"/>'))],
+      ['Strumenti a torta', 'Tieni ferma la Pencil sulla pagina per un momento: si apre la ruota con strumenti, colori e spessori.',
+        svg(lines() + pause(85, 50, '0;.25;.35;1') + show('<circle cx="85" cy="50" r="30" fill="var(--g-wheel)" stroke="var(--g-line)"/><circle cx="85" cy="50" r="11" fill="var(--sheet)"/>' + [0, 1, 2, 3, 4, 5].map((i) => `<circle cx="${85 + 21 * Math.cos(i * Math.PI / 3)}" cy="${50 + 21 * Math.sin(i * Math.PI / 3)}" r="4" fill="${['#ffe27a', '#a3dcab', '#a2c3f6', '#f4b0c8', '#c9b4f4', '#e07a72'][i]}"/>`).join(''), '0;.35;.42;.88;1'))],
+      ['Aprire una nota', 'Tocca con la Pencil un simbolo, una parola evidenziata o accanto a una citazione.',
+        svg(lines() + '<rect x="24" y="34" width="60" height="10" rx="3" fill="var(--g-hl)"/>' + `<circle cx="54" cy="39" r="3" fill="var(--g-ink)" opacity="0"><animate attributeName="opacity" values="0;1;0;0" keyTimes="0;.3;.4;1" ${D}/></circle>` + show('<rect x="96" y="20" width="64" height="58" rx="8" fill="var(--sheet)" stroke="var(--g-line)"/><rect x="104" y="30" width="44" height="5" rx="2.5" fill="var(--g-text)"/><rect x="104" y="42" width="36" height="5" rx="2.5" fill="var(--g-text)"/>', '0;.4;.48;.88;1'))],
+      ['Pencil sospesa', 'Tenendo la Pencil vicino allo schermo: ciò che si può toccare si illumina, e se le barre sono nascoste, avvicinandola al bordo in alto o alla barra degli strumenti ricompaiono.',
+        svg(lines() + show('<rect x="0" y="0" width="170" height="10" rx="3" fill="var(--g-line)"/>', '0;.4;.5;.88;1') + `<circle r="5" fill="none" stroke="var(--g-ink)" stroke-dasharray="2 2"><animateMotion path="M85 70 L85 6" keyPoints="0;0;1;1" keyTimes="0;.1;.4;1" calcMode="linear" ${D}/></circle>`)],
+    ]],
+    ['Dita', [
+      ['Scorrere', 'Trascina con un dito. Tocca al centro per mostrare o nascondere le barre.',
+        svg(`<g>${lines(5)}<animateTransform attributeName="transform" type="translate" values="0 0;0 0;0 -18;0 -18;0 0" keyTimes="0;.15;.7;.9;1" ${D}/></g>` + finger('M85 80 L85 44'))],
+      ['Evidenziare col dito', 'Tieni premuto un attimo, poi trascina sulle parole: si evidenziano nel colore dell\'evidenziatore.',
+        svg(lines() + `<rect x="24" y="12" height="14" rx="3" fill="var(--g-hl)" width="0"><animate attributeName="width" values="0;0;96;96;0" keyTimes="0;.25;.7;.9;1" ${D}/></rect>` + finger('M26 19 L120 19', '0;.25;.7;1', `<animate attributeName="r" values="8;11;8;8" keyTimes="0;.12;.25;1" ${D}/>`))],
+      ['Ingrandire', 'Allarga due dita per ingrandire, stringile per tornare indietro. Tocca la percentuale per tornare al 100%.',
+        svg(`<g>${lines()}<animateTransform attributeName="transform" type="scale" values="1;1;1.25;1.25;1" keyTimes="0;.15;.7;.9;1" ${D}/></g>` + finger('M75 50 L50 70') + finger('M95 50 L120 30'))],
+      ['Annullare e ripetere', 'Tocca con due dita per annullare, con tre dita per ripetere.',
+        svg(lines() + `<g opacity="0"><circle cx="70" cy="50" r="8" fill="var(--g-finger)" stroke="var(--g-ink)"/><circle cx="96" cy="44" r="8" fill="var(--g-finger)" stroke="var(--g-ink)"/><animate attributeName="opacity" values="0;.9;0;0" keyTimes="0;.2;.35;1" ${D}/></g>` + show('<text x="85" y="92" text-anchor="middle" font-size="12" font-weight="700" fill="var(--g-acc)">↶ annulla</text>', '0;.3;.36;.88;1'))],
+      ['Il palmo', 'Puoi appoggiare la mano mentre scrivi con la Pencil: il palmo viene ignorato.',
+        svg(lines() + '<ellipse cx="128" cy="78" rx="34" ry="18" fill="var(--g-finger)" stroke="var(--g-ink)" stroke-width="1" opacity=".6"/>' + draw('M30 50 C50 44 70 56 90 48'))],
+    ]],
+    ['Vista a pagine', [
+      ['Girare pagina', 'Tocca il bordo destro o sinistro, oppure scorri col dito in su, in giù o di lato. All\'ultima pagina si passa al capitolo dopo.',
+        svg(`<rect x="20" y="8" width="130" height="84" rx="8" fill="var(--sheet)" stroke="var(--g-line)"/><g>${lines()}<animate attributeName="opacity" values="1;1;0;1;1" keyTimes="0;.4;.5;.6;1" ${D}/></g>` + `<circle cx="140" cy="50" r="8" fill="var(--g-finger)" stroke="var(--g-ink)" opacity="0"><animate attributeName="opacity" values="0;.9;0;0" keyTimes="0;.3;.45;1" ${D}/></circle>`)],
+      ['Saltare un capitolo', 'Tieni il dito fermo sul bordo per 2 secondi.',
+        svg(lines() + finger('M150 50 L150 50', '0;.1;.9;1', `<animate attributeName="r" values="8;8;13;8" keyTimes="0;.1;.7;1" ${D}/>`) + show('<text x="85" y="92" text-anchor="middle" font-size="12" font-weight="700" fill="var(--g-acc)">capitolo →</text>', '0;.7;.76;.92;1'))],
+    ]],
+  ];
+  modal((box, close) => {
+    box.classList.add('wide-modal', 'gesture-modal');
+    const body = [];
+    for (const [sec, items] of G) {
+      body.push(el('h4', { text: sec }));
+      body.push(el('div', { class: 'g-grid' }, ...items.map(([t, d, a]) => el('div', { class: 'g-card' }, el('div', { class: 'g-pic', html: a }), el('b', { text: t }), el('p', { text: d })))));
+    }
+    box.append(el('h3', { text: 'Gesti' }), ...body, el('div', { class: 'foot' }, el('button', { class: 'btn primary', type: 'button', text: 'Fatto', onclick: close })));
   });
 }
 
