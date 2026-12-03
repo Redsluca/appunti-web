@@ -269,10 +269,13 @@ blockquote.cloze { line-height: 1.9; }
 .symbol { display: grid; place-items: center; z-index: 4; }
 /* The Pencil held over something you can tap: it grows a little. */
 .symbol, .cv-card, .para-sym { transition: transform .15s ease, box-shadow .15s ease; }
-.symbol.pen-hover, .para-sym.pen-hover { transform: scale(1.22); }
+.para-sym.pen-hover { transform: scale(1.22); }
+/* A symbol stays exactly as written: the Pencil over it only darkens it a little. */
+.symbol.pen-hover svg { filter: brightness(.8); }
 .cv-card.pen-hover { transform: scale(1.04); box-shadow: 0 6px 18px rgba(0,0,0,.18); }
 mark.pen-hover { filter: saturate(1.6) brightness(.95); box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 18%, transparent); border-radius: 3px; transition: filter .15s ease; }
-.symbol:hover, .symbol:focus-visible { background: color-mix(in srgb, var(--accent) 12%, transparent); outline: none; }
+.symbol:focus-visible { background: color-mix(in srgb, var(--accent) 12%, transparent); outline: none; }
+.symbol:hover { outline: none; }
 .modal.wide-modal { width: min(920px, calc(100vw - 24px)); }
 .modal textarea { box-sizing: border-box; }
 canvas.sketch { width: min(100%, max(280px, calc((100vh - 330px) * 10 / 7))); margin: 0 auto; aspect-ratio: 10 / 7; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); touch-action: none; display: block; }
@@ -3339,7 +3342,7 @@ function marksInLoop(ink, loops) {
   if (!inside.length) return null;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const st of inside) for (let i = 0; i < st.p.length; i += 3) { x0 = Math.min(x0, st.p[i]); x1 = Math.max(x1, st.p[i]); y0 = Math.min(y0, st.p[i + 1]); y1 = Math.max(y1, st.p[i + 1]); }
-  const strokes = inside.map((st) => ({ w: Math.max(2.5, st.w), p: st.p.map((v, i) => (i % 3 === 0 ? Math.round(v - x0) : i % 3 === 1 ? Math.round(v - y0) : v)) }));
+  const strokes = inside.map((st) => ({ w: st.w || 3, p: st.p.map((v, i) => (i % 3 === 0 ? Math.round(v - x0) : i % 3 === 1 ? Math.round(v - y0) : v)) }));
   return { inside, strokes, box: [x0, y0, x1, y1] };
 }
 
@@ -7146,7 +7149,7 @@ function reloadApp() {
   toast('Ricarico…');
   setTimeout(() => location.reload(), 600);
 }
-const APP_VERSION = 77;
+const APP_VERSION = 78;
 function settingsSheet() {
   modal((box, close) => {
     box.classList.add('settings-modal');
