@@ -185,6 +185,16 @@ mark.hl.wd { background: transparent; color: var(--word, #2f5fd0); text-decorati
 blockquote.cloze { line-height: 1.9; }
 .cw-blank { display: inline-block; border-bottom: 2px solid var(--accent); line-height: 1.2; }
 .cw-ans { background: color-mix(in srgb, var(--accent) 22%, transparent); border-radius: 4px; padding: 0 2px; font-weight: 600; }
+.lens-strip { position: fixed; left: 0; right: 0; bottom: 0; height: 33vh; z-index: 40; overflow: hidden; background: var(--paper, var(--sheet)); border-top: 1px solid var(--line); box-shadow: 0 -8px 24px rgba(0,0,0,.14); touch-action: none; }
+.lens-view { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.lens-copy * { pointer-events: none !important; }
+.lens-live { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lens-guide { position: absolute; top: 0; bottom: 0; left: 82%; border-left: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent); pointer-events: none; }
+.lens-ctl { position: absolute; top: 6px; right: 8px; display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--sheet); box-shadow: 0 2px 10px rgba(0,0,0,.15); }
+.lens-ctl .btn { min-width: 34px; min-height: 34px; padding: 0 6px; font-size: 18px; }
+.lens-frame { position: fixed; z-index: 39; border: 1.5px solid var(--accent); border-radius: 4px; pointer-events: none; background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.lens-tab { position: absolute; left: -2px; top: -22px; width: 34px; height: 20px; border-radius: 6px 6px 0 0; background: var(--accent); pointer-events: auto; cursor: grab; touch-action: none; }
+.lens-frame.busy .lens-tab { pointer-events: none; }
 .back-pill { position: fixed; z-index: 60; left: 50%; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 8px 14px 8px 10px; border: 0; border-radius: 999px; background: var(--ink); color: var(--sheet); font: inherit; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.25); cursor: pointer; animation: pp-in .18s ease-out; }
 .back-pill svg { width: 18px; height: 18px; }
 .zoom-badge { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 7; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--sheet); color: var(--ink); font: inherit; font-size: 13px; box-shadow: 0 2px 8px rgba(0,0,0,.12); cursor: pointer; }
@@ -611,6 +621,7 @@ const ICON = {
   tQuote: '<path d="M8.5 4C6.5 4 6.5 5 6.5 7v2.3c0 1.6-1 2.7-2.5 2.7 1.5 0 2.5 1.1 2.5 2.7V17c0 2 0 3 2 3"/><path d="M11.5 8h8.5M11.5 12h8.5M11.5 16h6" opacity=".5"/>',
   tEraser: '<path d="M14 3.5l6.5 6.5-8.8 8.8H7.5L3.5 15z"/><path d="M9.2 8.3l6.5 6.5"/><path d="M12 20.5h8" opacity=".45"/>',
   tClip: '<path d="M12 3.5c4.7 0 8.5 2.5 8.5 6s-3.8 6-8.5 6-8.5-2.5-8.5-6 3.8-6 8.5-6z" stroke-dasharray="2.6 2.4"/><path d="M7 15.5l-2 5 3-1.2 1.5 2.7 1.3-5"/>',
+  lens: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/><path d="M7.5 11.5c1.2-1.6 2.4-1.6 3 0s1.8 1.6 3 0"/>',
   grip: '<circle cx="9" cy="6" r="1" fill="currentColor"/><circle cx="15" cy="6" r="1" fill="currentColor"/><circle cx="9" cy="12" r="1" fill="currentColor"/><circle cx="15" cy="12" r="1" fill="currentColor"/><circle cx="9" cy="18" r="1" fill="currentColor"/><circle cx="15" cy="18" r="1" fill="currentColor"/>',
   marker: '<path d="M6 20h12"/><path d="M8 16l2-6 6-6 4 4-6 6-6 2z"/>',
   eraser: '<path d="M8 20h12"/><path d="M4 15l9-9 6 6-7 7H8z"/>',
@@ -4823,6 +4834,148 @@ function redoReading() {
   window.addEventListener('pointercancel', up, true);
 })();
 
+// ---- Lente ----
+// Like the zoom window of old GoodNotes and Notability: a strip across the bottom of the screen
+// shows a small frame of the page, enlarged. Writing in the strip writes inside the frame
+// (small, on the page). Near the strip's right edge the frame moves on by itself, and at the
+// end of the line it goes back to the start of the next one. The frame is dragged by its tab.
+const Lens = {
+  on: false, s: 2.6, f: null, lineX: 0, strip: null, frame: null, view: null, live: null, sc: null, lastTop: 0, cur: null,
+  toggle() { this.on ? this.close() : this.open(); },
+  open() {
+    const sc = S.engine?.scroller; if (!sc) return;
+    this.on = true; this.sc = sc; this.lastTop = sc.scrollTop;
+    const pr = sc.getBoundingClientRect();
+    this.strip = el('div', { class: 'lens-strip', role: 'region', 'aria-label': 'Lente' });
+    this.view = el('div', { class: 'lens-view' });
+    this.live = el('canvas', { class: 'lens-live' });
+    const b = (name, label, fn) => el('button', { type: 'button', class: 'btn', title: label, 'aria-label': label, html: icon(name), onclick: (e) => { e.stopPropagation(); fn(); } });
+    const ctl = el('div', { class: 'lens-ctl' },
+      b('back', 'Sposta indietro', () => this.move(-0.5, 0)), b('next', 'Sposta avanti', () => this.move(0.5, 0)),
+      el('button', { type: 'button', class: 'btn', title: 'A capo', 'aria-label': 'A capo', text: '↵', onclick: (e) => { e.stopPropagation(); this.newLine(); } }),
+      el('button', { type: 'button', class: 'btn', title: 'Meno ingrandito', 'aria-label': 'Meno ingrandito', text: '−', onclick: (e) => { e.stopPropagation(); this.zoom(1 / 1.25); } }),
+      el('button', { type: 'button', class: 'btn', title: 'Più ingrandito', 'aria-label': 'Più ingrandito', text: '+', onclick: (e) => { e.stopPropagation(); this.zoom(1.25); } }),
+      b('close', 'Chiudi la lente', () => { this.close(); document.querySelectorAll('.read-tools').forEach((x) => x.replaceWith(readerToolbar(x.closest('.cv-view') ? { canvas: true } : {}))); }));
+    this.strip.append(this.view, el('div', { class: 'lens-guide' }), this.live, ctl);
+    document.body.append(this.strip);
+    const H = this.strip.clientHeight, W = this.strip.clientWidth;
+    const fw = W / this.s, fh = H / this.s;
+    const ed = textEdges(pr.top + pr.height * 0.3) || { l: pr.left + 40 };
+    this.f = { x: Math.max(pr.left + 4, ed.l - 8), y: pr.top + pr.height * 0.25, w: fw, h: fh };
+    this.lineX = this.f.x;
+    this.frame = el('div', { class: 'lens-frame' }, el('span', { class: 'lens-tab', title: 'Trascina la lente', 'aria-label': 'Trascina la lente', role: 'button' }));
+    document.body.append(this.frame);
+    this.bindTab(); this.bindStrip();
+    this.onScroll = () => { const d = sc.scrollTop - this.lastTop; this.lastTop = sc.scrollTop; if (d) { this.f.y -= d; this.place(); this.refreshSoon(); } };
+    sc.addEventListener('scroll', this.onScroll, { passive: true });
+    this.place(); this.refresh();
+  },
+  close() {
+    this.on = false; this.strip?.remove(); this.frame?.remove(); this.strip = this.frame = null;
+    this.sc?.removeEventListener('scroll', this.onScroll); this.sc = null;
+  },
+  zoom(k) {
+    this.s = Math.max(1.5, Math.min(5, this.s * k));
+    const cx = this.f.x + this.f.w / 2, cy = this.f.y + this.f.h / 2;
+    this.f.w = this.strip.clientWidth / this.s; this.f.h = this.strip.clientHeight / this.s;
+    this.f.x = cx - this.f.w / 2; this.f.y = cy - this.f.h / 2; this.place(); this.refresh();
+  },
+  place() {
+    const r = this.sc.getBoundingClientRect(), top = this.strip.getBoundingClientRect().top;
+    this.f.x = Math.max(r.left, Math.min(r.right - this.f.w, this.f.x));
+    this.f.y = Math.max(r.top, Math.min(top - this.f.h - 4, this.f.y));
+    Object.assign(this.frame.style, { left: this.f.x + 'px', top: this.f.y + 'px', width: this.f.w + 'px', height: this.f.h + 'px' });
+  },
+  move(dx, dy) { this.f.x += dx * this.f.w; this.f.y += dy * this.f.h; this.place(); this.refresh(); },
+  /** Next line: back to where the line started, one line lower (the page scrolls if needed). */
+  newLine() {
+    const step = this.f.h * 0.8;
+    this.f.x = this.lineX;
+    const top = this.strip.getBoundingClientRect().top;
+    if (this.f.y + this.f.h + step > top - 4) this.sc.scrollTop += step; else this.f.y += step;
+    this.place(); this.refresh();
+  },
+  advance() {
+    const r = this.sc.getBoundingClientRect();
+    if (this.f.x + this.f.w >= r.right - 2) { this.newLine(); return; }
+    this.f.x += this.f.w * 0.6; this.place(); this.refresh();
+  },
+  bindTab() {
+    const tab = this.frame.querySelector('.lens-tab');
+    tab.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      try { tab.setPointerCapture(e.pointerId); } catch {}
+      const ox = e.clientX - this.f.x, oy = e.clientY - this.f.y;
+      const mv = (ev) => { this.f.x = ev.clientX - ox; this.f.y = ev.clientY - oy; this.place(); this.refreshSoon(); };
+      const up = () => { tab.removeEventListener('pointermove', mv); tab.removeEventListener('pointerup', up); tab.removeEventListener('pointercancel', up); this.lineX = this.f.x; this.refresh(); };
+      tab.addEventListener('pointermove', mv); tab.addEventListener('pointerup', up); tab.addEventListener('pointercancel', up);
+    });
+  },
+  /** Strip point → page point. */
+  map(e) { const r = this.strip.getBoundingClientRect(); return [this.f.x + (e.clientX - r.left) / this.s, this.f.y + (e.clientY - r.top) / this.s]; },
+  fire(type, e, [x, y], target) {
+    const t = target || document.elementFromPoint(x, y);
+    if (!t) return null;
+    t.dispatchEvent(new PointerEvent(type, { pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: true, clientX: x, clientY: y, pressure: e.pressure, tiltX: e.tiltX, tiltY: e.tiltY, buttons: type === 'pointerup' || type === 'pointercancel' ? 0 : 1, button: 0, bubbles: true, cancelable: true }));
+    return t;
+  },
+  bindStrip() {
+    const st = this.strip;
+    st.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch' || e.target.closest('.lens-ctl')) return;
+      e.preventDefault(); e.stopPropagation();
+      this.frame.classList.add('busy'); // the frame never catches the mapped Pencil
+      const p = this.map(e);
+      const t = this.fire('pointerdown', e, p);
+      try { st.setPointerCapture(e.pointerId); } catch {} // keep the real Pencil here
+      this.cur = { id: e.pointerId, t, pts: [[e.clientX, e.clientY, e.pressure]] };
+      this.drawLive();
+    });
+    st.addEventListener('pointermove', (e) => {
+      if (!this.cur || e.pointerId !== this.cur.id) return;
+      for (const ev of coalesced(e)) { this.fire('pointermove', ev, this.map(ev), this.cur.t); this.cur.pts.push([ev.clientX, ev.clientY, ev.pressure]); }
+      this.drawLive();
+    });
+    const end = (e) => {
+      if (!this.cur || e.pointerId !== this.cur.id) return;
+      this.fire(e.type, e, this.map(e), this.cur.t);
+      const r = st.getBoundingClientRect(), last = this.cur.pts[this.cur.pts.length - 1];
+      this.cur = null; this.frame.classList.remove('busy');
+      if (e.type === 'pointerup' && last[0] > r.left + r.width * 0.82) setTimeout(() => this.advance(), 60); else this.refreshSoon();
+    };
+    st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
+  },
+  drawLive() {
+    const c = this.live, r = this.strip.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+    if (c.width !== Math.round(r.width * dpr)) { c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); }
+    const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r.width, r.height);
+    const pts = this.cur?.pts; if (!pts) return;
+    ctx.strokeStyle = Read.tool === 'hl' ? (COLORS[Read.color]?.solid || '#ffd633') : Notebook.colorOf(Read.pen); ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(1.5, (SIZES[Read.size] || 3.5) * 0.63 * (Read.zoom || 1) * this.s * 0.75);
+    if (Read.tool === 'eraser') { ctx.strokeStyle = 'rgba(200,55,45,.35)'; ctx.lineWidth = 14; }
+    ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x - r.left, y - r.top) : ctx.moveTo(x - r.left, y - r.top))); ctx.stroke();
+  },
+  refreshSoon() { clearTimeout(this.rt); this.rt = setTimeout(() => this.refresh(), 140); },
+  /** The page under the frame, enlarged: a copy of what's on screen (text, pictures, ink). */
+  refresh() {
+    if (!this.on || !this.sc) return;
+    const content = this.sc.firstElementChild; if (!content) return;
+    const cr = content.getBoundingClientRect();
+    const copy = content.cloneNode(true);
+    copy.querySelectorAll('.live-ink, .overview, .hold-ring').forEach((n) => n.remove());
+    // Canvases don't copy their picture: draw it in.
+    const src = content.querySelectorAll('canvas'), dst = copy.querySelectorAll('canvas');
+    src.forEach((c, i) => { const d = dst[i]; if (!d || !c.width) return; d.width = c.width; d.height = c.height; try { d.getContext('2d').drawImage(c, 0, 0); } catch {} });
+    copy.classList.add('lens-copy');
+    Object.assign(copy.style, { position: 'absolute', left: '0', top: '0', width: cr.width + 'px', margin: '0', transformOrigin: '0 0',
+      transform: `scale(${this.s}) translate(${cr.left - this.f.x}px, ${cr.top - this.f.y}px)` });
+    this.view.replaceChildren(copy);
+    this.drawLive();
+  },
+};
+// Drawing on the page with the lens open: the lens shows the new ink.
+window.addEventListener('pointerup', () => { if (Lens.on) Lens.refreshSoon(); });
+
 // ---- Toolbar position ----
 try { Read.barPos = JSON.parse(localStorage.getItem('appunti-barpos') || 'null'); } catch {}
 /** Puts the bar where it was dragged to, kept inside its view. */
@@ -4938,6 +5091,9 @@ function readerToolbar(opts = {}) {
     kids.push(el('span', { class: 'sep' }),
       el('button', { type: 'button', class: 'btn', title: 'Annulla (tocco con due dita)', 'aria-label': 'Annulla', html: icon('undo'), onclick: undoReading }),
       el('button', { type: 'button', class: 'btn', title: 'Ripeti (tocco con tre dita)', 'aria-label': 'Ripeti', html: icon('redo'), onclick: redoReading }));
+    const si = kids.findIndex((k) => k?.classList?.contains('sep'));
+    if (!opts.canvas) kids.splice(si < 0 ? kids.length : si, 0,
+      el('button', { type: 'button', class: 'btn tool' + (Lens.on ? ' on' : ''), title: 'Lente: scrivi ingrandito in una striscia in basso', 'aria-label': 'Lente', 'aria-pressed': String(Lens.on), html: icon('lens'), onclick: () => { Lens.toggle(); sync(); } }));
     bar.replaceChildren(...kids);
   };
   const save = () => { try { localStorage.setItem('appunti-tool', Read.tool); localStorage.setItem('appunti-hlc', Read.color); localStorage.setItem('appunti-penc', Read.pen); localStorage.setItem('appunti-size', Read.size); localStorage.setItem('appunti-side', Read.side); localStorage.setItem('appunti-erase', Read.eraseWhole ? 'whole' : 'part'); } catch {} };
@@ -6213,7 +6369,7 @@ async function openBook(id, then) {
   const pane = el('section', { class: 'pane' }, el('div', { class: 'loading', text: 'Apro il libro…' }));
   const side = el('aside', { class: 'side', id: 'side' });
   const actions = [];
-  const back = ibtn('back', 'Libreria', () => { Canvas.close(); Notebook.close(); S.engine?.destroy?.(); S.engine = null; S.book = null; hideSelPill(); renderLibrary(); });
+  const back = ibtn('back', 'Libreria', () => { Lens.close(); Canvas.close(); Notebook.close(); S.engine?.destroy?.(); S.engine = null; S.book = null; hideSelPill(); renderLibrary(); });
   const bar = el('header', { class: 'bar' }, back, el('div', { class: 'title', text: book.title }));
   actions.push(
     ibtn('settings', 'Impostazioni: margini e testo', (e) => settingsMenu(e.currentTarget)),
