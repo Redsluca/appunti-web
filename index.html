@@ -4110,6 +4110,10 @@ function penCircleWord(ink, s) {
   if (!a) return false;
   const range = rangeBetween(a, b);
   if (!range.toString().trim()) return false;
+  // The circle goes around the words: a letter "o" written beside or between the lines doesn't.
+  const rr = [...range.getClientRects()].filter((q) => q.width);
+  const tl = Math.min(...rr.map((q) => q.left)), tr = Math.max(...rr.map((q) => q.right)), lh = Math.max(...rr.map((q) => q.height));
+  if (!rr.length || tl < left - 12 || tr > right + 12 || (bottom - top) < lh * 0.8) return false;
   S.engine.cacheSelection(range);
   const n = highlightSelection(COLORS['pen_' + Read.pen] ? 'pen_' + Read.pen : 'pen_red', false, 'u', true);
   if (!n) return false;
