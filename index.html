@@ -689,17 +689,18 @@ function ibtn(name, label, onclick, opts = {}) {
 }
 
 const COLORS = {
-  yellow: { name: 'Giallo', css: 'rgba(255, 214, 51, .45)', solid: '#ffd633' },
-  green: { name: 'Verde', css: 'rgba(110, 214, 120, .42)', solid: '#6ed678' },
-  blue: { name: 'Blu', css: 'rgba(100, 165, 255, .40)', solid: '#64a5ff' },
-  pink: { name: 'Rosa', css: 'rgba(255, 125, 170, .40)', solid: '#ff7daa' },
-  purple: { name: 'Viola', css: 'rgba(178, 135, 255, .40)', solid: '#b287ff' },
+  // Pastel, like Concepts: soft but still clearly visible over the text.
+  yellow: { name: 'Giallo', css: 'rgba(255, 222, 110, .5)', solid: '#ffe27a' },
+  green: { name: 'Verde', css: 'rgba(150, 218, 160, .48)', solid: '#a3dcab' },
+  blue: { name: 'Blu', css: 'rgba(150, 190, 248, .46)', solid: '#a2c3f6' },
+  pink: { name: 'Rosa', css: 'rgba(245, 168, 196, .46)', solid: '#f4b0c8' },
+  purple: { name: 'Viola', css: 'rgba(196, 172, 245, .46)', solid: '#c9b4f4' },
   // The pen's inks, for a line drawn with the pen under the text (not offered as highlighter colours).
   pen_ink: { name: 'Nero', css: 'rgba(27, 31, 42, .25)', solid: '#1b1f2a', pen: true },
-  pen_red: { name: 'Rosso', css: 'rgba(200, 55, 45, .3)', solid: '#c8372d', pen: true },
-  pen_blue: { name: 'Blu', css: 'rgba(47, 79, 209, .3)', solid: '#2f4fd1', pen: true },
-  pen_green: { name: 'Verde', css: 'rgba(31, 138, 76, .3)', solid: '#1f8a4c', pen: true },
-  pen_orange: { name: 'Arancione', css: 'rgba(224, 123, 0, .3)', solid: '#e07b00', pen: true },
+  pen_red: { name: 'Rosso', css: 'rgba(224, 122, 114, .32)', solid: '#e07a72', pen: true },
+  pen_blue: { name: 'Blu', css: 'rgba(107, 143, 214, .32)', solid: '#6b8fd6', pen: true },
+  pen_green: { name: 'Verde', css: 'rgba(95, 174, 132, .32)', solid: '#5fae84', pen: true },
+  pen_orange: { name: 'Arancione', css: 'rgba(234, 160, 90, .32)', solid: '#eaa05a', pen: true },
 };
 /** The highlighter's colours (without the pen's inks). */
 const hlColors = () => Object.entries(COLORS).filter(([, c]) => !c.pen);
@@ -747,16 +748,20 @@ function modal(build) {
     box.querySelectorAll('canvas').forEach((c) => { c.width = c.height = 0; });
   };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
-  // A tap outside closes: a real tap (down and up outside, short, still), never the palm.
-  let out = null;
-  scrim.addEventListener('pointerdown', (e) => { out = e.target === scrim && !Palm.is(e) && !(e.pointerType === 'touch' && !e.isPrimary) ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() } : null; });
+  // A tap outside closes: a finger tap (or a click). A resting palm makes no tap, and a touch
+  // right after the Pencil is taken for the palm.
+  let downOut = null;
+  scrim.addEventListener('pointerdown', (e) => { downOut = e.target === scrim ? { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, wide: Math.max(e.width || 0, e.height || 0) > 90 } : null; });
   scrim.addEventListener('pointerup', (e) => {
-    const o = out; out = null;
-    if (!o || o.id !== e.pointerId || e.target !== scrim || Palm.is(e)) return;
-    if (performance.now() - o.t > 500 || Math.hypot(e.clientX - o.x, e.clientY - o.y) > 12) return;
+    const d = downOut; downOut = null;
+    if (!d || d.id !== e.pointerId || e.target !== scrim || d.wide) return;
+    if (e.pointerType === 'touch' && performance.now() - Palm.penT < 600) return;
+    if (performance.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 15) return;
     close();
   });
-  scrim.addEventListener('pointercancel', () => { out = null; });
+  scrim.addEventListener('pointercancel', () => { downOut = null; });
+  // Fallback when the system turned the tap into a click only.
+  scrim.addEventListener('click', (e) => { if (e.target === scrim && performance.now() - Palm.penT > 600) close(); });
   document.addEventListener('keydown', onKey);
   build(box, close);
   if (!closed) document.body.append(scrim);
@@ -2353,7 +2358,7 @@ async function FlowEngine(book, blob, pane) {
 // Pages are 1000 × 1414 units (A4). Strokes: {t:'pen'|'hl', c:colorKey, w:width, p:[x,y,pressure%,...]}.
 // Items: {id, kind:'text'|'link', text, url, x, y, w} positioned in the same units.
 const PW = 1000, PH = 1414;
-const PEN_COLORS = { ink: null, blue: '#2f4fd1', red: '#c8372d', green: '#1f8a4c', orange: '#e07b00' };
+const PEN_COLORS = { ink: null, blue: '#6b8fd6', red: '#e07a72', green: '#5fae84', orange: '#eaa05a' }; // pastel
 const SIZES = { s: 2, m: 3.5, l: 6 };
 /** Symbols and quote marks share one soft pastel red. */
 let SYM_COLOR = '#e5776f';
@@ -4140,10 +4145,28 @@ function scribbleScreen(pts, wPx = 0, self = null) {
     if (!n || notes.some((x) => x.id === n.id)) continue;
     notes.push(JSON.parse(JSON.stringify(n)));
   }
+  // Highlights and underlines it runs over (as the eraser: not those with a written note).
+  let kept = 0;
+  const noteAt = S.engine?.noteAt || ((cx, cy) => { const m = document.elementsFromPoint(cx, cy).find((n) => n.matches?.('mark[data-note]')); return m ? Store.get(m.dataset.note) : null; });
+  if (S.engine) {
+    const seen = new Set();
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1], [bx, by] = pts[i], k = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 6));
+      for (let j = 0; j < k; j++) {
+        const n = noteAt(ax + (bx - ax) * j / k, ay + (by - ay) * j / k);
+        if (!n || !n.quote || seen.has(n.id)) continue;
+        seen.add(n.id);
+        if (n.comment || n.sketch?.length) { kept++; continue; }
+        notes.push(JSON.parse(JSON.stringify(n)));
+        S.engine.removeHighlight?.(n.id);
+      }
+    }
+  }
+  if (kept) toast('Una sottolineatura ha una nota scritta: aprila per eliminarla.');
   for (const n of notes) Store.remove(n.id);
   if (!inks.length && !notes.length) return false;
   Read.undo.push({ kind: 'erase', inks, notes });
-  if (notes.length) toast(notes.length > 1 ? `${notes.length} simboli cancellati (tocco con due dita per annullare)` : 'Simbolo cancellato (tocco con due dita per annullare)');
+  if (notes.length && !kept) toast(`${notes.length > 1 ? notes.length + ' segni cancellati' : 'Cancellato'} (tocco con due dita per annullare)`);
   return true;
 }
 /** The strokes of an ink a zig-zag path (units, x/y/pressure triples) scribbles over, or null. */
