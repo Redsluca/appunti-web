@@ -267,6 +267,11 @@ blockquote.cloze { line-height: 1.9; }
 }
 .symbol svg { width: var(--sw, 100%); height: var(--sh, 100%); display: block; margin: auto; overflow: visible; pointer-events: none; }
 .symbol { display: grid; place-items: center; z-index: 4; }
+/* The Pencil held over something you can tap: it grows a little. */
+.symbol, .cv-card, .para-sym { transition: transform .15s ease, box-shadow .15s ease; }
+.symbol.pen-hover, .para-sym.pen-hover { transform: scale(1.22); }
+.cv-card.pen-hover { transform: scale(1.04); box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+mark.pen-hover { filter: saturate(1.6) brightness(.95); box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 18%, transparent); border-radius: 3px; transition: filter .15s ease; }
 .symbol:hover, .symbol:focus-visible { background: color-mix(in srgb, var(--accent) 12%, transparent); outline: none; }
 .modal.wide-modal { width: min(920px, calc(100vw - 24px)); }
 .modal textarea { box-sizing: border-box; }
@@ -5518,6 +5523,41 @@ Rispondi solo con un oggetto JSON con queste chiavi:
   window.addEventListener('pointerdown', (e) => { HoverScribble.reset(); show(e); }, { capture: true, passive: true });
   window.addEventListener('pointerup', (e) => { if (e.pointerType === 'pen' && Read.tool !== 'eraser') hide(); }, true);
   window.addEventListener('pointerleave', hide, true);
+})();
+
+// ---- Pencil hovering on something you can tap ----
+// Held over a symbol, a highlight, an underline or a quote for half a second, it grows a
+// little, so you see it opens with a tap.
+(() => {
+  let id = null, timer = 0, lit = [];
+  const off = () => { for (const n of lit) n.classList.remove('pen-hover'); lit = []; };
+  const targetAt = (x, y) => {
+    const t = document.elementsFromPoint(x, y).find((n) => n.matches?.('.symbol[data-id], mark[data-note], .cv-card, .para-sym'));
+    if (t) return t.matches('mark') ? 'm:' + t.dataset.note : t.matches('.symbol') ? 's:' + t.dataset.id : t;
+    const sq = typeof sideQuoteAt === 'function' && S.view === 'reader' ? sideQuoteAt(x, y) : null;
+    return sq?.id ? 'm:' + sq.id : null;
+  };
+  const light = (k) => {
+    off();
+    if (typeof k !== 'string') lit = [k];
+    else if (k[0] === 'm') lit = [...document.querySelectorAll(`mark[data-note="${CSS.escape(k.slice(2))}"]`)];
+    else lit = [...document.querySelectorAll(`.symbol[data-id="${CSS.escape(k.slice(2))}"]`)];
+    for (const n of lit) n.classList.add('pen-hover');
+  };
+  let lastCheck = 0;
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'pen') return;
+    if (e.buttons) { clearTimeout(timer); id = null; off(); return; }
+    const now = performance.now();
+    if (now - lastCheck < 60) return; lastCheck = now;
+    const k = targetAt(e.clientX, e.clientY);
+    if (k === id) return;
+    id = k; clearTimeout(timer); off();
+    if (k) timer = setTimeout(() => { if (id === k) light(k); }, 500);
+  }, { capture: true, passive: true });
+  const reset = () => { clearTimeout(timer); id = null; off(); };
+  window.addEventListener('pointerdown', reset, { capture: true, passive: true });
+  window.addEventListener('pointerleave', reset, true);
 })();
 // ---------- Infinite canvas ("Tela") ----------
 // One per book. The Pencil draws, a finger pans, two fingers zoom (mouse: wheel
