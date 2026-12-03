@@ -173,7 +173,7 @@ mark.hl.wd { background: transparent; color: var(--word, #2f5fd0); text-decorati
 
 /* PDF */
 .pdf-pages { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 16px 12px 80px; width: max-content; min-width: 100%; box-sizing: border-box; }
-.zoom-badge { position: absolute; top: 12px; right: 16px; z-index: 5; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--sheet); color: var(--ink); font: inherit; font-size: 13px; box-shadow: 0 2px 8px rgba(0,0,0,.12); cursor: pointer; }
+.zoom-badge { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 7; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--sheet); color: var(--ink); font: inherit; font-size: 13px; box-shadow: 0 2px 8px rgba(0,0,0,.12); cursor: pointer; }
 .pdf-page { position: relative; background: #fff; box-shadow: var(--page-shadow); }
 .pdf-page canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pdf-page .hl-layer { position: absolute; inset: 0; z-index: 1; pointer-events: none; mix-blend-mode: multiply; }
@@ -329,7 +329,11 @@ body.reading .page-badge, body.reading .zoom-badge, body.reading .read-tools { t
 body.reading .pane:has(.chapbar) .read-tools { top: 50%; max-height: calc(100% - 16px); }
 body.immersive .app > .bar { transform: translateY(-100%); opacity: 0; pointer-events: none; }
 body.immersive .pane > .chapbar { transform: translateY(100%); opacity: 0; pointer-events: none; }
-body.immersive .page-badge, body.immersive .zoom-badge, body.immersive .read-tools { opacity: 0; pointer-events: none; }
+body.immersive .page-badge, body.immersive .read-tools { opacity: 0; pointer-events: none; }
+/* The zoom stays reachable with the bars hidden: a tap goes back to 100%. */
+body.immersive .zoom-badge { opacity: .75; }
+.epub-pages { pointer-events: none; left: 50%; right: auto; transform: translateX(-50%); white-space: nowrap; }
+body.immersive .epub-pages { opacity: .7; }
 body.reading .flow { padding-top: 60px; }
 /* The side panel starts below the floating top bar (beside the page, not under it) */
 body.reading .reader > .side { padding-top: 53px; }
@@ -626,7 +630,15 @@ const COLORS = {
   blue: { name: 'Blu', css: 'rgba(100, 165, 255, .40)', solid: '#64a5ff' },
   pink: { name: 'Rosa', css: 'rgba(255, 125, 170, .40)', solid: '#ff7daa' },
   purple: { name: 'Viola', css: 'rgba(178, 135, 255, .40)', solid: '#b287ff' },
+  // The pen's inks, for a line drawn with the pen under the text (not offered as highlighter colours).
+  pen_ink: { name: 'Nero', css: 'rgba(27, 31, 42, .25)', solid: '#1b1f2a', pen: true },
+  pen_red: { name: 'Rosso', css: 'rgba(200, 55, 45, .3)', solid: '#c8372d', pen: true },
+  pen_blue: { name: 'Blu', css: 'rgba(47, 79, 209, .3)', solid: '#2f4fd1', pen: true },
+  pen_green: { name: 'Verde', css: 'rgba(31, 138, 76, .3)', solid: '#1f8a4c', pen: true },
+  pen_orange: { name: 'Arancione', css: 'rgba(224, 123, 0, .3)', solid: '#e07b00', pen: true },
 };
+/** The highlighter's colours (without the pen's inks). */
+const hlColors = () => Object.entries(COLORS).filter(([, c]) => !c.pen);
 
 let toastTimer;
 function toast(msg) {
@@ -1095,7 +1107,9 @@ async function openEPUB(blob) {
       for (const a of xmlLocal(tocNav, 'a')) {
         const href = a.getAttribute('href');
         const label = a.textContent.replace(/\s+/g, ' ').trim();
-        if (href && label) { const p = resolvePath(href, dirOf(nav.path)); if (!toc.has(p)) toc.set(p, label); }
+        // How deep in the contents this entry is (0 = a chapter, more = its sections).
+        let depth = -1; for (let n = a.parentNode; n && n !== tocNav; n = n.parentNode) if (n.localName === 'ol' || n.localName === 'ul') depth++;
+        if (href && label) { const p = resolvePath(href, dirOf(nav.path)); if (!toc.has(p)) toc.set(p, { label, depth: Math.max(0, depth) }); }
       }
     }
   }
@@ -1108,7 +1122,8 @@ async function openEPUB(blob) {
         for (const np of xmlLocal(d, 'navPoint')) {
           const label = [...np.children].find((c) => c.localName === 'navLabel')?.textContent.replace(/\s+/g, ' ').trim();
           const src = [...np.children].find((c) => c.localName === 'content')?.getAttribute('src');
-          if (label && src) { const p = resolvePath(src, dirOf(ncx.path)); if (!toc.has(p)) toc.set(p, label); }
+          let depth = 0; for (let n = np.parentNode; n; n = n.parentNode) if (n.localName === 'navPoint') depth++;
+          if (label && src) { const p = resolvePath(src, dirOf(ncx.path)); if (!toc.has(p)) toc.set(p, { label, depth }); }
         }
       }
     }
@@ -1133,7 +1148,8 @@ async function openEPUB(blob) {
     return url;
   };
 
-  const chapters = spine.map((path, i) => ({ path, title: toc.get(path) || `Sezione ${i + 1}` }));
+  const chapters = spine.map((path, i) => ({ path, title: toc.get(path)?.label || `Sezione ${i + 1}`, depth: toc.get(path)?.depth ?? null }));
+  groupChapters(chapters);
   if (!chapters.length) throw new Error('Il libro non contiene capitoli leggibili.');
   return {
     title, author, chapters,
@@ -1147,10 +1163,41 @@ async function openEPUB(blob) {
   };
 }
 
+/** The book's files are often split finer than its chapters (each section, each page of the
+ *  front matter): group them into the chapters of the contents. c.group = index of the file
+ *  that starts its chapter, c.gtitle = the chapter's title. Reading still goes file by file. */
+const FRONT = /^(cover|copertina|title( page)?|frontespizio|half[- ]title|copyright|colophon|dedica|dedication|epigra(ph|fe)|contents|table of contents|indice|sommario|also by|praise|elogi|about (the )?(author|publisher)|l'autore|ringraziamenti|acknowledg|nota|note dell'editore|sezione \d+)/i;
+function groupChapters(ch) {
+  const hasToc = ch.some((c) => c.depth != null);
+  // Usually the contents' top entries are the chapters; when they are only a few parts
+  // ("Parte prima", "Parte seconda") the chapters are one level down.
+  const at = (d) => ch.filter((c) => c.depth === d && !FRONT.test(c.title)).length;
+  const level = at(0) < 4 && at(1) > at(0) ? 1 : 0;
+  let start = 0, inFront = true;
+  ch.forEach((c, i) => {
+    if (!hasToc) { c.group = i; return; }
+    const front = c.depth == null || FRONT.test(c.title);
+    if (i === 0) { c.group = 0; inFront = front; return; }
+    // Front matter (cover, title page, copyright…) before the first real chapter is one "Inizio".
+    if (inFront && front) { c.group = 0; return; }
+    inFront = false;
+    // A new chapter starts at each top entry of the contents; sections and untitled files join it.
+    if (c.depth != null && c.depth <= level) start = i;
+    c.group = start;
+  });
+  let last = '';
+  ch.forEach((c, i) => {
+    const g = ch[c.group];
+    c.gtitle = c.group === 0 && ch[1]?.group === 0 && FRONT.test(g.title) ? 'Inizio' : g.title;
+    if (c.depth == null && c.group !== i) c.title = last || c.gtitle; else last = c.title;
+  });
+  return ch;
+}
 /** Turns a chapter's (X)HTML into safe DOM for the reader. */
 async function sanitizeChapter(text, baseDir, resource, chapters) {
   let doc = new DOMParser().parseFromString(text, 'application/xhtml+xml');
-  if (doc.getElementsByTagName('parsererror').length) doc = new DOMParser().parseFromString(text, 'text/html');
+  // Clean XML without the XHTML namespace (MOBI) parses, but its tags aren't HTML: read it as HTML.
+  if (doc.getElementsByTagName('parsererror').length || doc.documentElement?.namespaceURI !== 'http://www.w3.org/1999/xhtml') doc = new DOMParser().parseFromString(text, 'text/html');
   const body = doc.body || doc.getElementsByTagName('body')[0] || doc.documentElement;
   const frag = document.createElement('div');
   for (const n of [...body.childNodes]) frag.append(document.importNode(n, true));
@@ -1780,7 +1827,10 @@ async function FlowEngine(book, blob, pane) {
   const cleanup = [() => aro.disconnect()];
   aro.observe(article);
   const select = el('select', { 'aria-label': 'Capitolo', id: 'chapter' });
-  src.chapters.forEach((c, i) => select.append(el('option', { value: String(i), text: c.title })));
+  // The chapters of the contents (a chapter can span several files of the book).
+  const groupOf = (i) => src.chapters[i]?.group ?? i;
+  const groups = src.chapters.map((c, i) => i).filter((i) => groupOf(i) === i);
+  groups.forEach((i) => select.append(el('option', { value: String(i), text: src.chapters[i].gtitle || src.chapters[i].title })));
   const prev = ibtn('back', 'Capitolo precedente', () => show(index - 1));
   const next = ibtn('next', 'Capitolo successivo', () => show(index + 1));
   scroller.onSwipe = (d) => {
@@ -1795,19 +1845,32 @@ async function FlowEngine(book, blob, pane) {
     box.classList.add('nav-modal', 'wide-modal');
     const marks = pageMarks(book.id);
     const grid = el('div', { class: 'page-grid chap-grid' });
-    src.chapters.forEach((c, i) => {
-      const m = marks.get(i);
+    groups.forEach((i, gi) => {
+      const c = { title: src.chapters[i].gtitle || src.chapters[i].title };
+      // Notes and ink of all the chapter's files.
+      let m = null;
+      src.chapters.forEach((x, j) => { const mm = groupOf(j) === i && marks.get(j); if (mm) { m ||= { notes: 0, ink: false }; m.notes += mm.notes || 0; m.ink ||= !!mm.ink; } });
       const tags = el('div', { class: 'pg-marks' });
       if (m?.notes) tags.append(el('span', { class: 'pg-mark note', title: 'Note', text: String(m.notes) }));
       if (m?.ink) tags.append(el('span', { class: 'pg-mark ink', title: 'Scritto a mano', html: icon('pen') }));
-      grid.append(el('button', { type: 'button', class: 'pg-tile' + (i === index ? ' here' : '') + (m ? ' marked' : ''), 'aria-label': (c.title || `Sezione ${i + 1}`) + (m ? ', con appunti' : ''), onclick: () => { close(); show(i); } },
-        el('div', { class: 'chap-card' }, el('span', { class: 'chap-n', text: String(i + 1) }), el('span', { class: 'chap-t', text: c.title || `Sezione ${i + 1}` })), tags));
+      grid.append(el('button', { type: 'button', class: 'pg-tile' + (i === groupOf(index) ? ' here' : '') + (m ? ' marked' : ''), 'aria-label': (c.title || `Sezione ${i + 1}`) + (m ? ', con appunti' : ''), onclick: () => { close(); show(i); } },
+        el('div', { class: 'chap-card' }, el('span', { class: 'chap-n', text: String(gi + 1) }), el('span', { class: 'chap-t', text: c.title || `Sezione ${i + 1}` })), tags));
     });
     box.append(el('h3', { text: 'Capitoli' }), grid, el('div', { class: 'foot' }, el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Chiudi')));
     requestAnimationFrame(() => grid.querySelector('.here')?.scrollIntoView({ block: 'center' }));
   }));
   const pageMask = el('div', { class: 'page-mask', hidden: true });
-  pane.replaceChildren(scroller, pageMask, el('nav', { class: 'chapbar' }, prev, gridBtn, select, ovBtn, next));
+  // Reading by pages: where you are in the chapter ("3 / 12"), and the chapter's end.
+  const pageNo = el('div', { class: 'page-badge epub-pages', hidden: true, 'aria-live': 'polite' });
+  const syncPageNo = () => {
+    if (!scroller.paged) { pageNo.hidden = true; return; }
+    const h = Math.max(1, scroller.clientHeight - 24), total = Math.max(1, Math.ceil((article.scrollHeight + 40) / h));
+    const at = Math.min(total, Math.floor((scroller.scrollTop + 4) / h) + 1);
+    const end = article.getBoundingClientRect().bottom <= scroller.getBoundingClientRect().bottom + 2;
+    pageNo.hidden = false; pageNo.textContent = end ? `Fine del capitolo · tieni premuto sul bordo per il successivo` : `${at} / ${total}`;
+  };
+  scroller.addEventListener('scroll', debounce(syncPageNo, 80), { passive: true });
+  pane.replaceChildren(scroller, pageMask, pageNo, el('nav', { class: 'chapbar' }, prev, gridBtn, select, ovBtn, next));
 
   // ---- Reading by pages ----
   // Same layout as scrolling (so ink, symbols and notes stay exactly where they are):
@@ -1860,14 +1923,14 @@ async function FlowEngine(book, blob, pane) {
       if (pageStack.length && pageStack[pageStack.length - 1] < top) scroller.scrollTop = pageStack.pop();
       else { pageStack = []; scroller.scrollTop = Math.max(0, top - h + 24); if (scroller.scrollTop > 0) alignTop(); }
     }
-    fitMask(); flash();
+    fitMask(); flash(); syncPageNo();
   };
   const setPaged = () => {
     scroller.paged = !!Read.paged;
     scroller.classList.toggle('paged', scroller.paged);
     pageStack = [];
     if (scroller.paged) alignTop();
-    fitMask();
+    fitMask(); syncPageNo();
   };
   const sro = new ResizeObserver(debounce(() => { if (scroller.paged) { alignTop(); fitMask(); } }, 150));
   sro.observe(scroller); cleanup.push(() => sro.disconnect());
@@ -1943,7 +2006,7 @@ async function FlowEngine(book, blob, pane) {
         if (!inks.has(i)) inks.set(i, makeInk(book, i, { anchor: () => article }));
         ink = inks.get(i);
         ink.attach(article);
-        select.value = String(i);
+        select.value = String(groupOf(i));
         prev.disabled = i === 0; next.disabled = i === src.chapters.length - 1;
         applyHighlights();
         decorateParas();
@@ -1964,6 +2027,7 @@ async function FlowEngine(book, blob, pane) {
         if (t) t.scrollIntoView({ block: 'start' });
       }
       if (scroller.paged) { pageStack = []; if (note || frag) alignTop(); fitMask(); flash(); }
+      syncPageNo();
     });
     return loading;
   }
@@ -3269,9 +3333,10 @@ function sketchPad(d, box, opts = {}) {
   };
   const syncTools = () => {
     tools.replaceChildren(
-      ibtn('pen', 'Penna', () => { tool = 'pen'; syncTools(); }, { cls: tool === 'pen' ? 'on' : '' }),
-      ibtn('eraser', 'Gomma', () => { tool = 'eraser'; syncTools(); }, { cls: tool === 'eraser' ? 'on' : '' }),
-      ...Object.keys(PEN_COLORS).map((k) => el('button', { type: 'button', class: 'swatch' + (color === k && tool === 'pen' ? ' on' : ''), 'aria-label': `Colore ${k}`, style: { background: Notebook.colorOf(k) }, onclick: () => { color = k; tool = 'pen'; syncTools(); } })),
+      ibtn('tPen', 'Penna', () => { tool = 'pen'; syncTools(); }, { cls: tool === 'pen' ? 'on' : '' }),
+      ibtn('tPencil', 'Matita', () => { tool = 'pencil'; syncTools(); }, { cls: tool === 'pencil' ? 'on' : '' }),
+      ibtn('tEraser', 'Gomma', () => { tool = 'eraser'; syncTools(); }, { cls: tool === 'eraser' ? 'on' : '' }),
+      ...Object.keys(PEN_COLORS).map((k) => el('button', { type: 'button', class: 'swatch' + (color === k && tool !== 'eraser' ? ' on' : ''), 'aria-label': `Colore ${k}`, style: { background: Notebook.colorOf(k) }, onclick: () => { color = k; if (tool === 'eraser') tool = 'pen'; syncTools(); } })),
       ibtn('undo', 'Annulla (tocco con due dita)', doUndo),
       ibtn('redo', 'Ripeti (tocco con tre dita)', doRedo),
     );
@@ -3295,7 +3360,8 @@ function sketchPad(d, box, opts = {}) {
     undo.push(JSON.stringify(d.sketch)); redo.length = 0;
     const [x, y] = toU(e);
     if (tool === 'eraser') { erasing = true; lastE = null; eraseAt(x, y); return; }
-    cur = { t: 'pen', c: color, w: 4, p: [Math.round(x), Math.round(y), pressure(e)] };
+    cur = { t: 'pen', c: color, w: tool === 'pencil' ? 3.4 : 4, p: [Math.round(x), Math.round(y), pressure(e)] };
+    if (tool === 'pencil') cur.m = 'pc';
     d.sketch.push(cur); redraw();
   });
   surf.addEventListener('pointermove', (e) => {
@@ -3672,7 +3738,8 @@ function makeInk(book, pos, opt = {}) {
     removeMany(list) { strokes = strokes.filter((s) => !list.includes(s)); draw(); changed(); },
     begin(s) { strokes.push(s); const p = pathFor(s); svg.append(p); return p; },
     update(path, s) { setPath(path, s); },
-    commit() { layoutSig = ''; reanchor(); changed(); },
+    // A finished stroke is saved at once (closing or reloading right after must not lose it).
+    commit() { layoutSig = ''; reanchor(); changed(); if (!Read.penDown) save.flush(); },
     remove(s) { const i = strokes.indexOf(s); if (i >= 0) { strokes.splice(i, 1); draw(); changed(); } },
     restore(list) { strokes.push(...list); draw(); changed(); },
     eraseAt(x, y, r, prev) {
@@ -3772,7 +3839,7 @@ function penUnderline(ink, s) {
   const word = !/\s/.test(text);
   const ctx = contextOf(range);
   S.engine.cacheSelection(range);
-  const n = highlightSelection(word ? 'blue' : (Read.color || 'yellow'), false, word ? 'w' : 'u', true);
+  const n = highlightSelection(word ? 'blue' : (COLORS['pen_' + Read.pen] ? 'pen_' + Read.pen : 'pen_red'), false, word ? 'w' : 'u', true);
   if (!n) return false;
   if (word) { n.ctx = ctx.trim(); Store.put(n); }
   ink.remove(s);
@@ -4095,7 +4162,7 @@ function pencilPalette(x, y) {
   const hlTool = Read.tool === 'hl' || Read.tool === 'ul';
   const inkTool = Read.tool === 'pen' || Read.tool === 'pencil' ? Read.tool : 'pen';
   const names = { ink: 'Nero', blue: 'Blu', red: 'Rosso', green: 'Verde', orange: 'Arancione' };
-  const sw = hlTool ? Object.entries(COLORS).map(([k, c]) => [k, c.solid, c.name, () => applyTool({ color: k }), Read.color === k])
+  const sw = hlTool ? hlColors().map(([k, c]) => [k, c.solid, c.name, () => applyTool({ color: k }), Read.color === k])
     : Object.keys(PEN_COLORS).map((k) => [k, Notebook.colorOf(k), names[k] || k, () => applyTool({ tool: inkTool, pen: k }), Read.pen === k]);
   const cs = 26; // degrees between colours, centred on the top
   sw.forEach(([k, c, label, go, on], i) => pal.append(at(el('button', { type: 'button', class: 'pp-color' + (on ? ' on' : ''), title: label, 'aria-label': label, style: { background: c }, onclick: () => { go(); close(); } }), R2, -((sw.length - 1) * cs) / 2 + i * cs)));
@@ -4488,9 +4555,15 @@ function bindReaderPen(scroller, api) {
     if (t?.closest?.('a, mark, button, .para-sym, .symbol, input, textarea, select')) return;
     if (api.noteAt?.(e.clientX, e.clientY)) return;
     const r = scroller.getBoundingClientRect(), zone = edgeZone(r);
-    const d = e.clientX - r.left < zone ? -1 : r.right - e.clientX < zone ? 1 : 0;
+    // The tool bar may sit on the edge: the strip starts beside it, not under it.
+    let L = r.left, R = r.right;
+    const bar = document.body.classList.contains('immersive') ? null : document.querySelector('.pane .read-tools')?.getBoundingClientRect();
+    if (bar && e.clientY >= bar.top && e.clientY <= bar.bottom) { if (bar.left < r.left + zone) L = Math.max(L, bar.right); if (bar.right > r.right - zone) R = Math.min(R, bar.left); }
+    const d = e.clientX - L < zone ? -1 : R - e.clientX < zone ? 1 : 0;
     if (!d) { Chrome.toggle(); return; }
-    if (scroller.paged && scroller.pageTurn) scroller.pageTurn(d); else scroller.onSwipe?.(d);
+    if (scroller.paged && scroller.pageTurn) scroller.pageTurn(d);
+    // Scrolling: a tap on the edge moves a screen, never a whole chapter (that was easy to do by mistake).
+    else scroller.scrollBy({ top: d * (scroller.clientHeight - 60), behavior: 'smooth' });
   };
   // Hold the Pencil still on the page for a moment: the tools open right under its tip
   // (web pages can't read the Pencil Pro squeeze, this is the closest thing).
@@ -4763,7 +4836,7 @@ function readerToolbar(opts = {}) {
         const names = { ink: 'Nero', blue: 'Blu', red: 'Rosso', green: 'Verde', orange: 'Arancione' };
         rows.push(el('div', { class: 'fly-row' }, ...Object.keys(PEN_COLORS).map((k) => el('button', { type: 'button', class: 'swatch' + (Read.pen === k ? ' on' : ''), title: names[k] || k, 'aria-label': names[k] || k, style: { background: Notebook.colorOf(k) }, onclick: () => { Read.pen = k; save(); sync(); openFly(); } }))), sizeRow());
       } else if (Read.tool === 'hl' || Read.tool === 'ul') {
-        rows.push(el('div', { class: 'fly-row' }, ...Object.entries(COLORS).map(([k, c]) => el('button', { type: 'button', class: 'swatch' + (Read.color === k ? ' on' : ''), title: c.name, 'aria-label': c.name, style: { background: c.solid }, onclick: () => { Read.color = k; save(); sync(); openFly(); } }))));
+        rows.push(el('div', { class: 'fly-row' }, ...hlColors().map(([k, c]) => el('button', { type: 'button', class: 'swatch' + (Read.color === k ? ' on' : ''), title: c.name, 'aria-label': c.name, style: { background: c.solid }, onclick: () => { Read.color = k; save(); sync(); openFly(); } }))));
         if (opts.canvas && Read.tool === 'hl') rows.push(sizeRow());
       } else if (Read.tool === 'eraser') {
         const opt = (whole, name, label) => el('button', { type: 'button', class: 'btn' + (!!Read.eraseWhole === whole ? ' on' : ''), title: label, 'aria-label': label, 'aria-pressed': String(!!Read.eraseWhole === whole), onclick: () => { Read.eraseWhole = whole; save(); sync(); openFly(); } }, el('span', { html: icon(name) }), el('span', { class: 'fly-label', text: label }));
@@ -6021,6 +6094,7 @@ async function fileId(buf) {
 async function openBook(id, then) {
   const book = Store.get(id);
   if (!book) return;
+  document.querySelectorAll('.toast').forEach((t) => t.remove()); // "Aggiunto: …" doesn't stay over the book
   let blob = await Store.getFile(id);
   if (!blob && book.blobs?.length) blob = await fetchOnline(book);
   if (blob && !book.blobs?.length) blob.arrayBuffer().then((buf) => keepOnline(id, buf));
@@ -6215,7 +6289,7 @@ document.addEventListener('selectionchange', () => {
 function showSelPill(r) {
   hideSelPill();
   selPill = el('div', { class: 'selpill', role: 'toolbar', 'aria-label': 'Evidenzia selezione' });
-  for (const [key, c] of Object.entries(COLORS)) {
+  for (const [key, c] of hlColors()) {
     const d = el('button', { class: 'dot', type: 'button', title: `Evidenzia in ${c.name.toLowerCase()}`, 'aria-label': `Evidenzia in ${c.name.toLowerCase()}`, style: { background: c.solid } });
     d.addEventListener('pointerdown', (e) => { e.preventDefault(); highlightSelection(key, false); });
     selPill.append(d);
@@ -6485,7 +6559,7 @@ function noteEditor(d) {
     requestAnimationFrame(pad.redraw);
     if (d.quote && d.style !== 'side') {
       const sw = el('div', { class: 'row', role: 'radiogroup', 'aria-label': 'Colore' });
-      for (const [k, c] of Object.entries(COLORS)) {
+      for (const [k, c] of hlColors()) {
         const b = el('button', { type: 'button', class: 'swatch' + (d.color === k ? ' on' : ''), style: { background: c.solid }, title: c.name, 'aria-label': c.name, onclick: () => {
           d.color = k; sw.querySelectorAll('.swatch').forEach((x) => x.classList.remove('on')); b.classList.add('on');
           quote.style.setProperty('--qc', c.solid);
