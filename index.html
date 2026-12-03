@@ -7293,13 +7293,27 @@ function dictCtl(render, pk) {
   } });
   return el('div', { class: 'segs' }, b);
 }
-/** Save what is pending, then load the app again (its newest version). */
-function reloadApp() {
+/** Save what is pending, then load the newest version of the app. The published copy is
+ *  fetched directly, bypassing caches (GitHub keeps it up to five minutes), and loaded in place. */
+const APP_SRC = 'https://raw.githubusercontent.com/Redsluca/appunti-web/main/index.html';
+async function reloadApp() {
   try { saveAll(); } catch {}
-  toast('Ricarico…');
-  setTimeout(() => location.reload(), 600);
+  toast('Cerco l\'ultima versione…');
+  let html = null;
+  try {
+    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 6000);
+    const res = await fetch(APP_SRC + '?t=' + Date.now(), { cache: 'no-store', signal: ctl.signal });
+    if (res.ok) html = await res.text();
+  } catch {}
+  const v = +(html?.match(/const APP_VERSION = (\d+)/)?.[1] || 0);
+  await new Promise((r) => setTimeout(r, 500)); // let the saves land
+  if (html && v === APP_VERSION) { toast('Hai già l\'ultima versione (' + v + ')'); return; }
+  if (html && v > APP_VERSION) toast('Carico la versione ' + v + '…');
+  // Loaded from the published copy: open it again with a fresh address, so no cache answers.
+  if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
+  else location.reload();
 }
-const APP_VERSION = 84;
+const APP_VERSION = 85;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
