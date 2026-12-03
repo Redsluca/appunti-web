@@ -140,6 +140,10 @@ mark.hl.wd { background: transparent; color: var(--word, #2f5fd0); text-decorati
 .word-row .q { font-family: var(--font-read); font-size: 16px; line-height: 1.45; }
 .word-row .src { font-size: 12px; color: var(--muted); }
 .hold-ring { position: fixed; z-index: 90; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 2px solid var(--accent); border-radius: 50%; pointer-events: none; animation: holdring .25s ease-out; }
+.chap-hold { position: fixed; z-index: 90; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(var(--accent) var(--p, 0%), transparent 0); -webkit-mask: radial-gradient(circle, transparent 17px, #000 18px); mask: radial-gradient(circle, transparent 17px, #000 18px); animation: chaphold 2.6s linear forwards; }
+@property --p { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+@keyframes chaphold { to { --p: 100%; } }
 .hold-ring.erase-flash { border-color: var(--danger, #c8372d); }
 @keyframes holdring { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
@@ -244,6 +248,10 @@ mark.hl.ul { background: transparent; text-decoration: underline; text-decoratio
   background: var(--sheet); box-shadow: 0 4px 18px rgba(0,0,0,.18);
   max-height: calc(100% - 16px); overflow-y: auto; scrollbar-width: none; -webkit-user-select: none; user-select: none;
 }
+.read-tools .grip { min-height: 22px !important; height: 22px; cursor: grab; touch-action: none; opacity: .5; }
+.read-tools .grip svg { width: 16px; height: 16px; }
+.read-tools.dragging { box-shadow: 0 10px 30px rgba(0,0,0,.28); opacity: .92; }
+.read-tools .tool svg { width: 24px; height: 24px; }
 .read-tools.right { left: auto; right: max(8px, env(safe-area-inset-right, 0px)); }
 .pane:has(.chapbar) .read-tools { top: calc(50% - 30px); max-height: calc(100% - 80px); }
 .cv-view .read-tools { top: calc(50% + 26px); max-height: calc(100% - 70px); }
@@ -337,8 +345,9 @@ body.probing .bar, body.probing .chapbar, body.probing .page-mask, body.probing 
 body.immersive.tools-peek .read-tools { opacity: 1; pointer-events: auto; }
 .pen-palette { position: fixed; z-index: 95; width: 0; height: 0; animation: pp-in .14s ease-out; }
 .pen-palette.out { opacity: 0; transition: opacity .12s; }
-.pen-palette::before { content: ""; position: absolute; left: -132px; top: -132px; width: 264px; height: 264px; border-radius: 50%; background: color-mix(in srgb, var(--sheet) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 10px 36px rgba(0,0,0,.22); }
+.pen-palette::before { content: ""; position: absolute; left: -128px; top: -128px; width: 256px; height: 256px; border-radius: 50%; background: color-mix(in srgb, var(--sheet) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 10px 36px rgba(0,0,0,.22); }
 .pen-palette > * { position: absolute; transform: translate(-50%, -50%); }
+.pp-ring { width: 152px; height: 152px; border-radius: 50%; border: 1px solid var(--line); pointer-events: none; }
 .pp-tool { width: 44px; height: 44px; border-radius: 50%; border: 0; background: transparent; color: var(--ink); display: grid; place-items: center; cursor: pointer; }
 .pp-tool svg { width: 22px; height: 22px; }
 .pp-tool.on { background: var(--ink); color: var(--sheet); }
@@ -576,6 +585,14 @@ const ICON = {
   share: '<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   pen: '<path d="M4 20l4-1 11-11-3-3L5 16z"/>',
+  // Writing tools, drawn as the real objects (minimal, like Concepts' tool bar).
+  tPen: '<path d="M17.5 3.5l3 3L9 18l-4.2 1.2L6 15z"/><path d="M15 6l3 3"/><circle cx="4.3" cy="19.7" r="1.1" fill="currentColor" stroke="none"/>',
+  tPencil: '<path d="M16 4l4 4L9.5 18.5 5 19l.5-4.5z"/><path d="M13.5 6.5l4 4"/><path d="M5.5 14.5l4 4" opacity=".55"/><path d="M5 19l-.8.8" stroke-width="2.6"/>',
+  tMarker: '<path d="M15 3.5l5.5 5.5-7.5 7.5-5.5-5.5z"/><path d="M7.5 11l-1.8 5.3 2 2 5.3-1.8"/><path d="M3 21h8" stroke-width="3.2" opacity=".45"/>',
+  tUnder: '<path d="M5 5h14M5 10h11" opacity=".45"/><path d="M4 14.5h15" stroke-width="2.6"/><path d="M5 19.5h9" opacity=".45"/>',
+  tQuote: '<path d="M8.5 4C6.5 4 6.5 5 6.5 7v2.3c0 1.6-1 2.7-2.5 2.7 1.5 0 2.5 1.1 2.5 2.7V17c0 2 0 3 2 3"/><path d="M11.5 8h8.5M11.5 12h8.5M11.5 16h6" opacity=".5"/>',
+  tEraser: '<path d="M14 3.5l6.5 6.5-8.8 8.8H7.5L3.5 15z"/><path d="M9.2 8.3l6.5 6.5"/><path d="M12 20.5h8" opacity=".45"/>',
+  grip: '<circle cx="9" cy="6" r="1" fill="currentColor"/><circle cx="15" cy="6" r="1" fill="currentColor"/><circle cx="9" cy="12" r="1" fill="currentColor"/><circle cx="15" cy="12" r="1" fill="currentColor"/><circle cx="9" cy="18" r="1" fill="currentColor"/><circle cx="15" cy="18" r="1" fill="currentColor"/>',
   marker: '<path d="M6 20h12"/><path d="M8 16l2-6 6-6 4 4-6 6-6 2z"/>',
   eraser: '<path d="M8 20h12"/><path d="M4 15l9-9 6 6-7 7H8z"/>',
   lasso: '<ellipse cx="12" cy="9" rx="8" ry="5" stroke-dasharray="3 3"/><path d="M8 13c-1 3 0 6 3 7"/>',
@@ -1359,7 +1376,7 @@ async function PdfEngine(book, blob, pane) {
   let cached = null;
 
   let laidMargin = null;
-  let zoom = 1; // pinch zoom: 1 = page fits the width, up to 4
+  let zoom = 1; Read.zoom = 1; // pinch zoom: 1 = page fits the width, up to 4
   function layout() {
     const w = Math.round(Math.max(200, Math.min(scroller.clientWidth - 24 - marginCount() * marginWidth(), 1100)) * zoom);
     if (Math.abs(w - cssWidth) < 2 && laidMargin === marginMode) return false;
@@ -1560,7 +1577,7 @@ async function PdfEngine(book, blob, pane) {
       const p0 = pz; pz = null;
       if (!p0) return;
       if (Math.abs(z - zoom) >= 0.02) {
-        zoom = z < 1.03 ? 1 : z;
+        zoom = z < 1.03 ? 1 : z; Read.zoom = zoom;
         layout();
         zl.textContent = Math.round(zoom * 100) + '%'; zl.hidden = zoom === 1;
       }
@@ -1573,7 +1590,7 @@ async function PdfEngine(book, blob, pane) {
   // Tap the percentage to go back to the page fitting the width.
   const zl = el('button', { class: 'zoom-badge', type: 'button', title: 'Zoom: tocca per tornare al 100%', hidden: true, onclick: () => {
     const fy = (scroller.scrollTop + scroller.clientHeight / 2) / zoom;
-    zoom = 1; layout(); scroller.scrollLeft = 0; scroller.scrollTop = fy - scroller.clientHeight / 2; zl.hidden = true; requestAnimationFrame(renderVisible);
+    zoom = 1; Read.zoom = 1; layout(); scroller.scrollLeft = 0; scroller.scrollTop = fy - scroller.clientHeight / 2; zl.hidden = true; requestAnimationFrame(renderVisible);
   } });
   pane.append(zl);
   const unbindPen = bindReaderPen(scroller, {
@@ -1831,22 +1848,15 @@ async function FlowEngine(book, blob, pane) {
     const sr = scroller.getBoundingClientRect(), top = scroller.scrollTop, h = scroller.clientHeight;
     if (d > 0) {
       const endShown = article.getBoundingClientRect().bottom <= sr.bottom + 2;
-      if (endShown) { if (index + 1 < src.chapters.length) { await show(index + 1); toast(src.chapters[index]?.title || `Sezione ${index + 1}`); } else toast('Fine del libro'); return; }
+      // The chapter changes only with a deliberate hold on the edge (3 seconds), not a tap.
+      if (endShown) { toast(index + 1 < src.chapters.length ? 'Fine del capitolo: tieni premuto 3 secondi sul bordo destro per andare avanti' : 'Fine del libro'); return; }
       const b = pageBottom();
       let nt = top + (b - sr.top);
       if (nt < top + h * 0.3) nt = top + h - 24;
       pageStack.push(top);
       scroller.scrollTop = nt;
     } else {
-      if (top <= 2) {
-        if (index === 0) { toast('Sei all\'inizio del libro'); return; }
-        await show(index - 1);
-        // Land on the last page of the previous chapter.
-        const ab = article.getBoundingClientRect().bottom, sr2 = scroller.getBoundingClientRect();
-        scroller.scrollTop = Math.max(0, scroller.scrollTop + ab - sr2.bottom + 24);
-        alignTop(); pageStack = []; fitMask(); flash();
-        return;
-      }
+      if (top <= 2) { toast(index === 0 ? 'Sei all\'inizio del libro' : 'Inizio del capitolo: tieni premuto 3 secondi sul bordo sinistro per tornare indietro'); return; }
       if (pageStack.length && pageStack[pageStack.length - 1] < top) scroller.scrollTop = pageStack.pop();
       else { pageStack = []; scroller.scrollTop = Math.max(0, top - h + 24); if (scroller.scrollTop > 0) alignTop(); }
     }
@@ -1910,6 +1920,14 @@ async function FlowEngine(book, blob, pane) {
 
   let index = -1;
   let cached = null;
+  // Where you were in each chapter (kept for this book across reloads).
+  const chapPos = (() => {
+    const key = 'appunti-chpos-' + book.id;
+    let o = {}; try { o = JSON.parse(localStorage.getItem(key) || '{}'); } catch {}
+    const save = debounce(() => { try { localStorage.setItem(key, JSON.stringify(o)); } catch {} }, 400);
+    return { get: (i) => o[i] || 0, set: (i, v) => { o[i] = Math.round(v); save(); } };
+  })();
+  scroller.addEventListener('scroll', debounce(() => { if (index >= 0) chapPos.set(index, scroller.scrollTop); }, 300), { passive: true });
   let loading = Promise.resolve();
 
   async function show(i, note, frag) {
@@ -1918,6 +1936,7 @@ async function FlowEngine(book, blob, pane) {
     loading = loading.catch(() => {}).then(async () => {
       if (i !== index) {
         const frag2 = await src.chapterHTML(i);
+        if (index >= 0) chapPos.set(index, scroller.scrollTop);
         ink?.flush(); ink?.detach();
         article.replaceChildren(...frag2.childNodes);
         index = i;
@@ -1929,8 +1948,11 @@ async function FlowEngine(book, blob, pane) {
         applyHighlights();
         decorateParas();
         syncMargin();
-        scroller.scrollTop = 0;
-        if (!note && !frag) showOverview(false); else { ovEl?.remove(); ovEl = null; }
+        // Back in a chapter you already read: the place where you left it, so a chapter
+        // changed by mistake costs nothing.
+        const back = !note && !frag && chapPos.get(i);
+        scroller.scrollTop = back || 0;
+        if (!note && !frag && !back) showOverview(false); else { ovEl?.remove(); ovEl = null; }
         const b = Store.get(book.id);
         if (b && b.lastPos !== i) { b.lastPos = i; Store.put(b, { silent: true }); }
       }
@@ -2016,7 +2038,7 @@ async function FlowEngine(book, blob, pane) {
   }
   // Pinch zooms the page as a picture (like a PDF or Concepts): the lines stay as
   // they are, nothing reflows. Text size stays in the settings menu.
-  let zoom = 1, baseW = 0;
+  let zoom = 1, baseW = 0; Read.zoom = 1;
   const fitBox = () => {
     if (zoom === 1) return;
     zoomBox.style.width = baseW * zoom + 'px';
@@ -2024,12 +2046,12 @@ async function FlowEngine(book, blob, pane) {
   };
   const setZoom = (z) => {
     if (z === 1) {
-      zoom = 1; row.style.width = ''; row.style.transform = ''; row.classList.remove('zoomed');
+      zoom = 1; Read.zoom = 1; row.style.width = ''; row.style.transform = ''; row.classList.remove('zoomed');
       zoomBox.style.width = ''; zoomBox.style.height = ''; zl.hidden = true;
       return;
     }
     if (zoom === 1) baseW = row.offsetWidth;
-    zoom = z;
+    zoom = z; Read.zoom = z;
     row.classList.add('zoomed');
     row.style.width = baseW + 'px'; row.style.transform = `scale(${z})`;
     fitBox();
@@ -2707,6 +2729,8 @@ function strokePath(p, dx = 0, dy = 0) {
   return d;
 }
 
+/** Pressure to width: steady like a fine pen (Concepts-like), light touches only a little thinner. */
+const pressureCurve = (pr) => 0.6 + 0.55 * Math.pow((pr || 50) / 100, 0.8);
 /** Outline of a pen stroke whose width follows the Pencil's pressure (filled, like real ink). */
 function inkGeom(p0, w) {
   // Smooth the line (two light passes over positions and pressure) so small hand
@@ -2723,14 +2747,14 @@ function inkGeom(p0, w) {
   }
   const n = p.length / 3;
   // Pressure curve: light touches stay thin, firm ones fill out smoothly.
-  const curve = (pr) => 0.3 + 0.9 * Math.pow((pr || 50) / 100, 0.75);
+  const curve = pressureCurve;
   // The ends taper a little, like a real pen.
   const taperN = Math.min(6, Math.floor(n / 3));
   const rad = (i) => {
     let r = (w / 2) * curve(p[i * 3 + 2]);
     if (taperN > 0) {
-      if (i < taperN) r *= 0.55 + 0.45 * (i / taperN);
-      if (n - 1 - i < taperN) r *= 0.55 + 0.45 * ((n - 1 - i) / taperN);
+      if (i < taperN) r *= 0.7 + 0.3 * (i / taperN);
+      if (n - 1 - i < taperN) r *= 0.7 + 0.3 * ((n - 1 - i) / taperN);
     }
     return Math.max(0.3, r);
   };
@@ -2864,7 +2888,7 @@ const LiveInk = {
     this.pred = (e.getPredictedEvents?.() || []).map((ev) => [ev.clientX, ev.clientY, pressure(ev)]);
     if (!this.raf) this.raf = requestAnimationFrame(() => this.frame());
   },
-  width(pr) { return this.opt.hl ? this.opt.width : this.opt.width * (0.3 + 0.9 * Math.pow(pr / 100, 0.75)); },
+  width(pr) { return this.opt.hl ? this.opt.width : this.opt.width * pressureCurve(pr); },
   seg(ctx, a, b) {
     ctx.lineWidth = (this.width(a[2]) + this.width(b[2])) / 2;
     ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
@@ -2901,9 +2925,25 @@ const LiveInk = {
       const cx0 = Math.min(bb[0], pb[0]), cy0 = Math.min(bb[1], pb[1]);
       ctx.clearRect(cx0, cy0, Math.max(bb[0] + bb[2], pb[0] + pb[2]) - cx0, Math.max(bb[1] + bb[3], pb[1] + pb[3]) - cy0);
       this.bb = bb;
-      if (flat.length) { ctx.fillStyle = this.opt.color; inkTrace(ctx, flat, this.opt.width); ctx.fill(); }
+      if (flat.length) { ctx.fillStyle = this.opt.color; ctx.globalAlpha = this.opt.pencil ? PENCIL_ALPHA : 1; inkTrace(ctx, flat, this.opt.width); ctx.fill(); ctx.globalAlpha = 1; }
     }
     pctx.clearRect(0, 0, this.pcv.width, this.pcv.height);
+  },
+  /** The points drawn so far (screen px), queue included: the saved stroke is built from exactly
+   *  these, so it has the same shape as the live one and nothing jumps when the Pencil lifts. */
+  points() {
+    if (!this.opt || this.opt.hl) return null;
+    for (const q of this.queue) { const last = this.pts[this.pts.length - 1]; if (last && Math.hypot(q[0] - last[0], q[1] - last[1]) < 0.8) continue; this.pts.push(q); }
+    this.queue = [];
+    return this.pts;
+  },
+  /** Replaces s.p with the live points in the ink's units. */
+  settle(s, toUnits) {
+    const pts = this.points();
+    if (!pts?.length) return;
+    const p = [];
+    for (const q of pts) { const [x, y] = toUnits(q[0], q[1]); p.push(Math.round(x * 10) / 10, Math.round(y * 10) / 10, q[2]); }
+    s.p = p; forgetOutline(s);
   },
   /** The final stroke is in place: clear the live one once it has been painted. */
   end() {
@@ -2915,6 +2955,8 @@ const LiveInk = {
 };
 
 const SVG_OUTLINES = new WeakMap();
+/** The pencil: thinner, see-through graphite. */
+const PENCIL_ALPHA = 0.62;
 /** Draws a stroke into an SVG path: pressure-sensitive ink for the pen, flat for the highlighter. */
 function paintStroke(path, s) {
   if (s.t === 'hl') {
@@ -2932,6 +2974,7 @@ function paintStroke(path, s) {
     path.setAttribute('d', c.d);
     path.setAttribute('fill', Notebook.colorOf(s.c));
     path.removeAttribute('stroke');
+    if (s.m === 'pc') path.setAttribute('fill-opacity', String(PENCIL_ALPHA)); else path.removeAttribute('fill-opacity');
   }
 }
 
@@ -3018,10 +3061,10 @@ function makeMargin(opts) {
     const [x, y] = ink.toUnits(e.clientX, e.clientY);
     if (Read.tool === 'eraser') { mode = 'erase'; erased = { list: [], added: [] }; lastE = null; eraseAt(x, y); return; }
     mode = 'draw';
-    cur = { t: 'pen', c: Read.pen, w: +((SIZES[Read.size] || 3.5) * 0.63 * ink.unitsPerPx()).toFixed(2), p: [Math.round(x), Math.round(y), pressure(e)] };
+    cur = newPenStroke(ink.unitsPerPx(), x, y, e);
     curPath = ink.begin(cur);
     curPath.style.visibility = 'hidden';
-    LiveInk.begin(e, { color: Notebook.colorOf(cur.c), width: cur.w / ink.unitsPerPx() });
+    LiveInk.begin(e, { color: Notebook.colorOf(cur.c), width: cur.w / ink.unitsPerPx(), pencil: cur.m === 'pc' });
     { const s0 = cur, ink0 = ink; PenHold.start(e, () => cur === s0 && isLoop(s0.p, ink0.unitsPerPx())); }
   });
   let lastE = null;
@@ -3048,20 +3091,19 @@ function makeMargin(opts) {
     const md = mode; mode = null;
     if (md === 'erase') { if (erased.list.length) Read.undo.push({ kind: 'erase', inks: [{ ink, ...erased }], notes: [] }); erased = null; return; }
     if (md !== 'draw' || !cur) return;
+    LiveInk.settle(cur, (cx, cy) => ink.toUnits(cx, cy));
     ink.update(curPath, cur); curPath.style.visibility = ''; LiveInk.end();
     const s2 = cur; cur = null; curPath = null;
     // A Pencil stroke ended by the system (pointercancel) is still a whole stroke: keep it.
     if (e.type === 'pointercancel' && !(e.pointerType === 'pen' && s2.p.length >= 15)) { PenHold.end(); ink.remove(s2); return; }
     if (e.type !== 'pointercancel' && isTap(s2.p, ink.unitsPerPx())) { const sq = sideQuoteAt(e.clientX, e.clientY); if (sq) { PenHold.end(); ink.remove(s2); noteEditor({ ...sq }); return; } }
-    if (Read.tool === 'quote') { PenHold.end(); ink.remove(s2); sideNoteFrom(quoteKind(s2.p, ink.unitsPerPx()), ink, s2, false); return; }
+    if (Read.tool === 'quote') { PenHold.end(); quoteStroke(ink, s2); return; }
     if (scribbleErase(ink, s2)) { PenHold.end(); return; }
     const loops = symbolLoops(ink.all(), s2, ink.unitsPerPx());
     PenHold.end();
     if (loops && circleToSymbol(loops)) return;
-    const kind = penMarkKind(s2.p, ink.unitsPerPx());
     ink.commit();
     Read.undo.push({ kind: 'ink', ink, s: s2 });
-    if (kind) sideNoteFrom(kind, ink, s2, false);
   };
   m.addEventListener('pointerup', end);
   m.addEventListener('pointercancel', end);
@@ -3408,7 +3450,7 @@ try {
   Read.eraseWhole = localStorage.getItem('appunti-erase') === 'whole';
   const t = localStorage.getItem('appunti-tool');
   // The Pencil always writes: there is no "read" tool any more (the finger selects text).
-  if (['hl', 'ul', 'pen', 'lasso', 'quote'].includes(t)) Read.tool = t;
+  if (['hl', 'ul', 'pen', 'pencil', 'lasso', 'quote'].includes(t)) Read.tool = t;
   Read.color = localStorage.getItem('appunti-hlc') || 'yellow';
   Read.pen = localStorage.getItem('appunti-penc') || 'red';
   Read.size = localStorage.getItem('appunti-size') || 'm';
@@ -3603,10 +3645,27 @@ function sideMarkKind(p, upp = 1) {
   if (h >= 1.5 * line && w <= Math.max(0.6 * h, 2 * line) && (w < 0.15 * h || near(x0, mid) < 0.25 * h || near(x1, mid) < 0.25 * h)) return 'bracket';
   return null;
 }
-// The corner pair ┌ └ for long quotes only works with the Citazione tool: with the pen it
-// fired by chance while writing. The pen keeps the single bracket beside the text.
+/** A line drawn with the Citazione tool: it quotes the lines beside it and stays on the page as
+ *  the visible sign of the quote. If no note is made (no text beside it, or Annulla) it goes. */
+function quoteStroke(ink, s) {
+  const kind = quoteKind(s.p, ink.unitsPerPx());
+  ink.commit();
+  Read.undo.push({ kind: 'ink', ink, s });
+  const open0 = Read.openMark;
+  Read.pendingQuoteInk = { ink, s };
+  sideNoteFrom(kind, ink, s, false);
+  const opened = kind === 'open' ? Read.openMark !== open0 : !Read.pendingQuoteInk;
+  if (Read.pendingQuoteInk?.s === s) Read.pendingQuoteInk = null;
+  if (!opened) dropQuoteInk({ ink, s });
+}
+function dropQuoteInk(q) {
+  q.ink.remove(q.s);
+  const i = Read.undo.findIndex((a) => a.kind === 'ink' && a.s === q.s);
+  if (i >= 0) Read.undo.splice(i, 1);
+}
+// Quotes come only from the Citazione tool (the bracket, and the corner pair ┌ └ for long
+// passages): with the pen they fired by chance while writing.
 const quoteKind = (p, upp) => { const k = sideMarkKind(p, upp); return k === 'open' || k === 'close' ? k : 'bracket'; };
-const penMarkKind = (p, upp) => { const k = sideMarkKind(p, upp); return k === 'bracket' ? k : null; };
 /** Scratch to erase, like Notes on iPad: a dense zig-zag over strokes deletes them and itself.
  *  Returns true when it erased something (the scribble is then gone too). */
 /** A straight line drawn with the pen under the text: one word becomes a word to review
@@ -3752,7 +3811,7 @@ const HoverScribble = (() => {
   };
   return {
     move(e) {
-      if (e.pointerType !== 'pen' || e.buttons || (Read.tool !== 'pen' && Read.tool !== 'eraser') || document.querySelector('.modal')) { all.length = 0; return; }
+      if (e.pointerType !== 'pen' || e.buttons || (Read.tool !== 'pen' && Read.tool !== 'pencil' && Read.tool !== 'eraser') || document.querySelector('.modal')) { all.length = 0; return; }
       if (!e.target?.closest?.('.scroller, .margin')) { all.length = 0; return; }
       const now = performance.now();
       if (all.length && now - all[all.length - 1][2] > 300) all.length = 0;
@@ -3946,23 +4005,29 @@ function pencilPalette(x, y) {
   const open = document.querySelector('.pen-palette');
   if (open) { open._close?.(); return; }
   navigator.vibrate?.(10);
-  const R1 = 58, R2 = 102, pad = R2 + 26;
+  // Two tidy rings: the tools all around the inner one, the colours over the top of the outer
+  // one and the sizes along its bottom. The current choices are filled in.
+  const R1 = 52, R2 = 100, pad = R2 + 28;
   x = Math.max(pad, Math.min(innerWidth - pad, x)); y = Math.max(pad, Math.min(innerHeight - pad, y));
   const pal = el('div', { class: 'pen-palette', role: 'dialog', 'aria-label': 'Strumenti', style: { left: x + 'px', top: y + 'px' } });
   const close = () => { pal.classList.add('out'); setTimeout(() => pal.remove(), 120); window.removeEventListener('pointerdown', away, true); };
   pal._close = close;
-  const at = (node, r, deg) => { const a = (deg - 90) * Math.PI / 180; node.style.left = Math.cos(a) * r + 'px'; node.style.top = Math.sin(a) * r + 'px'; return node; };
-  const tools = [['pen', 'pen', 'Penna'], ['hl', 'hl', 'Evidenzia'], ['ul', 'underline', 'Sottolinea'], ['quote', 'quote', 'Citazione'], ['eraser', 'eraser', 'Gomma']];
-  tools.forEach(([k, name, label], i) => pal.append(at(el('button', { type: 'button', class: 'pp-tool' + (Read.tool === k ? ' on' : ''), title: label, 'aria-label': label, html: icon(name), onclick: () => { applyTool({ tool: k }); close(); } }), R1, -72 + i * 36)));
-  // Colours for what the tool uses: the pen's inks, or the highlighter's.
+  const at = (node, r, deg) => { const a = (deg - 90) * Math.PI / 180; node.style.left = (Math.cos(a) * r).toFixed(1) + 'px'; node.style.top = (Math.sin(a) * r).toFixed(1) + 'px'; return node; };
+  const inCanvas = !!document.querySelector('.cv-view .read-tools, .sheet-view .read-tools');
+  const tools = inCanvas
+    ? [['pen', 'tPen', 'Penna'], ['pencil', 'tPencil', 'Matita'], ['hl', 'tMarker', 'Evidenziatore'], ['eraser', 'tEraser', 'Gomma'], ['lasso', 'lasso', 'Lazo']]
+    : [['pen', 'tPen', 'Penna'], ['pencil', 'tPencil', 'Matita'], ['hl', 'tMarker', 'Evidenzia'], ['ul', 'tUnder', 'Sottolinea'], ['quote', 'tQuote', 'Citazione'], ['eraser', 'tEraser', 'Gomma']];
+  const step = 360 / tools.length;
+  tools.forEach(([k, name, label], i) => pal.append(at(el('button', { type: 'button', class: 'pp-tool' + (Read.tool === k ? ' on' : ''), title: label, 'aria-label': label, html: icon(name), onclick: () => { applyTool({ tool: k }); close(); } }), R1, i * step)));
   const hlTool = Read.tool === 'hl' || Read.tool === 'ul';
+  const inkTool = Read.tool === 'pen' || Read.tool === 'pencil' ? Read.tool : 'pen';
   const names = { ink: 'Nero', blue: 'Blu', red: 'Rosso', green: 'Verde', orange: 'Arancione' };
   const sw = hlTool ? Object.entries(COLORS).map(([k, c]) => [k, c.solid, c.name, () => applyTool({ color: k }), Read.color === k])
-    : Object.keys(PEN_COLORS).map((k) => [k, Notebook.colorOf(k), names[k] || k, () => applyTool({ tool: Read.tool === 'eraser' || Read.tool === 'quote' ? 'pen' : Read.tool, pen: k }), Read.pen === k]);
-  sw.forEach(([k, c, label, go, on], i) => pal.append(at(el('button', { type: 'button', class: 'pp-color' + (on ? ' on' : ''), title: label, 'aria-label': label, style: { background: c }, onclick: () => { go(); close(); } }), R2, 198 - (sw.length - 1) * 14 + i * 28)));
-  // Three sizes, next to the colours.
-  if (!hlTool) Object.entries(SIZES).forEach(([k, px], i) => pal.append(at(el('button', { type: 'button', class: 'pp-size' + (Read.size === k ? ' on' : ''), 'aria-label': ['Sottile', 'Medio', 'Spesso'][i], onclick: () => { applyTool({ size: k, tool: Read.tool === 'eraser' || Read.tool === 'quote' ? 'pen' : Read.tool }); close(); } }, el('span', { style: { width: px * 2 + 'px', height: px * 2 + 'px' } })), R2, 55 + i * 26)));
-  pal.append(el('div', { class: 'pp-center', style: { background: hlTool ? COLORS[Read.color]?.solid : Notebook.colorOf(Read.pen) } }));
+    : Object.keys(PEN_COLORS).map((k) => [k, Notebook.colorOf(k), names[k] || k, () => applyTool({ tool: inkTool, pen: k }), Read.pen === k]);
+  const cs = 26; // degrees between colours, centred on the top
+  sw.forEach(([k, c, label, go, on], i) => pal.append(at(el('button', { type: 'button', class: 'pp-color' + (on ? ' on' : ''), title: label, 'aria-label': label, style: { background: c }, onclick: () => { go(); close(); } }), R2, -((sw.length - 1) * cs) / 2 + i * cs)));
+  if (!hlTool) Object.entries(SIZES).forEach(([k, px], i) => pal.append(at(el('button', { type: 'button', class: 'pp-size' + (Read.size === k ? ' on' : ''), title: ['Sottile', 'Medio', 'Spesso'][i], 'aria-label': ['Sottile', 'Medio', 'Spesso'][i], onclick: () => { applyTool({ size: k, tool: inkTool }); close(); } }, el('span', { style: { width: px * 2 + 'px', height: px * 2 + 'px' } })), R2, 180 - (i - 1) * 28)));
+  pal.append(el('div', { class: 'pp-ring' }), el('div', { class: 'pp-center', style: { background: hlTool ? COLORS[Read.color]?.solid : Notebook.colorOf(Read.pen) } }));
   document.body.append(pal);
   const away = (e) => { if (!pal.contains(e.target)) close(); };
   setTimeout(() => window.addEventListener('pointerdown', away, true), 0);
@@ -4018,7 +4083,8 @@ function isLoop(p, upp = 1) {
   if (p.length / 3 < 12) return false;
   const a = loopInfo(p), [x0, y0, x1, y1] = a.box;
   const size = Math.max(x1 - x0, y1 - y0);
-  if (size < 14 * upp || Math.min(x1 - x0, y1 - y0) < 8 * upp || size > 260 * upp) return false;
+  // Big circles count too (round a whole paragraph): the half-second hold is what makes it a symbol.
+  if (size < 14 * upp || Math.min(x1 - x0, y1 - y0) < 8 * upp || size > 1200 * upp) return false;
   return a.turns >= 0.8;
 }
 /**
@@ -4109,6 +4175,33 @@ function showMarkPreview(range, style, color) {
 function hideMarkPreview() { previewEl?.remove(); previewEl = null; }
 
 // ---- Pointer handling on the reader's scroller ----
+/** How wide the strip on each side is where a tap turns the page (or the chapter): narrow,
+ *  so a tap meant for the text doesn't turn it by mistake. */
+const edgeZone = (r) => Math.max(36, Math.min(64, r.width * 0.07));
+const chapHold = { t: 0, ring: null };
+/** The margin beside a point in the empty strip at the edge, and an x just inside it. */
+function nearMargin(scroller, cx, cy) {
+  let best = null;
+  for (const m of scroller.querySelectorAll('.margin')) {
+    const b = m.getBoundingClientRect();
+    if (!b.width || cy < b.top || cy > b.bottom) continue;
+    const d = cx < b.left ? b.left - cx : cx > b.right ? cx - b.right : 0;
+    if (d > 0 && d < 160 && (!best || d < best.d)) best = { m, d, x: cx < b.left ? b.left + 1 : b.right - 1 };
+  }
+  return best;
+}
+/** The page ink just beside a point (a stroke started a hair outside the page). */
+function nearInk(api, cx, cy) {
+  for (let dx = 8; dx <= 120; dx += 8) { const k = api.inkAt(cx + dx, cy) || api.inkAt(cx - dx, cy); if (k) return k; }
+  return null;
+}
+/** A new pen or pencil stroke at (x, y) in ink units. upp: ink units per screen px at 100% zoom. */
+function newPenStroke(upp, x, y, e) {
+  const pencil = Read.tool === 'pencil';
+  const s = { t: 'pen', c: Read.pen, w: +((SIZES[Read.size] || 3.5) * (pencil ? 0.5 : 0.63) * upp).toFixed(2), p: [Math.round(x * 10) / 10, Math.round(y * 10) / 10, pressure(e)] };
+  if (pencil) s.m = 'pc';
+  return s;
+}
 function bindReaderPen(scroller, api) {
   let mode = null, pan = null, penActive = false, penTimer = null, pinch = null;
   let cur = null, curInk = null, curPath = null, markStart = null, markRange = null, erased = null;
@@ -4193,6 +4286,16 @@ function bindReaderPen(scroller, api) {
     if (Read.tool === 'lasso' && e.pointerType !== 'touch') { toast('Il lazo funziona nel quaderno e sulla tela.'); return; }
     if (e.target.closest('.symbol, .read-tools, .overview, button, select, input, textarea')) return;
     if (e.target.closest('.margin') && e.pointerType !== 'touch') return; // the margin has its own Pencil
+    // The empty strip beyond a margin (or beside the page) still starts a stroke, in the nearest
+    // margin: before, a stroke started there was simply lost.
+    if (e.pointerType !== 'touch' && !api.inkAt(e.clientX, e.clientY)) {
+      const mg = nearMargin(scroller, e.clientX, e.clientY);
+      if (mg) {
+        e.preventDefault();
+        mg.m.dispatchEvent(new PointerEvent('pointerdown', { pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, clientX: mg.x, clientY: e.clientY, pressure: e.pressure, buttons: e.buttons, button: e.button, tiltX: e.tiltX, tiltY: e.tiltY, bubbles: true, cancelable: true }));
+        return;
+      }
+    }
     if (e.pointerType === 'touch') {
       if (penActive || mode) return; // palm resting while writing, or a second finger
       mode = 'pan';
@@ -4212,6 +4315,20 @@ function bindReaderPen(scroller, api) {
         selectRange(rangeBetween(c, c));
         navigator.vibrate?.(10);
       }, 300);
+      // Reading by pages: hold a finger still on the edge for 3 seconds to change chapter.
+      clearTimeout(chapHold.t); chapHold.ring?.remove();
+      const zone = edgeZone(sr0);
+      const side = e.clientX - sr0.left < zone ? -1 : sr0.right - e.clientX < zone ? 1 : 0;
+      if (scroller.paged && side && !inMargin) {
+        chapHold.ring = el('div', { class: 'chap-hold', style: { left: e.clientX + 'px', top: e.clientY + 'px' } });
+        setTimeout(() => { if (chapHold.ring && mode === 'pan' && !pan.moved) document.body.append(chapHold.ring); }, 400);
+        chapHold.t = setTimeout(() => {
+          chapHold.ring?.remove(); chapHold.ring = null;
+          if (mode !== 'pan' || pan.moved) return;
+          mode = null; Read.suppressClick = Date.now() + 800; navigator.vibrate?.(15);
+          scroller.onSwipe?.(side);
+        }, 3000);
+      }
       return; // no capture: a tap still reaches highlights and links
     }
     if (e.button > 0) return;
@@ -4222,14 +4339,15 @@ function bindReaderPen(scroller, api) {
     if (mode === 'pan' || mode === 'fsel') { clearTimeout(holdTimer); scroller.classList.remove('fsel'); mode = null; } // a finger was down: the Pencil wins
     drawId = e.pointerId;
     Chrome.hide();
-    if (Read.tool === 'pen' || Read.tool === 'quote') {
-      curInk = api.inkAt(e.clientX, e.clientY);
+    if (Read.tool === 'pen' || Read.tool === 'pencil' || Read.tool === 'quote') {
+      curInk = api.inkAt(e.clientX, e.clientY) || nearInk(api, e.clientX, e.clientY);
       if (!curInk) return;
       const [x, y] = curInk.toUnits(e.clientX, e.clientY);
-      cur = { t: 'pen', c: Read.pen, w: +((SIZES[Read.size] || 3.5) * 0.63 * curInk.unitsPerPx()).toFixed(2), p: [Math.round(x), Math.round(y), pressure(e)] };
+      // The width is fixed on the page: zoomed in, the pen writes as big as the page looks.
+      cur = newPenStroke(curInk.unitsPerPx() * (Read.zoom || 1), x, y, e);
       curPath = curInk.begin(cur);
       curPath.style.visibility = 'hidden';
-      LiveInk.begin(e, { color: Notebook.colorOf(cur.c), width: cur.w / curInk.unitsPerPx() });
+      LiveInk.begin(e, { color: Notebook.colorOf(cur.c), width: cur.w / curInk.unitsPerPx(), pencil: cur.m === 'pc' });
       mode = 'draw';
       armPalette(e);
       { const ink0 = curInk, s0 = cur; PenHold.start(e, () => cur === s0 && isLoop(s0.p, ink0.unitsPerPx())); }
@@ -4259,7 +4377,7 @@ function bindReaderPen(scroller, api) {
       // Smoothed finger speed, so a flick keeps gliding at the speed you meant.
       pan.vx = 0.6 * ((e.clientX - pan.lx) / dt) + 0.4 * pan.vx; pan.vy = 0.6 * ((e.clientY - pan.ly) / dt) + 0.4 * pan.vy;
       pan.lt = now2; pan.lx = e.clientX; pan.ly = e.clientY;
-      if (!pan.moved && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 8) { pan.moved = true; if (!pan.top) Chrome.hide(); }
+      if (!pan.moved && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 8) { pan.moved = true; clearTimeout(chapHold.t); chapHold.ring?.remove(); chapHold.ring = null; if (!pan.top) Chrome.hide(); }
       if (!pan.moved) return; // a finger held still doesn't nudge the page while waiting to select
       if (!scroller.paged || !zoomedIn()) return; // iPadOS scrolls; pages turn, they don't slide
       scroller.scrollLeft = pan.l - (e.clientX - pan.x);
@@ -4296,8 +4414,8 @@ function bindReaderPen(scroller, api) {
     const t = document.elementFromPoint(e.clientX, e.clientY);
     if (t?.closest?.('a, mark, button, .para-sym, .symbol, input, textarea, select')) return;
     if (api.noteAt?.(e.clientX, e.clientY)) return;
-    const r = scroller.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width;
-    const d = fx < 0.25 ? -1 : fx > 0.75 ? 1 : 0;
+    const r = scroller.getBoundingClientRect(), zone = edgeZone(r);
+    const d = e.clientX - r.left < zone ? -1 : r.right - e.clientX < zone ? 1 : 0;
     if (!d) { Chrome.toggle(); return; }
     if (scroller.paged && scroller.pageTurn) scroller.pageTurn(d); else scroller.onSwipe?.(d);
   };
@@ -4323,7 +4441,7 @@ function bindReaderPen(scroller, api) {
     if ((mode === 'pan' || mode === 'fsel') && e.pointerType !== 'touch') return;
     if (mode === 'pan' && e.pointerId !== pan.id) return;
     const m = mode; mode = null;
-    clearTimeout(holdTimer);
+    clearTimeout(holdTimer); clearTimeout(chapHold.t); chapHold.ring?.remove(); chapHold.ring = null;
     if (m === 'fsel') { Read.suppressClick = Date.now() + 400; return; }
     if (m === 'pan') {
       // A sideways swipe from the edge of the page turns the chapter, when the page isn't zoomed.
@@ -4337,6 +4455,7 @@ function bindReaderPen(scroller, api) {
     if (e.pointerType === 'pen') { penTimer = setTimeout(() => { penActive = false; }, 400); }
     Read.suppressClick = Date.now() + 500;
     if (m === 'draw') {
+      LiveInk.settle(cur, (cx, cy) => curInk.toUnits(cx, cy));
       curInk.update(curPath, cur); curPath.style.visibility = ''; LiveInk.end();
       // iPadOS sometimes ends a Pencil stroke with pointercancel (a long vertical line looks
       // like a scroll to it): the stroke is complete, so read the gestures all the same.
@@ -4344,17 +4463,15 @@ function bindReaderPen(scroller, api) {
       // A Pencil tap beside a quoted passage opens its note (the dot isn't kept).
       if (!cancel && isTap(cur.p, curInk.unitsPerPx())) { const sq = sideQuoteAt(e.clientX, e.clientY); if (sq) { PenHold.end(); curInk.remove(cur); cur = null; curInk = null; curPath = null; noteEditor({ ...sq }); return; } }
       // The quote tool: any line beside the text quotes the lines it spans; the line itself goes.
-      if (Read.tool === 'quote') { PenHold.end(); curInk.remove(cur); if (!cancel || cur.p.length > 6) sideNoteFrom(quoteKind(cur.p, curInk.unitsPerPx()), curInk, cur, false); cur = null; curInk = null; curPath = null; return; }
+      if (Read.tool === 'quote') { PenHold.end(); if (!cancel || cur.p.length > 6) quoteStroke(curInk, cur); else curInk.remove(cur); cur = null; curInk = null; curPath = null; return; }
       // A circle around marks on the page turns them into a symbol, like in the margins.
       if (!cancel && scribbleErase(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
       if (!cancel && penUnderline(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
       const loops = !cancel && symbolLoops(curInk.all(), cur, curInk.unitsPerPx());
       PenHold.end();
       if (loops && pageSymbol(curInk, loops)) { cur = null; curInk = null; curPath = null; return; }
-      const kind = !cancel && penMarkKind(cur.p, curInk.unitsPerPx());
       curInk.commit();
       Read.undo.push({ kind: 'ink', ink: curInk, s: cur });
-      if (kind) sideNoteFrom(kind, curInk, cur, true);
       cur = null; curInk = null; curPath = null;
     } else if (m === 'erase') {
       delete erased.last;
@@ -4480,16 +4597,55 @@ function redoReading() {
   window.addEventListener('pointercancel', up, true);
 })();
 
+// ---- Toolbar position ----
+try { Read.barPos = JSON.parse(localStorage.getItem('appunti-barpos') || 'null'); } catch {}
+/** Puts the bar where it was dragged to, kept inside its view. */
+function placeBar(bar) {
+  const p = Read.barPos;
+  if (!p) return;
+  requestAnimationFrame(() => {
+    const par = bar.offsetParent; if (!par) return;
+    const W = par.clientWidth, H = par.clientHeight;
+    const x = Math.max(4, Math.min(W - bar.offsetWidth - 4, p.x * W)), y = Math.max(4, Math.min(H - bar.offsetHeight - 4, p.y * H));
+    Object.assign(bar.style, { left: x + 'px', top: y + 'px', right: 'auto', transform: 'none' });
+  });
+}
 // ---- Toolbar ----
 function readerToolbar(opts = {}) {
   const bar = el('div', { class: 'read-tools' + (Read.side === 'right' ? ' right' : ''), role: 'toolbar', 'aria-orientation': 'vertical', 'aria-label': 'Strumenti per scrivere' });
+  // Drag the dots at the top to move the bar anywhere (where it is is remembered).
+  const grip = el('button', { type: 'button', class: 'btn grip', title: 'Trascina per spostare la barra', 'aria-label': 'Sposta la barra', html: icon('grip') });
+  placeBar(bar);
+  grip.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    try { grip.setPointerCapture(e.pointerId); } catch {}
+    document.querySelectorAll('.tool-fly').forEach((f) => f.remove());
+    const pr = bar.offsetParent?.getBoundingClientRect() || { left: 0, top: 0, width: innerWidth, height: innerHeight };
+    const br = bar.getBoundingClientRect(), dx = e.clientX - br.left, dy = e.clientY - br.top;
+    bar.classList.add('dragging');
+    const mv = (ev) => {
+      const x = Math.max(4, Math.min(pr.width - br.width - 4, ev.clientX - pr.left - dx));
+      const y = Math.max(4, Math.min(pr.height - br.height - 4, ev.clientY - pr.top - dy));
+      Object.assign(bar.style, { left: x + 'px', top: y + 'px', right: 'auto', transform: 'none' });
+    };
+    const upH = () => {
+      grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', upH); grip.removeEventListener('pointercancel', upH);
+      bar.classList.remove('dragging');
+      const b2 = bar.getBoundingClientRect();
+      Read.barPos = { x: (b2.left - pr.left) / pr.width, y: (b2.top - pr.top) / pr.height };
+      Read.side = b2.left + b2.width / 2 > pr.left + pr.width / 2 ? 'right' : 'left';
+      bar.classList.toggle('right', Read.side === 'right');
+      try { localStorage.setItem('appunti-barpos', JSON.stringify(Read.barPos)); localStorage.setItem('appunti-side', Read.side); } catch {}
+    };
+    grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', upH); grip.addEventListener('pointercancel', upH);
+  });
   const sync = () => {
     S.engine?.scroller?.classList.add('penmode');
     const lassoHere = !!opts.canvas;
     if (Read.tool === 'lasso' && !lassoHere && !opts.canvas) Read.tool = 'pen';
     // Compact, Concepts-like: the tools, one round button with the current color and
     // size (tap it, or the active tool again, for the choices), undo, redo.
-    const toolColor = (key) => key === 'pen' ? Notebook.colorOf(Read.pen) : key === 'hl' || key === 'ul' ? COLORS[Read.color]?.solid : null;
+    const toolColor = (key) => key === 'pen' || key === 'pencil' ? Notebook.colorOf(Read.pen) : key === 'hl' || key === 'ul' ? COLORS[Read.color]?.solid : null;
     const t = (key, name, label) => {
       const b = el('button', { type: 'button', class: 'btn tool' + (Read.tool === key ? ' on' : ''), title: label, 'aria-label': label, 'aria-pressed': String(Read.tool === key), html: icon(name),
         onclick: () => { if (Read.tool === key) openFly(); else setTool(key); } });
@@ -4497,25 +4653,27 @@ function readerToolbar(opts = {}) {
       if (c) b.append(el('span', { class: 'tool-tip', style: { background: c } }));
       return b;
     };
-    const kids = opts.canvas ? [
-      t('pen', 'pen', 'Penna'),
-      t('hl', 'marker', 'Evidenziatore'),
-      t('eraser', 'eraser', 'Gomma'),
+    const kids = [grip, ...(opts.canvas ? [
+      t('pen', 'tPen', 'Penna'),
+      t('pencil', 'tPencil', 'Matita'),
+      t('hl', 'tMarker', 'Evidenziatore'),
+      t('eraser', 'tEraser', 'Gomma'),
       t('lasso', 'lasso', 'Lazo: seleziona e sposta'),
     ] : [
-      t('pen', 'pen', 'Penna'),
-      t('hl', 'hl', 'Evidenzia'),
-      t('ul', 'underline', 'Sottolinea'),
-      t('quote', 'quote', 'Citazione: traccia una riga accanto al testo'),
-      t('eraser', 'eraser', 'Gomma'),
+      t('pen', 'tPen', 'Penna'),
+      t('pencil', 'tPencil', 'Matita'),
+      t('hl', 'tMarker', 'Evidenzia'),
+      t('ul', 'tUnder', 'Sottolinea'),
+      t('quote', 'tQuote', 'Citazione: traccia una riga accanto al testo'),
+      t('eraser', 'tEraser', 'Gomma'),
       lassoHere ? t('lasso', 'lasso', 'Lazo') : null,
-    ].filter(Boolean);
+    ])].filter(Boolean);
     if (Read.tool !== 'lasso' && Read.tool !== 'quote') {
       const sw = el('button', { type: 'button', class: 'btn style-btn', title: 'Colore e spessore', 'aria-label': 'Colore e spessore', onclick: () => openFly() });
       if (Read.tool === 'eraser') sw.innerHTML = icon(Read.eraseWhole ? 'eraseWhole' : 'erasePart');
       else {
         const c = toolColor(Read.tool) || Notebook.colorOf(Read.pen);
-        const px = Read.tool === 'pen' || (opts.canvas && Read.tool === 'hl') ? (SIZES[Read.size] || 3.5) * 2.4 : 16;
+        const px = Read.tool === 'pen' || Read.tool === 'pencil' || (opts.canvas && Read.tool === 'hl') ? (SIZES[Read.size] || 3.5) * 2.4 : 16;
         sw.append(el('span', { class: 'style-dot', style: { background: c, width: px + 'px', height: px + 'px' } }));
       }
       kids.push(el('span', { class: 'sep' }), sw);
@@ -4528,7 +4686,7 @@ function readerToolbar(opts = {}) {
         return el('div', { class: 'fly-row' }, ...Object.entries(SIZES).map(([k, px]) => el('button', { type: 'button', class: 'btn' + (Read.size === k ? ' on' : ''), title: names[k], 'aria-label': names[k], onclick: () => { Read.size = k; save(); sync(); openFly(); } },
           el('span', { style: { width: px * 2 + 'px', height: px * 2 + 'px', borderRadius: '50%', background: 'currentColor', display: 'block' } }))));
       };
-      if (Read.tool === 'pen') {
+      if (Read.tool === 'pen' || Read.tool === 'pencil') {
         const names = { ink: 'Nero', blue: 'Blu', red: 'Rosso', green: 'Verde', orange: 'Arancione' };
         rows.push(el('div', { class: 'fly-row' }, ...Object.keys(PEN_COLORS).map((k) => el('button', { type: 'button', class: 'swatch' + (Read.pen === k ? ' on' : ''), title: names[k] || k, 'aria-label': names[k] || k, style: { background: Notebook.colorOf(k) }, onclick: () => { Read.pen = k; save(); sync(); openFly(); } }))), sizeRow());
       } else if (Read.tool === 'hl' || Read.tool === 'ul') {
@@ -4539,7 +4697,7 @@ function readerToolbar(opts = {}) {
         rows.push(el('div', { class: 'fly-col' }, opt(false, 'erasePart', 'Precisa'), opt(true, 'eraseWhole', 'Tratto intero')));
       } else return;
       rows.push(el('div', { class: 'fly-row fly-foot' }, el('button', { type: 'button', class: 'btn flip', title: 'Sposta la barra sull\'altro lato', 'aria-label': 'Sposta la barra sull\'altro lato', html: icon(Read.side === 'left' ? 'next' : 'back') + `<span class="fly-label">${Read.side === 'left' ? 'Barra a destra' : 'Barra a sinistra'}</span>`,
-        onclick: () => { Read.side = Read.side === 'left' ? 'right' : 'left'; save(); document.querySelectorAll('.read-tools').forEach((b) => b.classList.toggle('right', Read.side === 'right')); fly.remove(); sync(); } })));
+        onclick: () => { Read.side = Read.side === 'left' ? 'right' : 'left'; save(); Read.barPos = null; try { localStorage.removeItem('appunti-barpos'); } catch {} document.querySelectorAll('.read-tools').forEach((b) => { b.classList.toggle('right', Read.side === 'right'); Object.assign(b.style, { left: '', top: '', right: '', transform: '' }); }); fly.remove(); sync(); } })));
       const fly = el('div', { class: 'tool-fly' + (Read.side === 'right' ? ' right' : ''), role: 'dialog', 'aria-label': 'Colore e spessore' }, ...rows);
       bar.parentElement?.append(fly);
       const br = bar.getBoundingClientRect(), pr = bar.offsetParent?.getBoundingClientRect() || { left: 0, top: 0, right: innerWidth };
@@ -4675,7 +4833,7 @@ Rispondi solo con un oggetto JSON con queste chiavi:
     peek(e);
     const t = e.target;
     const drawable = t?.closest?.('.scroller, .margin, .nb-page, .cv-stage, canvas.sketch, .sheet-view') && !t.closest('button, .read-tools, .menu, .modal .foot, input, textarea');
-    if (!drawable || (Read.tool !== 'eraser' && Read.tool !== 'pen' && !t.closest('canvas.sketch'))) { hide(); return; }
+    if (!drawable || (Read.tool !== 'eraser' && Read.tool !== 'pen' && Read.tool !== 'pencil' && !t.closest('canvas.sketch'))) { hide(); return; }
     if (!dot) { dot = el('div', { class: 'pen-cursor', 'aria-hidden': 'true' }); document.body.append(dot); }
     const eraser = Read.tool === 'eraser' && !t.closest('canvas.sketch');
     const d = eraser ? 22 : Math.max(4, (SIZES[Read.size] || 3.5) * 1.2);
@@ -4892,7 +5050,7 @@ const Canvas = {
       if (Read.tool === 'eraser') { this._lastE = null; mode = 'erase'; erasedAny = false; this.snapshot(); this.eraseAt(x, y) && (erasedAny = true); return; }
       const hl = Read.tool === 'hl';
       const sw = (SIZES[Read.size] || 3.5) * (hl ? 4 : 1.1) / this.view.z;
-      cur = { t: hl ? 'hl' : 'pen', c: hl ? Read.color : Read.pen, w: +sw.toFixed(2), p: [Math.round(x * 10) / 10, Math.round(y * 10) / 10, pressure(e)] };
+      cur = { t: hl ? 'hl' : 'pen', c: hl ? Read.color : Read.pen, w: +sw.toFixed(2), p: [Math.round(x * 10) / 10, Math.round(y * 10) / 10, pressure(e)] }; if (!hl && Read.tool === 'pencil') cur.m = 'pc';
       curPath = this.pathFor(cur);
       curPath.style.visibility = 'hidden';
       (this.recallMode ? this.els.recall : this.els.world).append(curPath);
@@ -6235,7 +6393,11 @@ function noteRow(n) {
 }
 
 function noteEditor(d) {
+  // The line drawn with the Citazione tool stays only if the note is saved.
+  const qInk = Read.pendingQuoteInk; Read.pendingQuoteInk = null;
+  let saved = false;
   modal((box, close) => {
+    if (qInk) box.addEventListener('close', () => { if (!saved) dropQuoteInk(qInk); });
     box.append(el('h3', { text: d.q ? (d.id ? 'Modifica domanda' : 'Nuova domanda') : d.id ? 'Modifica nota' : d.quote ? 'Nuova nota sulla citazione' : 'Nuova nota' }), el('div', { class: 'small', text: d.label }));
     const quote = d.quote ? el('div', { class: 'quote', text: quoteShown(d), style: { '--qc': COLORS[d.color].solid } }) : null;
     if (quote) box.append(quote);
@@ -6267,7 +6429,7 @@ function noteEditor(d) {
         d.comment = ta.value.trim();
         if ((!d.quote || d.q) && !d.comment && !d.sketch?.length) { toast(d.q ? 'Scrivi la domanda prima di salvare.' : 'Scrivi qualcosa prima di salvare.'); return; }
         if (!d.sketch?.length) delete d.sketch;
-        saveNote(d); close();
+        saved = true; saveNote(d); close();
       } }),
     );
     box.append(foot);
