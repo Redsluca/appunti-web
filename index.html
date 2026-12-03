@@ -55,13 +55,15 @@ html:root[data-style="giardino"] {
 [data-style="giardino"] .bar .btn.primary { background: var(--ink); color: #fff; box-shadow: 0 3px 0 #c9b9a3; }
 [data-style="giardino"] .cover .gen { filter: saturate(.75) brightness(1.15); }
 [data-style="giardino"] .bar { background: transparent; border-bottom: 0; }
-[data-style="giardino"] body.reading .app > .bar { background: var(--paper); box-shadow: none; }
+[data-style="giardino"] body.reading .app > .bar { background: transparent; box-shadow: none; pointer-events: none; }
+[data-style="giardino"] body.reading .app > .bar > * { pointer-events: auto; }
+[data-style="giardino"] body.reading .app > .bar h1, [data-style="giardino"] body.reading .app > .bar .title { background: var(--paper); border-radius: 999px; padding: 4px 12px; flex: 0 1 auto; margin-right: auto; }
 [data-style="giardino"] .bar .btn, [data-style="giardino"] .chapbar { background: var(--sheet); border-radius: 999px; box-shadow: 0 3px 0 #f0dfc8; }
 [data-style="giardino"] .lib-bar h1 { font-weight: 800; font-size: 32px; }
 [data-style="giardino"] .btn { border-radius: 14px; }
 [data-style="giardino"] .btn.primary { background: var(--ink); color: #fff; border-radius: 999px; }
 /* The page: a white sheet with round corners, floating on the cream. */
-[data-style="giardino"] body.reading .pane > .scroller { margin: 8px 12px 14px; border-radius: 28px; background: var(--sheet); box-shadow: 0 6px 0 #f3e3cd; clip-path: inset(0 round 28px); }
+[data-style="giardino"] body.reading .pane > .scroller { margin: 14px max(26px, env(safe-area-inset-left, 0px)) calc(30px + env(safe-area-inset-bottom, 0px)); border-radius: 28px; background: var(--sheet); box-shadow: 0 6px 0 #f3e3cd; clip-path: inset(0 round 28px); }
 [data-style="giardino"] body.reading .page-mask { background: var(--sheet); }
 [data-style="giardino"] .cover, [data-style="giardino"] .library .cover { border-radius: 18px; box-shadow: 0 5px 0 rgba(0,0,0,.06); }
 /* Generated covers: the sketch's pastels, dark text, a round in the corner. */
@@ -78,6 +80,8 @@ html:root[data-style="giardino"] {
 [data-style="giardino"] .cover .gen[data-p="5"] { background: #FFD9EC !important; }
 /* Room above the chapter's title for the floating chapter bar. */
 [data-style="giardino"] .flow-zoom { padding-top: 58px; }
+/* The visible height, not the layout viewport: the page's bottom corners stay on screen. */
+[data-style="giardino"] body.reading .app { height: 100dvh; }
 /* The colour lines under the tool icons blend with the pastels: the dot at the bottom says it. */
 [data-style="giardino"] .read-tools .tool-tip { display: none; }
 /* The pen wheel in cream and pastels instead of charcoal. */
@@ -94,7 +98,7 @@ html:root[data-style="giardino"] {
 [data-style="giardino"] .pp-size.on { background: #fde3de; }
 [data-style="giardino"] .pp-hub { background: #fff; box-shadow: 0 0 0 1.5px #f1e3cf; }
 /* The notes panel: a rounded sheet like the page. */
-[data-style="giardino"] body.reading .side { margin: 8px 12px 14px 0; border-radius: 28px; background: var(--sheet); box-shadow: 0 6px 0 #f3e3cd; clip-path: inset(0 round 28px); }
+[data-style="giardino"] body.reading .side { margin: 14px max(26px, env(safe-area-inset-right, 0px)) calc(30px + env(safe-area-inset-bottom, 0px)) 0; border-radius: 28px; background: var(--sheet); box-shadow: 0 6px 0 #f3e3cd; clip-path: inset(0 round 28px); }
 [data-style="giardino"] .side-head { border-bottom: 0; }
 [data-style="giardino"] .note .quote { border-left-color: rgba(45,42,62,.28) !important; }
 [data-style="giardino"] .note .acts { display: none; }
@@ -7261,7 +7265,7 @@ function reloadApp() {
   toast('Ricarico…');
   setTimeout(() => location.reload(), 600);
 }
-const APP_VERSION = 82;
+const APP_VERSION = 83;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
