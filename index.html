@@ -6568,6 +6568,8 @@ function renderLibrary() {
     { label: 'Ricarica app', sub: 'Carica l\'ultima versione', onClick: reloadApp },
     'sep',
     { label: 'Esporta tutto', onClick: exportAll },
+    { label: 'Esporta le note in Markdown', sub: 'Un file per libro', onClick: exportAllMd },
+    { label: 'Esporta per Readwise (CSV)', sub: 'Tutti i libri', onClick: () => exportCsv(Store.all('book'), `Appunti-readwise-${new Date().toISOString().slice(0, 10)}.csv`) },
     { label: 'Importa una copia', onClick: () => $('#filePick').click() },
   ]));
   const bar = el('header', { class: 'bar lib-bar' + (S.query ? ' searching' : '') },
@@ -7097,7 +7099,7 @@ function reloadApp() {
   toast('Ricarico…');
   setTimeout(() => location.reload(), 600);
 }
-const APP_VERSION = 73;
+const APP_VERSION = 74;
 function settingsSheet() {
   modal((box, close) => {
     box.classList.add('settings-modal');
@@ -7611,30 +7613,78 @@ function noteEditor(d) {
   });
 }
 
-async function exportNotes() {
-  const b = S.book;
-  let md = `# ${b.title}\n${b.author ? `*${b.author}*\n` : ''}\nEsportato da Appunti il ${new Date().toLocaleDateString('it-IT')}\n`;
-  const qs = notesOf(b.id).filter((n) => n.q);
+// ---------- Export: Markdown (Obsidian, Notion, Note) and Readwise CSV ----------
+const safeName = (t) => (t || 'Libro').replace(/[\\/:*?"<>|]/g, '-').slice(0, 80);
+const hashTag = (t) => '#' + t.trim().replace(/\s+/g, '-').replace(/[^\p{L}\p{N}_\-/]/gu, '');
+function noteKind(n) {
+  if (n.q) return 'domanda';
+  if (n.recap) return 'riassunto del paragrafo';
+  if (n.mark) return 'simbolo nel margine';
+  if (n.style === 'w') return 'parola';
+  if (n.style === 'side') return 'citazione';
+  if (n.style === 'u') return 'sottolineatura';
+  return n.quote ? 'evidenziazione' : 'nota';
+}
+function bookMarkdown(b) {
+  const ns = notesOf(b.id);
+  const tags = [...new Set(ns.flatMap((n) => n.tags || []))];
+  let md = `---\ntitle: "${(b.title || '').replace(/"/g, "'")}"\n${b.author ? `author: "${b.author.replace(/"/g, "'")}"\n` : ''}source: Appunti\nexported: ${new Date().toISOString().slice(0, 10)}\n${tags.length ? `tags: [${tags.map((t) => JSON.stringify(t)).join(', ')}]\n` : ''}---\n\n# ${b.title}\n${b.author ? `*${b.author}*\n` : ''}`;
+  const qs = ns.filter((n) => n.q);
   if (qs.length) {
-    md += `\n## Domande\n`;
-    let last = null;
-    for (const n of qs) { if (n.label !== last) { last = n.label; md += `\n### ${n.label}\n\n`; } md += `- ${n.comment.replace(/\n+/g, ' ')}${n.quote ? ` (su: “${n.quote.slice(0, 80)}”)` : ''}\n`; }
-    md += `\n## Note\n`;
+    md += `\n## Domande\n\n`;
+    for (const n of qs) md += `- [ ] ${(n.comment || '').replace(/\n+/g, ' ')}${n.quote ? ` — “${n.quote.replace(/\s+/g, ' ').slice(0, 100)}”` : ''}${n.tags?.length ? ' ' + n.tags.map(hashTag).join(' ') : ''}\n`;
   }
-  for (const n of notesOf(b.id).filter((x) => !x.q)) {
-    md += `\n---\n\n### ${n.label}\n\n`;
+  let last = null;
+  for (const n of ns.filter((x) => !x.q)) {
+    if (n.label !== last) { last = n.label; md += `\n## ${n.label || 'Senza capitolo'}\n`; }
+    md += `\n`;
     if (n.quote) md += quoteShown(n).split('\n').map((l) => '> ' + l).join('\n') + '\n\n';
-    if (n.recap) md += '*(riassunto del paragrafo' + (n.sketch?.length ? ', con disegno a mano' : '') + ')*\n\n';
-    else if (n.mark) md += '*(simbolo nel margine' + (n.sketch?.length ? ', con disegno a mano' : '') + ')*\n\n';
-    if (n.comment) md += n.comment + '\n';
+    const meta = [noteKind(n), n.sketch?.length ? 'con disegno a mano' : '', new Date(n.created || Date.now()).toLocaleDateString('it-IT')].filter(Boolean).join(' · ');
+    md += `*${meta}*${n.tags?.length ? ' ' + n.tags.map(hashTag).join(' ') : ''}\n`;
+    if (n.comment) md += '\n' + n.comment + '\n';
   }
+  return md;
+}
+const csvCell = (v) => { const t = String(v ?? ''); return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+/** Readwise's import format: Highlight, Title, Author, URL, Note, Location, Date. Tags go in the note as ".tag". */
+function readwiseCSV(books) {
+  const rows = [['Highlight', 'Title', 'Author', 'URL', 'Note', 'Location', 'Date']];
+  const d2 = (t) => { const d = new Date(t || Date.now()), z = (x) => String(x).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
+  for (const b of books) notesOf(b.id).forEach((n, i) => {
+    const hl = (n.quote || '').replace(/\s+/g, ' ').trim() || (n.q ? n.comment : '');
+    if (!hl) return;
+    const tags = [...(n.tags || []), n.q ? 'domanda' : ''].filter(Boolean).map((t) => '.' + t.replace(/\s+/g, '_'));
+    const note = [n.quote && n.comment ? n.comment : '', tags.join(' ')].filter(Boolean).join('\n');
+    rows.push([hl.slice(0, 8000), b.title || 'Senza titolo', b.author || '', '', note, i + 1, d2(n.created)]);
+  });
+  return rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
+}
+async function saveOut(name, data, type, done) {
   const dl = window.claude?.use ? await window.claude.use('downloads').catch(() => null) : null;
   if (dl) {
-    try { await dl.save({ filename: `${b.title.replace(/[\\/:*?"<>|]/g, '-')} - appunti.md`, data: md }); toast('Note esportate'); return; }
-    catch (e) { if (e?.code === 'declined') return; }
+    try { await dl.save({ filename: name, data }); toast(done); return; }
+    catch (e) { if (e?.code === 'declined') return; console.warn(e); }
   }
-  try { await navigator.clipboard.writeText(md); toast('Note copiate negli appunti in formato Markdown'); }
-  catch { toast('Impossibile esportare da qui.'); }
+  const blob = data instanceof Blob ? data : new Blob([data], { type });
+  if (navigator.canShare?.({ files: [new File([blob], name, { type })] })) {
+    try { await navigator.share({ files: [new File([blob], name, { type })] }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+  }
+  const a = el('a', { href: URL.createObjectURL(blob), download: name });
+  document.body.append(a); a.click(); a.remove(); toast(done);
+}
+const exportMd = (b) => saveOut(`${safeName(b.title)} - appunti.md`, bookMarkdown(b), 'text/markdown', 'Note esportate in Markdown');
+const exportCsv = (books, name) => saveOut(name, '﻿' + readwiseCSV(books), 'text/csv', 'File per Readwise esportato');
+async function exportAllMd() {
+  const zip = new JSZip();
+  for (const b of Store.all('book')) if (notesOf(b.id).length) zip.file(`${safeName(b.title)}.md`, bookMarkdown(b));
+  saveOut(`Appunti-note-${new Date().toISOString().slice(0, 10)}.zip`, await zip.generateAsync({ type: 'blob' }), 'application/zip', 'Note esportate: un file Markdown per libro');
+}
+function exportNotes(e) {
+  const b = S.book;
+  popMenu(e?.currentTarget || document.body, [
+    { label: 'Markdown', sub: 'Un file con citazioni, note, tag e simboli (Obsidian, Notion, Note)', onClick: () => exportMd(b) },
+    { label: 'Readwise (CSV)', sub: 'Da caricare su readwise.io/import_bulk', onClick: () => exportCsv([b], `${safeName(b.title)} - readwise.csv`) },
+  ]);
 }
 
 // ---------- Light spaced review of the questions ----------
