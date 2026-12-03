@@ -3602,7 +3602,6 @@ function makeMargin(opts) {
       sketch: [],
     };
     Store.put(note);
-    Canvas.autoPlace(note); // the new symbol also appears on the canvas, in the "Da sistemare" column
     Read.undo.push({ kind: 'unsym', id: note.id, ink, list: inside });
     try { if (!localStorage.getItem('appunti-symbol-tip')) { toast('Simbolo creato: toccalo per aprire la sua nota'); localStorage.setItem('appunti-symbol-tip', '1'); } } catch {}
     return true;
@@ -6170,7 +6169,7 @@ const Canvas = {
     const bar = el('header', { class: 'bar' },
       ibtn('back', 'Torna al libro', () => this.close()),
       el('div', { class: 'title', text: 'Tela – ' + this.book.title }),
-      ibtn('link', 'Collega una nota', (e) => this.linkMenu(e.currentTarget)),
+      ibtn('link', 'Richiama simboli e note sulla tela', (e) => this.linkMenu(e.currentTarget)),
       ibtn('newpage', 'Nuovo foglio: una pagina a righe da scrivere, posata sulla tela', () => this.newSheet()),
       zl,
       ibtn('recall', 'Richiamo: ridisegna la mappa a memoria, poi confronta', () => this.startRecall()),
@@ -6465,14 +6464,25 @@ const Canvas = {
 
   // ---- note cards ----
   linkMenu(anchor) {
-    const notes = notesOf(this.book.id);
-    const sym = notes.filter((n) => n.mark), other = notes.filter((n) => !n.mark);
-    const item = (n) => ({ label: n.label + (n.mark ? ' · simbolo' : ''), sub: (n.comment || n.quote || '').slice(0, 60), onClick: () => this.addCard(n) });
-    const items = [...sym.map(item)];
-    if (sym.length && other.length) items.push('sep');
-    items.push(...other.map(item));
+    const notes = notesOf(this.book.id), on = new Set(this.items.map((it) => it.noteId));
+    const fresh = notes.filter((n) => n.mark && !on.has(n.id)), placed = notes.filter((n) => n.mark && on.has(n.id)), other = notes.filter((n) => !n.mark && !on.has(n.id));
+    const item = (n, mark = '') => ({ label: mark + n.label + (n.mark ? ' · simbolo' : ''), sub: (n.comment || n.quote || '').slice(0, 60), onClick: () => this.addCard(n) });
+    const items = [];
+    if (fresh.length > 1) items.push({ label: `Richiama tutti i simboli nuovi (${fresh.length})`, onClick: () => this.addCards(fresh) });
+    items.push(...fresh.map((n) => item(n)));
+    if (items.length && other.length) items.push('sep');
+    items.push(...other.map((n) => item(n)));
+    if (placed.length) { if (items.length) items.push('sep'); items.push(...placed.map((n) => item(n, '✓ '))); }
     if (!items.length) { toast('Non ci sono ancora note: fai un segno e giraci intorno due volte per creare un simbolo.'); return; }
     popMenu(anchor, items);
+  },
+  /** Several cards at once, in a column at the middle of the view. */
+  addCards(list) {
+    const r = this.els.stage.getBoundingClientRect();
+    const [x, y] = this.toWorld(r.left + r.width / 2 - 90, r.top + 60);
+    this.snapshot();
+    list.forEach((n, i) => this.items.push({ id: 'c' + uid().slice(0, 8), noteId: n.id, x: Math.round(x), y: Math.round(y + i * 84) }));
+    this.renderItems(); this.markDirty();
   },
   addCard(n) {
     const r = this.els.stage.getBoundingClientRect();
@@ -6520,20 +6530,16 @@ const Canvas = {
     const n = items.filter((i) => i.inbox).length;
     return { id: 'c' + uid().slice(0, 8), noteId: note.id, x: 80, y: 60 + n * 84, inbox: true };
   },
-  autoPlace(note) {
-    if (this.root && this.book?.id === note.bookId) { this.items.push(this.inboxItem(this.items, note)); this.renderItems(); this.markDirty(); return; }
-    const id = `cv-${note.bookId}`;
-    const rec = Store.get(id) || { id, type: 'canvas', bookId: note.bookId, items: [], chunks: 0 };
-    rec.items = [...(rec.items || []), this.inboxItem(rec.items || [], note)];
-    Store.put(rec, { silent: true });
-  },
+  // New symbols no longer land on the canvas by themselves: they wait in the menu of the
+  // link button ("Richiama"), which lists first the ones not on the canvas yet.
+  autoPlace() {},
 
   renderItems() {
     const box = this.els.items;
     box.replaceChildren();
     // Cards of deleted symbols that were never arranged just go away.
-    this.items = this.items.filter((it) => !(it.inbox && !Store.get(it.noteId)));
-    if (this.items.some((it) => it.inbox)) box.append(el('div', { class: 'cv-inbox-title', text: 'Da sistemare', style: { left: '80px', top: '30px' } }));
+    // Cards put there by themselves and never arranged leave the canvas (the menu calls them back).
+    if (this.items.some((it) => it.inbox)) { this.items = this.items.filter((it) => !it.inbox); this.markDirty(); }
     // Sheets whose page was deleted go away too.
     this.items = this.items.filter((it) => it.kind !== 'sheet' || Store.get(it.pageId));
     for (const it of this.items) {
@@ -7393,7 +7399,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 91;
+const APP_VERSION = 92;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
