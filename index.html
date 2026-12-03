@@ -4188,6 +4188,8 @@ function scribbleVictims(ink, p, w, minTurns, self, test = false) {
   }
   const diag = Math.hypot(x1 - x0, y1 - y0);
   if (diag < 8 * upp || len < 3.5 * diag) return null;
+  // A circle (even gone round twice) is never a scribble: a zig-zag doesn't wind around.
+  if (loopInfo(p).turns > 0.6) return null;
   // Resample every few px and count the sharp turns back.
   const step = 4 * upp, q = [[p[0], p[1]]];
   for (let i = 3; i < p.length; i += 3) { const l = q[q.length - 1]; if (Math.hypot(p[i] - l[0], p[i + 1] - l[1]) >= step) q.push([p[i], p[i + 1]]); }
@@ -4195,7 +4197,7 @@ function scribbleVictims(ink, p, w, minTurns, self, test = false) {
   for (let i = 2; i < q.length - 2; i++) {
     const ax = q[i][0] - q[i - 2][0], ay = q[i][1] - q[i - 2][1], bx = q[i + 2][0] - q[i][0], by = q[i + 2][1] - q[i][1];
     const d = (ax * bx + ay * by) / ((Math.hypot(ax, ay) * Math.hypot(bx, by)) || 1);
-    if (d < -0.3 && i - last > 2) { turns++; last = i; }
+    if (d < -0.6 && i - last > 2) { turns++; last = i; } // a real turn back, not a curve
   }
   if (turns < minTurns) return null;
   if (test) return [];
@@ -4248,12 +4250,13 @@ const HoverScribble = (() => {
     }
     const diag = Math.hypot(x1 - x0, y1 - y0);
     if (diag < 8 || len < 3.5 * diag) return false;
+    if (loopInfo(pts.flatMap((q) => [q[0], q[1], 0])).turns > 0.6) return false; // circling, not scribbling
     const q = [pts[0]];
     for (const p of pts) { const l = q[q.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) >= 4) q.push(p); }
     let turns = 0, last = -9;
     for (let i = 2; i < q.length - 2; i++) {
       const ax = q[i][0] - q[i - 2][0], ay = q[i][1] - q[i - 2][1], bx = q[i + 2][0] - q[i][0], by = q[i + 2][1] - q[i][1];
-      if ((ax * bx + ay * by) / ((Math.hypot(ax, ay) * Math.hypot(bx, by)) || 1) < -0.3 && i - last > 2) { turns++; last = i; }
+      if ((ax * bx + ay * by) / ((Math.hypot(ax, ay) * Math.hypot(bx, by)) || 1) < -0.6 && i - last > 2) { turns++; last = i; }
     }
     return turns >= 6;
   };
