@@ -566,6 +566,8 @@ label.btn { cursor: pointer; }
 .dl-bar > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
 .dict-src { margin-top: 6px; opacity: .8; }
 .dict-head { margin: 8px 0 0; }
+.bm-btn.marked { color: var(--sym); }
+.bm-btn.marked svg { fill: currentColor; }
 .tag-lbl { font-size: 12px; color: var(--muted); margin-right: 2px; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tag.tc { background: hsl(var(--th) 30% 22%); border-color: hsl(var(--th) 25% 32%); color: hsl(var(--th) 60% 82%); } :root:not([data-theme="light"]) .tag.tc.pick { background: none; color: hsl(var(--th) 40% 70%); } }
 :root[data-theme="dark"] .tag.tc { background: hsl(var(--th) 30% 22%); border-color: hsl(var(--th) 25% 32%); color: hsl(var(--th) 60% 82%); } :root[data-theme="dark"] .tag.tc.pick { background: none; color: hsl(var(--th) 40% 70%); }
@@ -6875,7 +6877,7 @@ async function openBook(id, then) {
   const bar = el('header', { class: 'bar' }, back, el('div', { class: 'title', text: book.title }));
   actions.push(
     ibtn('settings', 'Impostazioni', () => settingsSheet()),
-    ibtn('bookmark', 'Segnalibro: aggiungi o togli qui', () => toggleBookmark()),
+    ibtn('bookmark', 'Segnalibro: aggiungi o togli qui', () => toggleBookmark(), { cls: 'bm-btn' }),
     ibtn('canvas', 'Tela infinita', () => { Canvas.open(S.book); }, { cls: 'tog-canvas' }),
     ibtn('notes', 'Note', () => togglePanel('notes'), { cls: 'tog-notes' }),
   );
@@ -6984,7 +6986,7 @@ function dictCtl(render) {
   } });
   return el('div', { class: 'segs' }, b);
 }
-const APP_VERSION = 66;
+const APP_VERSION = 67;
 function settingsSheet() {
   modal((box, close) => {
     box.classList.add('settings-modal');
@@ -7355,13 +7357,31 @@ function scrollFrac() {
   const sc = S.engine.scroller, max = sc.scrollHeight - sc.clientHeight;
   return max > 0 ? +(sc.scrollTop / max).toFixed(3) : 0;
 }
+/** The bookmark of the place on screen, if there is one. */
+function bookmarkHere() {
+  if (!S.engine || !S.book) return null;
+  const loc = S.engine.location?.(), frac = scrollFrac();
+  if (!loc) return null;
+  return bookmarksOf(S.book.id).find((b) => b.pos === loc.pos && (frac == null || Math.abs((b.frac || 0) - frac) < 0.04)) || null;
+}
+/** The bookmark button is filled in while you are on a bookmarked page. */
+function syncBookmarkBtn() {
+  const on = !!bookmarkHere();
+  document.querySelectorAll('.bm-btn').forEach((b) => { b.classList.toggle('marked', on); b.setAttribute('aria-pressed', String(on)); });
+}
+(() => {
+  let raf = 0;
+  document.addEventListener('scroll', (e) => { if (!raf && e.target?.classList?.contains('scroller')) raf = requestAnimationFrame(() => { raf = 0; syncBookmarkBtn(); }); }, { capture: true, passive: true });
+  Store.on?.(() => requestAnimationFrame(syncBookmarkBtn));
+})();
 function toggleBookmark() {
   if (!S.engine) return;
   const loc = S.engine.location(), frac = scrollFrac();
-  const here = bookmarksOf(S.book.id).find((b) => b.pos === loc.pos && (frac == null || Math.abs((b.frac || 0) - frac) < 0.04));
-  if (here) { Store.remove(here.id); toast('Segnalibro tolto'); return; }
+  const here = bookmarkHere();
+  if (here) { Store.remove(here.id); toast('Segnalibro tolto'); syncBookmarkBtn(); return; }
   Store.put({ id: 'bm' + uid().replace(/-/g, '').slice(0, 12), type: 'bookmark', bookId: S.book.id, pos: loc.pos, frac, label: loc.label + (frac ? ` · ${Math.round(frac * 100)}%` : ''), created: now() });
   toast('Segnalibro aggiunto: lo trovi nel pannello Note');
+  syncBookmarkBtn();
 }
 async function goBookmark(b) {
   closeOverlayOnNarrow();
