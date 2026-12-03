@@ -4441,9 +4441,9 @@ function pencilPalette(x, y) {
   const inCanvas = !!document.querySelector('.cv-view .read-tools, .sheet-view .read-tools');
   const tools = inCanvas
     ? [['pen', 'tPen', 'Penna'], ['pencil', 'tPencil', 'Matita'], ['hl', 'tMarker', 'Evidenziatore'], ['eraser', 'tEraser', 'Gomma'], ['lasso', 'lasso', 'Lazo']]
-    : [['pen', 'tPen', 'Penna'], ['pencil', 'tPencil', 'Matita'], ['hl', 'tMarker', 'Evidenzia'], ['ul', 'tUnder', 'Sottolinea'], ['quote', 'tQuote', 'Citazione'], ['eraser', 'tEraser', 'Gomma']];
+    : [['pen', 'tPen', 'Penna'], ['pencil', 'tPencil', 'Matita'], ['hl', 'tMarker', 'Evidenzia'], ['ul', 'tUnder', 'Sottolinea'], ['quote', 'tQuote', 'Citazione'], ['eraser', 'tEraser', 'Gomma'], ['lens', 'lens', 'Lente']];
   const step = 360 / tools.length;
-  tools.forEach(([k, name, label], i) => pal.append(at(el('button', { type: 'button', class: 'pp-tool' + (Read.tool === k ? ' on' : ''), title: label, 'aria-label': label, html: icon(name), onclick: () => { applyTool({ tool: k }); close(); } }), R1, i * step)));
+  tools.forEach(([k, name, label], i) => pal.append(at(el('button', { type: 'button', class: 'pp-tool' + ((k === 'lens' ? Lens.on : Read.tool === k) ? ' on' : ''), title: label, 'aria-label': label, html: icon(name), onclick: () => { close(); if (k === 'lens') { Lens.toggle(); document.querySelector('.read-tools [aria-label="Lente"]')?.classList.toggle('on', Lens.on); } else applyTool({ tool: k }); } }), R1, i * step)));
   const hlTool = Read.tool === 'hl' || Read.tool === 'ul';
   const inkTool = Read.tool === 'pen' || Read.tool === 'pencil' ? Read.tool : 'pen';
   const names = { ink: 'Nero', blue: 'Blu', red: 'Rosso', green: 'Verde', orange: 'Arancione' };
