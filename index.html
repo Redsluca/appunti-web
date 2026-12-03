@@ -122,7 +122,10 @@ button { cursor: pointer; }
 .empty .btn.primary { background: var(--ink); color: var(--paper); border-radius: 20px; padding: 0 18px; min-height: 40px; }
 .modal .pastezone { margin-top: 4px; }
 /* Note: one sheet for handwriting and typing */
-.note-sheet { position: relative; width: 100%; aspect-ratio: 10 / 7; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); overflow: hidden; }
+.sheet-more { align-self: center; margin: -2px auto 0; display: block; border: 1px dashed var(--line); background: none; color: var(--muted, #888); border-radius: 999px; padding: 4px 14px; font: inherit; font-size: 13px; }
+.note-sheet { position: relative; width: 100%; aspect-ratio: 10 / 7; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); overflow: hidden; overflow: clip; flex: none; }
+/* In the window's grid the sheet keeps its full height (it used to shrink and cover the tags). */
+.modal { grid-auto-rows: max-content; }
 .modal .note-sheet textarea, .note-sheet textarea { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border: 0; border-radius: 0; resize: none; background: transparent; box-shadow: none; min-height: 0; padding: 14px 16px; font-size: 17px; line-height: 28px; outline: none; }
 .modal .note-sheet canvas.sketch, .note-sheet canvas.sketch { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border: 0; border-radius: 0; background: transparent; pointer-events: none; aspect-ratio: auto; }
 /* Words to review */
@@ -273,7 +276,7 @@ canvas.sketch.small { width: min(100%, 440px); }
 .sym-preview svg { width: 100%; height: 100%; overflow: visible; }
 .sym-preview.small-sym { width: 30px; height: 30px; }
 .thumbrow { display: flex; gap: 10px; align-items: flex-start; margin: 6px 0; }
-.sketch-thumb { width: 150px; height: 105px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
+.sketch-thumb { width: 150px; height: auto; max-height: 260px; object-fit: contain; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
 /* Writing on the book */
 .ink-layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; overflow: visible; }
 .penmode { touch-action: pan-x pan-y; }
@@ -320,6 +323,10 @@ mark.hl.ul { background: transparent; text-decoration: underline; text-decoratio
 .tool-fly .flip svg { width: 16px; height: 16px; opacity: .7; }
 
 .noselect, .noselect *:not(textarea):not(input) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* iPadOS won't focus a field whose parent can't be selected: fields always can. */
+input, textarea, [contenteditable] { -webkit-user-select: text !important; user-select: text !important; }
+.modal { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.note-sheet, .note-sheet textarea { touch-action: pan-y; }
 .side-head, .nb-tools { -webkit-user-select: none; user-select: none; }
 .symbol-pad { width: min(300px, 100%); aspect-ratio: 1; margin: 0 auto; display: block; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); touch-action: none; }
 .dict ol { margin: 0; padding-left: 22px; line-height: 1.5; }
@@ -539,6 +546,14 @@ label.btn { cursor: pointer; }
 .nav-modal .seg { margin: 8px 0; }
 .tag-edit { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .tag { display: inline-flex; align-items: center; gap: 2px; padding: 2px 8px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); color: var(--ink); font: inherit; font-size: 12px; line-height: 20px; }
+.tag.tc { --th: 200; background: hsl(var(--th) 70% 92%); border-color: hsl(var(--th) 45% 80%); color: hsl(var(--th) 45% 28%); }
+.tag.tc.pick { background: none; border-style: dashed; color: hsl(var(--th) 35% 40%); cursor: pointer; -webkit-user-select: none; user-select: none; }
+.tag-edit { flex-direction: column; align-items: stretch; }
+.tag-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.modal input.tag-input[type="text"] { height: auto; flex: 1; width: auto; min-width: 120px; margin: 0; border: 0; border-bottom: 1px dashed var(--line); border-radius: 0; background: none; box-shadow: none; padding: 4px 2px; outline: none; }
+.tag-lbl { font-size: 12px; color: var(--muted); margin-right: 2px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tag.tc { background: hsl(var(--th) 30% 22%); border-color: hsl(var(--th) 25% 32%); color: hsl(var(--th) 60% 82%); } :root:not([data-theme="light"]) .tag.tc.pick { background: none; color: hsl(var(--th) 40% 70%); } }
+:root[data-theme="dark"] .tag.tc { background: hsl(var(--th) 30% 22%); border-color: hsl(var(--th) 25% 32%); color: hsl(var(--th) 60% 82%); } :root[data-theme="dark"] .tag.tc.pick { background: none; color: hsl(var(--th) 40% 70%); }
 .tag-x { border: 0; background: none; color: var(--muted); font-size: 15px; line-height: 1; padding: 0 0 0 4px; cursor: pointer; }
 .tag-input { flex: 1; min-width: 100px; border: 0; border-bottom: 1px dashed var(--line); background: none; padding: 4px 2px; font: inherit; font-size: 14px; color: var(--ink); }
 .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
@@ -698,6 +713,26 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.remove(), 2600);
 }
 
+// ---------- Palm rejection ----------
+// Like Concepts: while the Pencil writes (or hovers, on iPads that see it) a resting hand is
+// ignored. A touch counts as the palm when the Pencil was near in the last second, or when
+// the contact is wide (a fingertip is about 20 px, a palm much more).
+const Palm = {
+  penT: 0,
+  is(e) {
+    if (!e || e.pointerType !== 'touch') return false;
+    if (performance.now() - this.penT < 1000) return true;
+    return Math.max(e.width || 0, e.height || 0) > 44;
+  },
+  /** For touch events: a wide contact, or the Pencil just used. */
+  touch(ev) {
+    if (performance.now() - this.penT < 1000) return true;
+    return [...(ev.touches || [])].some((t) => t.touchType !== 'stylus' && Math.max(t.radiusX || 0, t.radiusY || 0) > 22);
+  },
+};
+['pointerdown', 'pointermove', 'pointerup'].forEach((t) => window.addEventListener(t, (e) => { if (e.pointerType === 'pen') Palm.penT = performance.now(); }, { capture: true, passive: true }));
+window.addEventListener('touchstart', (e) => { if ([...e.touches].some((t) => t.touchType === 'stylus')) Palm.penT = performance.now(); }, { capture: true, passive: true });
+
 function modal(build) {
   const scrim = el('div', { class: 'scrim' });
   const box = el('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' });
@@ -712,7 +747,16 @@ function modal(build) {
     box.querySelectorAll('canvas').forEach((c) => { c.width = c.height = 0; });
   };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
-  scrim.addEventListener('pointerdown', (e) => { if (e.target === scrim) close(); });
+  // A tap outside closes: a real tap (down and up outside, short, still), never the palm.
+  let out = null;
+  scrim.addEventListener('pointerdown', (e) => { out = e.target === scrim && !Palm.is(e) && !(e.pointerType === 'touch' && !e.isPrimary) ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() } : null; });
+  scrim.addEventListener('pointerup', (e) => {
+    const o = out; out = null;
+    if (!o || o.id !== e.pointerId || e.target !== scrim || Palm.is(e)) return;
+    if (performance.now() - o.t > 500 || Math.hypot(e.clientX - o.x, e.clientY - o.y) > 12) return;
+    close();
+  });
+  scrim.addEventListener('pointercancel', () => { out = null; });
   document.addEventListener('keydown', onKey);
   build(box, close);
   if (!closed) document.body.append(scrim);
@@ -3370,7 +3414,7 @@ function makeMargin(opts) {
       const bw = Math.max(44, (mk.w + 12) * k), bh = Math.max(44, (mk.h + 12) * k);
       const top = symTop(m, opts.anchor?.(), mk.a);
       const cx = (mk.x + mk.w / 2) * k, cy = (top ?? mk.y * hu * k) + (mk.h / 2) * k;
-      const sym = el('button', { class: 'symbol', type: 'button', title: 'Apri la nota', 'aria-label': `Nota a mano, ${n.label}`,
+      const sym = el('button', { class: 'symbol', type: 'button', 'data-id': n.id, title: 'Apri la nota', 'aria-label': `Nota a mano, ${n.label}`,
         style: { left: cx - bw / 2 + 'px', top: cy - bh / 2 + 'px', width: bw + 'px', height: bh + 'px', '--sw': (mk.w + 12) * k + 'px', '--sh': (mk.h + 12) * k + 'px' } });
       sym.append(symbolSVG(mk.s, mk.w, mk.h, 'var(--sym)'));
       bindSymbol(sym, n);
@@ -3434,14 +3478,18 @@ function sketchPad(d, box, opts = {}) {
   const tools = el('div', { class: 'row' });
   let raf = 0;
   const redrawSoon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; redraw(); }); };
+  // The sheet's height in units (width 1000): a note sheet grows downward as you write near its end.
+  const H = () => d.sheetH || SKH;
+  const grow = () => { d.sheetH = H() + SKGROW; opts.onGrow?.(d.sheetH); redraw(); };
   const redraw = () => {
     const r = canvas.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    if (canvas.width !== Math.round(r.width * dpr)) { canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.width * dpr * SKH / SKW); }
+    const cw = Math.round(r.width * dpr), ch = Math.round(r.width * dpr * H() / SKW);
+    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
     const ctx = canvas.getContext('2d');
     const k = canvas.width / SKW;
     ctx.setTransform(k, 0, 0, k, 0, 0);
-    ctx.clearRect(0, 0, SKW, SKH);
+    ctx.clearRect(0, 0, SKW, H());
     for (const s of d.sketch) Notebook.drawStroke(ctx, s);
   };
   const syncTools = () => {
@@ -3456,16 +3504,16 @@ function sketchPad(d, box, opts = {}) {
   };
   syncTools();
   let cur = null, erasing = false;
-  const toU = (e) => { const r = canvas.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * SKW, ((e.clientY - r.top) / r.height) * SKH]; };
+  const toU = (e) => { const r = canvas.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * SKW, ((e.clientY - r.top) / r.height) * H()]; };
   // opts.surface: one sheet where the Pencil draws and the finger types (the canvas lies over
   // a text box). Without it the canvas is a pad of its own where the finger scrolls.
   const surf = opts.surface || canvas;
   if (opts.surface) {
-    surf.addEventListener('touchstart', (e) => { if (e.cancelable && [...e.touches].some((t) => t.touchType === 'stylus')) e.preventDefault(); }, { passive: false });
+    surf.addEventListener('touchstart', (e) => { if (e.cancelable && ([...e.touches].some((t) => t.touchType === 'stylus') || Palm.touch(e))) e.preventDefault(); }, { passive: false });
   } else noTouchDefault(canvas);
   let downAt = null;
   surf.addEventListener('pointerdown', (e) => {
-    if (opts.surface && e.pointerType === 'touch') return; // the finger reaches the text box
+    if (opts.surface && e.pointerType === 'touch') return; // the finger reaches the text box (the palm is stopped above)
     e.preventDefault(); clearSelection();
     if (e.pointerType === 'touch') { touchScroll(e, box); return; } // the finger scrolls, only the Pencil draws
     downAt = [e.clientX, e.clientY, e.pointerType];
@@ -3491,7 +3539,9 @@ function sketchPad(d, box, opts = {}) {
     if (opts.surface && cur && downAt?.[2] === 'mouse' && e && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 3) {
       d.sketch.pop(); undo.pop(); redraw(); opts.onClick?.(e);
     }
+    const low = cur && opts.onGrow && cur.p.some((v, i) => i % 3 === 1 && v > H() - SKGROW * 0.45);
     cur = null; erasing = false; downAt = null;
+    if (low) grow(); // wrote near the bottom: more paper below
   };
   surf.addEventListener('pointerup', end); surf.addEventListener('pointercancel', end);
   let lastE = null;
@@ -3500,10 +3550,10 @@ function sketchPad(d, box, opts = {}) {
     lastE = [x, y];
     if (res) { d.sketch = res.strokes; redrawSoon(); }
   }
-  return { tools, canvas, redraw };
+  return { tools, canvas, redraw, grow, H };
 }
 
-const SKW = 1000, SKH = 700;
+const SKW = 1000, SKH = 700, SKGROW = 350;
 function sketchEditor(note) {
   const d = JSON.parse(JSON.stringify(note));
   d.sketch = d.sketch || [];
@@ -3546,7 +3596,9 @@ function sketchThumb(n) {
   const wrap = el('div', { class: 'thumbrow' });
   if (n.mark) wrap.append(el('span', { class: 'sym-preview small-sym' }, symbolSVG(n.mark.s, n.mark.w, n.mark.h, 'var(--sym)')));
   if (n.sketch?.length) {
-    const c = el('canvas', { class: 'sketch-thumb', width: '300', height: '210' });
+    const maxY = n.sketch.reduce((m, s) => { for (let i = 1; i < (s.p?.length || 0); i += 3) m = Math.max(m, s.p[i]); return m; }, 0);
+    const h = Math.max(SKH, Math.min(n.sheetH || SKH, maxY + 40));
+    const c = el('canvas', { class: 'sketch-thumb', width: '300', height: String(Math.round(300 * h / SKW)) });
     const ctx = c.getContext('2d');
     ctx.setTransform(300 / SKW, 0, 0, 300 / SKW, 0, 0);
     for (const s of n.sketch) Notebook.drawStroke(ctx, s);
@@ -3802,7 +3854,7 @@ function makeInk(book, pos, opt = {}) {
     for (const n of Store.all('note', (x) => x.bookId === book.id && x.pos === pos && x.mark?.side === 'page')) {
       const mk = n.mark;
       const bw = Math.max(44, (mk.w + 12) * k), bh = Math.max(44, (mk.h + 12) * k);
-      const sym = el('button', { class: 'symbol', type: 'button', title: 'Apri la nota', 'aria-label': `Nota a mano, ${n.label}`,
+      const sym = el('button', { class: 'symbol', type: 'button', 'data-id': n.id, title: 'Apri la nota', 'aria-label': `Nota a mano, ${n.label}`,
         style: { left: (mk.x + mk.w / 2) * k - bw / 2 + 'px', top: (symTop(host, art, mk.a) ?? mk.y * k) + (mk.h / 2) * k - bh / 2 + 'px', width: bw + 'px', height: bh + 'px', '--sw': (mk.w + 12) * k + 'px', '--sh': (mk.h + 12) * k + 'px' } });
       sym.append(symbolSVG(mk.s, mk.w, mk.h, 'var(--sym)'));
       // Opened on pointer up, not click: a Pencil tap never produces a click here
@@ -4016,15 +4068,86 @@ function penUnderline(ink, s) {
   toast(word ? `“${text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')}” tra le parole da ripassare` : 'Sottolineatura salvata');
   return true;
 }
+/** A quick circle (no pause) around a word or a few words of one line underlines them in the
+ *  pen's colour. With the half-second pause at the end the circle makes a symbol instead. */
+function penCircleWord(ink, s) {
+  const upp = ink.unitsPerPx(), hr = ink.hostRect?.();
+  if (!hr || !S.engine?.cacheSelection || !isLoop(s.p, upp)) return false;
+  const [x0, y0, x1, y1] = loopInfo(s.p).box;
+  const w = (x1 - x0) / upp, h = (y1 - y0) / upp;
+  if (h > 80 || w < 14) return false; // a big circle is a drawing (or, with the pause, a symbol)
+  if (marksInLoop(ink, [s])) return false; // circling marks of your own: leave it as ink
+  const left = hr.left + x0 / upp, right = hr.left + x1 / upp, top = hr.top + y0 / upp, bottom = hr.top + y1 / upp, ym = (top + bottom) / 2;
+  const pad = Math.min(10, w * 0.18);
+  let a = null, b = null;
+  for (const dy of [0, -4, 4, -8, 8]) {
+    const ca = caretAt1(left + pad, ym + dy), cb = caretAt1(right - pad, ym + dy);
+    if (!ca || !cb) continue;
+    const ra = document.createRange(); ra.setStart(ca.node, ca.offset);
+    const rb = document.createRange(); rb.setStart(cb.node, cb.offset);
+    const ta = ra.getBoundingClientRect(), tb = rb.getBoundingClientRect();
+    if (Math.abs(ta.top - tb.top) > 6) continue; // one line only
+    const mid = (ta.top + ta.bottom) / 2;
+    if (mid < top || mid > bottom) continue; // the line runs through the circle
+    a = ca; b = cb; break;
+  }
+  if (!a) return false;
+  const range = rangeBetween(a, b);
+  if (!range.toString().trim()) return false;
+  S.engine.cacheSelection(range);
+  const n = highlightSelection(COLORS['pen_' + Read.pen] ? 'pen_' + Read.pen : 'pen_red', false, 'u', true);
+  if (!n) return false;
+  ink.remove(s);
+  Read.undo.push({ kind: 'note', id: n.id });
+  toast('Sottolineata (cerchio con pausa = simbolo)');
+  return true;
+}
 function scribbleErase(ink, s) {
-  const victims = scribbleVictims(ink, s.p, s.w, 6, s);
-  if (!victims) return false;
-  ink.removeMany([...victims, s]);
-  Read.undo.push({ kind: 'erase', inks: [{ ink, list: victims, added: [] }], notes: [] });
+  // The scribble in screen px, so it erases on every layer it crosses (the page, the
+  // margins, the next paragraph) and the symbols under it, not only on the ink it began on.
+  const hr = ink.hostRect?.(), upp = ink.unitsPerPx();
+  if (!hr) return false;
+  const pts = []; for (let i = 0; i < s.p.length; i += 3) pts.push([hr.left + s.p[i] / upp, hr.top + s.p[i + 1] / upp]);
+  if (!scribbleVictims(ink, s.p, s.w, 6, s, true)) return false; // not a zig-zag
+  // A zig-zag over nothing stays as ink (it may be writing).
+  if (!scribbleScreen(pts, s.w / upp, s)) return false;
+  ink.remove(s);
+  return true;
+}
+/** Erase what a zig-zag (client px points) passes over: strokes on any ink, and symbols.
+ *  One undo step brings everything back. Returns false when nothing was under it. */
+function scribbleScreen(pts, wPx = 0, self = null) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const inks = [], notes = [];
+  for (const ink of AllInks) {
+    const r = ink.hostRect?.();
+    if (!r || !r.width || r.right < x0 - 10 || r.left > x1 + 10 || r.bottom < y0 - 10 || r.top > y1 + 10 || !ink.all().length) continue;
+    const p = []; for (const q of pts) { const [x, y] = ink.toUnits(q[0], q[1]); p.push(x, y, 0.5); }
+    const victims = scribbleVictims(ink, p, wPx * ink.unitsPerPx(), 0, self);
+    if (!victims?.length) continue;
+    ink.removeMany(victims);
+    inks.push({ ink, list: victims, added: [] });
+  }
+  // Symbols: the scribble runs over the middle of the symbol.
+  const near = (cx, cy, rad) => pts.some(([x, y], i) => i && segDistPt(cx, cy, pts[i - 1][0], pts[i - 1][1], x, y) < rad);
+  for (const b of document.querySelectorAll('.symbol[data-id]')) {
+    const r = b.getBoundingClientRect();
+    if (!r.width || r.right < x0 || r.left > x1 || r.bottom < y0 || r.top > y1) continue;
+    const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+    if (cx < x0 - 6 || cx > x1 + 6 || cy < y0 - 6 || cy > y1 + 6 || !near(cx, cy, Math.max(14, Math.min(r.width, r.height) * 0.35))) continue;
+    const n = Store.get(b.dataset.id);
+    if (!n || notes.some((x) => x.id === n.id)) continue;
+    notes.push(JSON.parse(JSON.stringify(n)));
+  }
+  for (const n of notes) Store.remove(n.id);
+  if (!inks.length && !notes.length) return false;
+  Read.undo.push({ kind: 'erase', inks, notes });
+  if (notes.length) toast(notes.length > 1 ? `${notes.length} simboli cancellati (tocco con due dita per annullare)` : 'Simbolo cancellato (tocco con due dita per annullare)');
   return true;
 }
 /** The strokes of an ink a zig-zag path (units, x/y/pressure triples) scribbles over, or null. */
-function scribbleVictims(ink, p, w, minTurns, self) {
+function scribbleVictims(ink, p, w, minTurns, self, test = false) {
   const upp = ink.unitsPerPx();
   if (p.length / 3 < 8) return null;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, len = 0;
@@ -4044,6 +4167,7 @@ function scribbleVictims(ink, p, w, minTurns, self) {
     if (d < -0.3 && i - last > 2) { turns++; last = i; }
   }
   if (turns < minTurns) return null;
+  if (test) return [];
   // The strokes it crosses: some point of theirs close to the scribble's path.
   const tol = Math.max(6 * upp, w || 0);
   const segD = (x, y, i) => {
@@ -4052,7 +4176,7 @@ function scribbleVictims(ink, p, w, minTurns, self) {
     return Math.hypot(x - ax - t * dx, y - ay - t * dy);
   };
   // ...and mostly covered by it, so a quick pass over the end of a stroke doesn't erase it.
-  const covered = (st) => { let n = 0; for (let j = 0; j < st.p.length; j += 3) if (st.p[j] >= x0 - tol && st.p[j] <= x1 + tol && st.p[j + 1] >= y0 - tol && st.p[j + 1] <= y1 + tol) n++; return n >= 0.65 * st.p.length / 3; };
+  const covered = (st) => { let n = 0; for (let j = 0; j < st.p.length; j += 3) if (st.p[j] >= x0 - tol && st.p[j] <= x1 + tol && st.p[j + 1] >= y0 - tol && st.p[j + 1] <= y1 + tol) n++; return n >= 0.5 * st.p.length / 3; };
   const hit = (st) => {
     if (!covered(st)) return false;
     for (let j = 0; j < st.p.length; j += 3) {
@@ -4105,23 +4229,15 @@ const HoverScribble = (() => {
   const tryErase = (pts) => {
     if (pts.length < 10 || !zigzag(pts)) return false;
     let cx = 0, cy = 0; for (const q of pts) { cx += q[0]; cy += q[1]; } cx /= pts.length; cy /= pts.length;
-    for (const ink of AllInks) {
-      const r = ink.hostRect?.();
-      if (!r || cx < r.left || cx > r.right || cy < r.top || cy > r.bottom || !ink.all().length) continue;
-      const p = []; for (const q of pts) { const [x, y] = ink.toUnits(q[0], q[1]); p.push(x, y, 0.5); }
-      const victims = scribbleVictims(ink, p, 0, 6, null);
-      if (!victims) continue;
-      ink.removeMany(victims);
-      Read.undo.push({ kind: 'erase', inks: [{ ink, list: victims, added: [] }], notes: [] });
-      all.length = 0; flash(cx, cy); navigator.vibrate?.(10);
-      return true;
-    }
-    return false;
+    const onCanvas = document.elementFromPoint(cx, cy)?.closest?.('.cv-stage');
+    if (!(onCanvas ? Canvas.scribble?.(pts.map((q) => [q[0], q[1]])) : scribbleScreen(pts.map((q) => [q[0], q[1]])))) return false;
+    all.length = 0; flash(cx, cy); navigator.vibrate?.(10);
+    return true;
   };
   return {
     move(e) {
       if (e.pointerType !== 'pen' || e.buttons || (Read.tool !== 'pen' && Read.tool !== 'pencil' && Read.tool !== 'eraser') || document.querySelector('.modal')) { all.length = 0; return; }
-      if (!e.target?.closest?.('.scroller, .margin')) { all.length = 0; return; }
+      if (!e.target?.closest?.('.scroller, .margin, .cv-stage')) { all.length = 0; return; }
       const now = performance.now();
       if (all.length && now - all[all.length - 1][2] > 300) all.length = 0;
       for (const ev of (e.getCoalescedEvents?.() || []).length ? e.getCoalescedEvents() : [e]) pts.push([ev.clientX, ev.clientY, now]);
@@ -4610,7 +4726,7 @@ function bindReaderPen(scroller, api) {
       }
     }
     if (e.pointerType === 'touch') {
-      if (penActive || mode) return; // palm resting while writing, or a second finger
+      if (penActive || mode || Palm.is(e)) return; // palm resting while writing, or a second finger
       mode = 'pan';
       scroller.classList.remove('fsel');
       const sr0 = scroller.getBoundingClientRect();
@@ -4802,7 +4918,9 @@ function bindReaderPen(scroller, api) {
       if (!cancel && scribbleErase(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
       if (!cancel && penUnderline(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
       const loops = !cancel && symbolLoops(curInk.all(), cur, curInk.unitsPerPx());
+      const held = PenHold.held();
       PenHold.end();
+      if (!cancel && !loops && !held && Read.tool === 'pen' && penCircleWord(curInk, cur)) { cur = null; curInk = null; curPath = null; return; }
       if (loops && pageSymbol(curInk, loops)) { cur = null; curInk = null; curPath = null; return; }
       curInk.commit();
       Read.undo.push({ kind: 'ink', ink: curInk, s: cur });
@@ -5636,6 +5754,8 @@ const Canvas = {
         // A Pencil tap on an arrow's label changes it.
         if (!startPt.far && !this.recallMode) { const hit = this.linkAt(e.clientX, e.clientY); if (hit) { curPath.remove(); cur = null; this.labelMenu(hit, e.clientX, e.clientY); return; } }
         if (this.recallMode) { this.recallStrokes.push(cur); cur = null; curPath = null; return; }
+        // Scratch over strokes to erase them, like on the page.
+        if (cur.t === 'pen' && this.scribbleWorld(cur.p, cur.w, cur)) { curPath.remove(); cur = null; curPath = null; return; }
         this.snapshot();
         this.strokes.push(cur); cur = null; curPath = null;
         this.markDirty();
@@ -5688,6 +5808,23 @@ const Canvas = {
     if (res) { this.recallStrokes = res.strokes; this.els.recall.replaceChildren(...this.recallStrokes.map((st) => this.pathFor(st))); }
   },
 
+  /** A zig-zag (world units) over strokes erases them; false when it isn't one or hits nothing. */
+  scribbleWorld(p, w, self, minTurns = 6) {
+    const z = this.view.z;
+    const victims = scribbleVictims({ unitsPerPx: () => 1 / z, all: () => this.strokes }, p, w, minTurns, self);
+    if (!victims?.length) return false;
+    this.snapshot();
+    const gone = new Set(victims);
+    this.strokes = this.strokes.filter((st) => !gone.has(st));
+    this.redraw(); this.markDirty();
+    return true;
+  },
+  /** The same from the hovering Pencil (client px points). */
+  scribble(pts) {
+    if (!this.els || this.recallMode) return false;
+    const p = []; for (const [cx, cy] of pts) { const [x, y] = this.toWorld(cx, cy); p.push(x, y, 0.5); }
+    return this.scribbleWorld(p, 0, null, 0);
+  },
   eraseAt(x, y) {
     const r = 10 / this.view.z;
     const res = eraseStrokes(this.strokes, x, y, r, this._lastE);
@@ -6761,9 +6898,10 @@ function openMark(n) {
 
 function saveNote(d) {
   const rec = d.id ? Store.get(d.id) : null;
-  if (rec) { if (d.cloze?.length) rec.cloze = d.cloze; else delete rec.cloze; rec.comment = d.comment; rec.color = d.color; rec.q = !!d.q; if (d.sketch?.length) rec.sketch = d.sketch; else delete rec.sketch; if (d.tags?.length) rec.tags = d.tags; else delete rec.tags; Store.put(rec); return rec; }
+  if (rec) { if (d.cloze?.length) rec.cloze = d.cloze; else delete rec.cloze; rec.comment = d.comment; rec.color = d.color; rec.q = !!d.q; if (d.sketch?.length) rec.sketch = d.sketch; else delete rec.sketch; if (d.sheetH > SKH) rec.sheetH = d.sheetH; else delete rec.sheetH; if (d.tags?.length) rec.tags = d.tags; else delete rec.tags; Store.put(rec); return rec; }
   const n = { id: 'n' + uid().replace(/-/g, '').slice(0, 16), type: 'note', bookId: d.bookId, quote: d.quote, comment: d.comment, color: d.color, style: d.style || null, short: d.short || undefined, q: !!d.q || undefined, cloze: d.cloze?.length ? d.cloze : undefined, pos: d.pos, label: d.label, rects: d.rects, occ: d.occ, created: now() };
   if (d.sketch?.length) n.sketch = d.sketch;
+  if (d.sheetH > SKH) n.sheetH = d.sheetH;
   if (d.tags?.length) n.tags = d.tags;
   Store.put(n);
   return n;
@@ -6777,20 +6915,42 @@ function allTags(bookId) {
   for (const n of Store.all('note', (x) => x.tags?.length && (!bookId || x.bookId === bookId))) for (const t of n.tags) c.set(t, (c.get(t) || 0) + 1);
   return [...c.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([t]) => t);
 }
-/** Chips of the note's tags plus a field to add one (suggests tags used anywhere). */
+// Tags you can pick with one tap, like Notion's select: two to start with, plus every tag you create.
+const TAG_PRESETS = ['domande', 'esperimenti'];
+function savedTags() { try { return JSON.parse(localStorage.getItem('appunti-tags')) || null; } catch { return null; } }
+function tagList() {
+  const mine = savedTags() || TAG_PRESETS;
+  return [...new Set([...mine, ...allTags()])];
+}
+function rememberTag(t) { const l = savedTags() || [...TAG_PRESETS]; if (!l.includes(t)) { l.push(t); try { localStorage.setItem('appunti-tags', JSON.stringify(l)); } catch {} } }
+function forgetTag(t) { const l = (savedTags() || [...TAG_PRESETS]).filter((x) => x !== t); try { localStorage.setItem('appunti-tags', JSON.stringify(l)); } catch {} }
+/** A soft colour per tag, always the same for the same word. */
+function tagHue(t) { let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
+const tagStyle = (t) => ({ '--th': tagHue(t) });
+/** The note's tags as coloured chips, then the tags you can add with a tap and a field for a new one. */
 function tagEditor(d) {
   d.tags = d.tags || [];
   const wrap = el('div', { class: 'tag-edit' });
-  const listId = 'tag-sugg-' + uid().slice(0, 6);
-  const input = el('input', { type: 'text', class: 'tag-input', placeholder: '+ tag', list: listId, 'aria-label': 'Aggiungi un tag', enterkeyhint: 'done', autocapitalize: 'off' });
-  const dl = el('datalist', { id: listId });
+  const input = el('input', { type: 'text', class: 'tag-input', placeholder: '+ nuovo tag', 'aria-label': 'Crea un tag', enterkeyhint: 'done', autocapitalize: 'off' });
   const sync = () => {
-    dl.replaceChildren(...allTags().filter((t) => !d.tags.includes(t)).map((t) => el('option', { value: t })));
-    wrap.replaceChildren(...d.tags.map((t) => el('span', { class: 'tag' }, '#' + t, el('button', { type: 'button', class: 'tag-x', 'aria-label': 'Togli ' + t, text: '×', onclick: () => { d.tags = d.tags.filter((x) => x !== t); sync(); } }))), input, dl);
+    const free = tagList().filter((t) => !d.tags.includes(t));
+    wrap.replaceChildren(
+      el('div', { class: 'tag-row' }, el('span', { class: 'tag-lbl', text: 'Tag' }),
+        ...d.tags.map((t) => el('span', { class: 'tag tc', style: tagStyle(t) }, t, el('button', { type: 'button', class: 'tag-x', 'aria-label': 'Togli ' + t, text: '×', onclick: () => { d.tags = d.tags.filter((x) => x !== t); sync(); } }))),
+        d.tags.length ? null : el('span', { class: 'small', text: 'nessuno' })),
+      el('div', { class: 'tag-row' },
+        ...free.map((t) => {
+          const b = el('button', { type: 'button', class: 'tag tc pick', style: tagStyle(t), text: '+ ' + t, title: 'Tieni premuto per toglierlo dalla lista', onclick: () => { if (b._held) return; d.tags.push(t); sync(); } });
+          // A long press takes a tag off the list (notes that have it keep it).
+          let tm = 0;
+          b.addEventListener('pointerdown', () => { b._held = false; tm = setTimeout(() => { b._held = true; if (confirm(`Togliere “${t}” dalla lista dei tag?`)) { forgetTag(t); sync(); } }, 650); });
+          ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => clearTimeout(tm)));
+          return b;
+        }),
+        input));
   };
-  const add = () => { const t = normTag(input.value); input.value = ''; if (t && !d.tags.includes(t)) { d.tags.push(t); sync(); } input.focus(); };
+  const add = () => { const t = normTag(input.value); input.value = ''; if (t) { rememberTag(t); if (!d.tags.includes(t)) d.tags.push(t); sync(); wrap.querySelector('.tag-input')?.focus(); } };
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(); } });
-  input.addEventListener('change', () => { if (input.value.trim()) add(); });
   input.addEventListener('blur', () => { if (input.value.trim()) add(); });
   sync();
   return wrap;
@@ -6808,7 +6968,7 @@ function quoteShown(n) {
   if (n.short) { const w = q.split(' '); if (w.length > 30) q = w.slice(0, 14).join(' ') + ' … ' + w.slice(-14).join(' '); }
   return n.style === 'side' ? `“${q}”` : q;
 }
-const tagChips = (n) => n.tags?.length ? el('div', { class: 'tags' }, ...n.tags.map((t) => el('span', { class: 'tag', text: '#' + t }))) : null;
+const tagChips = (n) => n.tags?.length ? el('div', { class: 'tags' }, ...n.tags.map((t) => el('span', { class: 'tag tc', style: tagStyle(t), text: t }))) : null;
 let notesTag = null;
 
 /** What you wrote on each page/chapter of a book: Map pos -> { notes, ink }. */
@@ -7023,9 +7183,16 @@ function noteEditor(d) {
     // One sheet, like a page of paper: the Pencil writes and draws anywhere on it,
     // a finger tap types on the same sheet (the drawing lies over the text).
     const sheet = el('div', { class: 'note-sheet' });
-    const pad = sketchPad(d, box, { surface: sheet, onClick: (e) => { ta.focus(); } });
+    const fit = (h) => { sheet.style.aspectRatio = `${SKW} / ${h}`; };
+    const pad = sketchPad(d, box, { surface: sheet, onClick: (e) => { ta.focus(); }, onGrow: fit });
+    fit(pad.H());
+    // The sheet grows downward: when the text reaches its end, or with the button below it.
+    const growToText = () => { for (let i = 0; i < 40 && ta.scrollHeight > ta.clientHeight + 1; i++) pad.grow(); };
+    ta.addEventListener('input', growToText);
+    requestAnimationFrame(growToText);
+    const more = el('button', { type: 'button', class: 'sheet-more', text: '+ spazio sotto', 'aria-label': 'Allunga il foglio', onclick: () => { pad.grow(); requestAnimationFrame(() => more.scrollIntoView({ block: 'nearest' })); } });
     sheet.append(ta, pad.canvas);
-    box.append(pad.tools, sheet, tagEditor(d));
+    box.append(pad.tools, sheet, more, tagEditor(d));
     requestAnimationFrame(pad.redraw);
     if (d.quote && d.style !== 'side') {
       const sw = el('div', { class: 'row', role: 'radiogroup', 'aria-label': 'Colore' });
