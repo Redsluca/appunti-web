@@ -4157,7 +4157,9 @@ function penUnderline(ink, s, dry = false) {
   const near = wordsRange({ left, right, top: hr.top + y0 / upp - 44, bottom: hr.top + y1 / upp + 4 }, (q) => {
     const yl = yAt(q.left, q.right);
     const ov = Math.min(q.right, right) - Math.max(q.left, left);
-    return q.top < yl + 2 && yl - q.bottom <= 30 && ov >= Math.min(q.width, right - left) * 0.4;
+    // Mostly above the stroke (a stroke through the middle of a word counts; one grazing the
+    // top of the next line's words does not).
+    return (q.top + q.bottom) / 2 < yl + 1 && yl - q.bottom <= 30 && ov >= Math.min(q.width, right - left) * 0.4;
   });
   if (!near) return false;
   // Keep only the last line (the one right above the stroke).
@@ -7114,7 +7116,7 @@ function reloadApp() {
   toast('Ricarico…');
   setTimeout(() => location.reload(), 600);
 }
-const APP_VERSION = 75;
+const APP_VERSION = 76;
 function settingsSheet() {
   modal((box, close) => {
     box.classList.add('settings-modal');
