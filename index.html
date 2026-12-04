@@ -209,6 +209,15 @@ html:not([data-style]) body.reading .side .note, [data-style="classico"] body.re
 [data-style="notte"] .page-badge { background: #262a33; color: #9aa0ad; }
 [data-style="notte"] .side .note.on, [data-style="notte"] .side .note:focus-within { background: #20232b; }
 [data-style="notte"] .pdf-page .hl-layer { mix-blend-mode: normal; }
+.book-splash { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; animation: splash-in .25s ease-out; transition: opacity .3s ease; }
+.book-splash.out { opacity: 0; pointer-events: none; }
+.splash-cover { height: min(70vh, 105vw); aspect-ratio: 2 / 3; max-width: 70vw; animation: splash-pop .45s cubic-bezier(.2,.9,.3,1.2); }
+.splash-cover .cover { width: 100%; height: 100%; border-radius: 14px; box-shadow: 0 24px 60px rgba(0,0,0,.25); overflow: hidden; }
+.splash-cover .cover .gen b { font-size: clamp(22px, 4vw, 40px); }
+.splash-cover .cover .gen small { font-size: clamp(14px, 2vw, 20px); }
+.splash-cover .cover img { width: 100%; height: 100%; object-fit: cover; }
+@keyframes splash-in { from { opacity: 0; } }
+@keyframes splash-pop { from { transform: scale(.92); opacity: 0; } }
 /* Guida ai gesti */
 .gesture-modal { --g-text: color-mix(in srgb, var(--ink) 14%, transparent); --g-ink: var(--ink); --g-acc: #e9776b; --g-hl: rgba(255, 222, 110, .55); --g-finger: color-mix(in srgb, var(--accent) 22%, var(--sheet)); --g-line: var(--line); --g-wheel: var(--paper); }
 .g-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
@@ -7284,6 +7293,41 @@ async function fileId(buf) {
 }
 
 // ---------- Reader ----------
+/** For a moment the cover fills the middle of the screen, on a pastel opposite to its colour, while the book opens. */
+function bookSplash(book) {
+  document.querySelector('.book-splash')?.remove();
+  const hue = parseInt(book.id.slice(1, 4), 16) % 360;
+  const cover = bookCard(book, 0).querySelector('.cover'); // its picture is appended when read from this device
+  const card = el('div', { class: 'splash-cover' }, cover);
+  const wrap = el('div', { class: 'book-splash', 'aria-hidden': 'true', style: { background: `hsl(${(hue + 180) % 360} 55% 90%)` } }, card);
+  const img = () => cover.querySelector('img');
+  const tint = (im) => {
+    try {
+      const c = document.createElement('canvas'); c.width = c.height = 16;
+      const x = c.getContext('2d'); x.drawImage(im, 0, 0, 16, 16);
+      const d = x.getImageData(0, 0, 16, 16).data; let r = 0, g = 0, b = 0;
+      for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+      const n = d.length / 4; fromRGB(r / n, g / n, b / n);
+    } catch {}
+  };
+  const fromRGB = (r, g, b) => {
+    try {
+      r /= 255; g /= 255; b /= 255;
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0;
+      if (mx !== mn) { const dd = mx - mn; h = mx === r ? ((g - b) / dd) % 6 : mx === g ? (b - r) / dd + 2 : (r - g) / dd + 4; h *= 60; }
+      wrap.style.background = `hsl(${Math.round(h + 180 + 360) % 360} 55% 90%)`;
+    } catch {}
+  };
+  // The cover image may arrive a moment later (it is read from this device).
+  const watch = () => { const im = img(); if (!im) return false; if (im.complete && im.naturalWidth) tint(im); else im.addEventListener('load', () => tint(im), { once: true }); return true; };
+  if (!watch()) { const url = S.coverUrls.get(book.id); if (url) { cover.append(el('img', { src: url, alt: '' })); watch(); } else new MutationObserver((m, o) => { if (watch()) o.disconnect(); }).observe(cover, { childList: true }); }
+  document.body.append(wrap);
+  // A generated cover: the opposite of the colour the current style gives it.
+  if (!img()) { const m = getComputedStyle(cover.querySelector('.gen')).backgroundImage.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/) || getComputedStyle(cover.querySelector('.gen')).backgroundColor.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/); if (m) fromRGB(+m[1], +m[2], +m[3]); }
+  const go = () => { if (!wrap.isConnected || wrap.classList.contains('out')) return; wrap.classList.add('out'); setTimeout(() => wrap.remove(), 320); };
+  wrap.addEventListener('pointerdown', go);
+  setTimeout(go, 1500);
+}
 async function openBook(id, then) {
   const book = Store.get(id);
   if (!book) return;
@@ -7292,6 +7336,7 @@ async function openBook(id, then) {
   if (!blob && book.blobs?.length) blob = await fetchOnline(book);
   if (blob && !book.blobs?.length) blob.arrayBuffer().then((buf) => keepOnline(id, buf));
   if (!blob) { toast('Il file di questo libro non è su questo iPad. Importalo di nuovo: le note torneranno al loro posto.'); $('#filePick').click(); return; }
+  if (!then) bookSplash(book);
   S.engine?.destroy?.();
   S.view = 'reader';
   S.book = book;
@@ -7437,7 +7482,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 96;
+const APP_VERSION = 97;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
