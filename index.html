@@ -234,6 +234,7 @@ body {
 }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* iPadOS must not resize the text by itself: drawings sit on it */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .app { height: 100%; display: flex; flex-direction: column; }
 
@@ -840,7 +841,8 @@ label.btn { cursor: pointer; }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 // The page reaches under the iPad's status bar (native app): let env(safe-area-inset-*) say how much room it takes.
-(() => { try { let vm = document.querySelector('meta[name="viewport"]'); if (!vm) { vm = document.createElement('meta'); vm.name = 'viewport'; vm.content = 'width=device-width, initial-scale=1'; document.head.append(vm); } if (!/viewport-fit/.test(vm.content)) vm.content += ', viewport-fit=cover'; } catch {} })();
+(() => { try { let vm = document.querySelector('meta[name="viewport"]'); if (!vm) { vm = document.createElement('meta'); vm.name = 'viewport'; vm.content = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no'; document.head.append(vm); } if (!/viewport-fit/.test(vm.content)) vm.content += ', viewport-fit=cover';
+  if (!/user-scalable/.test(vm.content)) vm.content += ', maximum-scale=1, user-scalable=no'; /* the app zooms the page itself */ } catch {} })();
 // ---------- Small helpers ----------
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2208,6 +2210,11 @@ async function FlowEngine(book, blob, pane) {
   const aro = new ResizeObserver(debounce(syncMargin, 120));
   const cleanup = [() => aro.disconnect()];
   aro.observe(article);
+  // The text can also move without changing size (the room under the status bar, a style): check now and then.
+  const recheck = debounce(() => { for (const k of inks.values()) k.check?.(); }, 400);
+  scroller.addEventListener('scroll', recheck, { passive: true });
+  window.addEventListener('resize', recheck);
+  cleanup.push(() => window.removeEventListener('resize', recheck));
   const select = el('select', { 'aria-label': 'Capitolo', id: 'chapter' });
   // The chapters of the contents (a chapter can span several files of the book).
   const groupOf = (i) => src.chapters[i]?.group ?? i;
@@ -2562,8 +2569,10 @@ async function FlowEngine(book, blob, pane) {
   let pz = null;
   const pinch = {
     start(cx, cy) {
-      const r = zoomBox.getBoundingClientRect();
-      pz = { cx, cy, px: (cx - r.left) / zoom, py: (cy - r.top) / zoom };
+      // The grabbed spot is measured on the text itself: the column is centred at 100% and
+      // sits at the left edge when zoomed, so the box around it is no reference.
+      const r = zoomBox.getBoundingClientRect(), t = row.getBoundingClientRect();
+      pz = { cx, cy, px: (cx - t.left) / zoom, py: (cy - t.top) / zoom };
       zoomBox.style.transformOrigin = `${cx - r.left}px ${cy - r.top}px`;
     },
     move(sc, cx, cy) {
@@ -2578,7 +2587,7 @@ async function FlowEngine(book, blob, pane) {
       const z = Math.max(1, Math.min(4, zoom * sc));
       if (Math.abs(z - zoom) >= 0.02) setZoom(z < 1.03 ? 1 : z);
       // The spot grabbed at the start ends up exactly under the fingers.
-      const nb = zoomBox.getBoundingClientRect();
+      const nb = row.getBoundingClientRect();
       scroller.scrollLeft += nb.left + p0.px * zoom - cx;
       scroller.scrollTop += nb.top + p0.py * zoom - cy;
     },
@@ -4272,6 +4281,8 @@ function makeInk(book, pos, opt = {}) {
       renderSyms();
     },
     renderSyms,
+    /** Strokes follow the text if it moved without changing size (a bar, the status bar's room). */
+    check() { reanchor(); },
     /** Text anchor for a y in ink units (EPUB only). */
     anchorAt(yU) { const art = opt.anchor?.(); return art && host ? symAnchor(host, art, yU * (host.clientWidth || U) / U) : undefined; },
     detach() { svg.remove(); symLayer?.remove(); PageInks.delete(this); AllInks.delete(this); host = null; },
@@ -7488,7 +7499,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 99;
+const APP_VERSION = 100;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
