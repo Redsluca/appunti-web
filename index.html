@@ -528,6 +528,7 @@ mark.hl.ul { background: transparent; text-decoration: underline; text-decoratio
 .tool-fly { position: absolute; z-index: 8; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 14px; background: var(--sheet); box-shadow: 0 6px 24px rgba(0,0,0,.2); }
 .tool-fly .fly-row { display: flex; align-items: center; gap: 6px; }
 .tool-fly .fly-col { display: flex; flex-direction: column; gap: 4px; }
+.tool-fly .fly-hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; width: auto; }
 .tool-fly .fly-col .btn { justify-content: flex-start; gap: 8px; }
 .tool-fly .swatch { width: 28px; height: 28px; }
 .tool-fly .btn { min-width: 38px; min-height: 38px; }
@@ -901,6 +902,7 @@ const ICON = {
   pencil: '<path d="M3 21c3-1 5-3 7-6l7-7a2.1 2.1 0 00-3-3l-7 7c-3 2-5 4-6 7z"/><path d="M14 6l3 3"/>',
   textsize: '<path d="M4 18L9 6l5 12M6 14h6"/><path d="M15 18l3-7 3 7M16 16h4"/>',
   erasePart: '<path d="M3 17c2-3 4-3 6-1"/><path d="M15 16c2-2 4-2 6 1"/><circle cx="12" cy="15" r="2.4" stroke-dasharray="2 2"/>',
+  scribble: '<path d="M3 15l3-6 3 8 3-8 3 8 3-8 3 6"/>',
   eraseWhole: '<path d="M3 16c3-4 6-4 9 0s6 4 9 0" opacity=".45"/><path d="M8 9l8 8M16 9l-8 8"/>',
   recall: '<path d="M12 5a7 7 0 1 1-6.6 4.7"/><path d="M3 5v4.5h4.5"/><path d="M12 9v3.5l2.5 1.5"/>',
   grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"/>',
@@ -3714,7 +3716,7 @@ function makeMargin(opts) {
     if (e.type === 'pointercancel' && !(e.pointerType === 'pen' && s2.p.length >= 15)) { PenHold.end(); ink.remove(s2); return; }
     if (e.type !== 'pointercancel' && isTap(s2.p, ink.unitsPerPx())) { const sq = sideQuoteAt(e.clientX, e.clientY); if (sq) { PenHold.end(); ink.remove(s2); noteEditor({ ...sq }); return; } }
     if (Read.tool === 'quote') { PenHold.end(); quoteStroke(ink, s2); return; }
-    if (scribbleErase(ink, s2)) { PenHold.end(); return; }
+    if (Read.scribble !== false && scribbleErase(ink, s2)) { PenHold.end(); return; }
     const loops = symbolLoops(ink.all(), s2, ink.unitsPerPx());
     PenHold.end();
     if (loops && circleToSymbol(loops)) return;
@@ -4167,6 +4169,7 @@ const Read = {
 };
 try {
   Read.eraseWhole = localStorage.getItem('appunti-erase') === 'whole';
+  Read.scribble = localStorage.getItem('appunti-scribble') !== 'off';
   const t = localStorage.getItem('appunti-tool');
   // The Pencil always writes: there is no "read" tool any more (the finger selects text).
   if (['hl', 'ul', 'pen', 'pencil', 'lasso', 'quote', 'clip'].includes(t)) Read.tool = t;
@@ -4869,7 +4872,7 @@ function yOfAnchor(blocks, a) {
 /** Change tool, color or size from anywhere (the floating palette), and refresh the toolbars. */
 function applyTool(patch) {
   Object.assign(Read, patch);
-  try { localStorage.setItem('appunti-tool', Read.tool); localStorage.setItem('appunti-hlc', Read.color); localStorage.setItem('appunti-penc', Read.pen); localStorage.setItem('appunti-size', Read.size); localStorage.setItem('appunti-erase', Read.eraseWhole ? 'whole' : 'part'); } catch {}
+  try { localStorage.setItem('appunti-tool', Read.tool); localStorage.setItem('appunti-hlc', Read.color); localStorage.setItem('appunti-penc', Read.pen); localStorage.setItem('appunti-size', Read.size); localStorage.setItem('appunti-erase', Read.eraseWhole ? 'whole' : 'part'); localStorage.setItem('appunti-scribble', Read.scribble === false ? 'off' : 'on'); } catch {}
   document.querySelector('.pane .read-tools')?.replaceWith(readerToolbar());
   document.querySelector('.cv-view .read-tools')?.replaceWith(readerToolbar({ canvas: true }));
 }
@@ -5411,7 +5414,7 @@ function bindReaderPen(scroller, api) {
       // A circle around marks on the page turns them into a symbol, like in the margins.
       // A line then the pause underlines first: a wavy line must not read as a scribble.
       if (!cancel && PenHold.held() && penUnderline(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
-      if (!cancel && scribbleErase(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
+      if (!cancel && Read.scribble !== false && scribbleErase(curInk, cur)) { PenHold.end(); cur = null; curInk = null; curPath = null; return; }
       if (!cancel && PenHold.held() && !isLoop(cur.p, curInk.unitsPerPx())) {
         // Say why, so a line that should have highlighted isn't a silent mystery.
         if (penUnderline.why === 'text') toast('Riga + pausa: non trovo il testo subito sopra la riga');
@@ -5840,7 +5843,8 @@ function readerToolbar(opts = {}) {
         if (opts.canvas && Read.tool === 'hl') rows.push(sizeRow());
       } else if (Read.tool === 'eraser') {
         const opt = (whole, name, label) => el('button', { type: 'button', class: 'btn' + (!!Read.eraseWhole === whole ? ' on' : ''), title: label, 'aria-label': label, 'aria-pressed': String(!!Read.eraseWhole === whole), onclick: () => { Read.eraseWhole = whole; save(); sync(); openFly(); } }, el('span', { html: icon(name) }), el('span', { class: 'fly-label', text: label }));
-        rows.push(el('div', { class: 'fly-col' }, opt(false, 'erasePart', 'Precisa'), opt(true, 'eraseWhole', 'Tratto intero')));
+        const scr = el('button', { type: 'button', class: 'btn' + (Read.scribble !== false ? ' on' : ''), 'aria-pressed': String(Read.scribble !== false), onclick: () => { Read.scribble = Read.scribble === false; save(); sync(); openFly(); } }, el('span', { html: icon('scribble') }), el('span', { class: 'fly-label', text: 'Scarabocchio cancella' }));
+        rows.push(el('div', { class: 'fly-col' }, opt(false, 'erasePart', 'Precisa'), opt(true, 'eraseWhole', 'Tratto intero'), el('hr', { class: 'fly-hr' }), scr));
       } else return;
       rows.push(el('div', { class: 'fly-row fly-foot' }, el('button', { type: 'button', class: 'btn flip', title: 'Sposta la barra sull\'altro lato', 'aria-label': 'Sposta la barra sull\'altro lato', html: icon(Read.side === 'left' ? 'next' : 'back') + `<span class="fly-label">${Read.side === 'left' ? 'Barra a destra' : 'Barra a sinistra'}</span>`,
         onclick: () => { Read.side = Read.side === 'left' ? 'right' : 'left'; save(); Read.barPos = null; try { localStorage.removeItem('appunti-barpos'); } catch {} document.querySelectorAll('.read-tools').forEach((b) => { b.classList.toggle('right', Read.side === 'right'); Object.assign(b.style, { left: '', top: '', right: '', transform: '' }); }); fly.remove(); sync(); } })));
@@ -5860,7 +5864,7 @@ function readerToolbar(opts = {}) {
       el('button', { type: 'button', class: 'btn tool' + (Lens.on ? ' on' : ''), title: 'Lente: scrivi ingrandito in una striscia in basso', 'aria-label': 'Lente', 'aria-pressed': String(Lens.on), html: icon('lens'), onclick: () => { Lens.toggle(); sync(); } }));
     bar.replaceChildren(...kids);
   };
-  const save = () => { try { localStorage.setItem('appunti-tool', Read.tool); localStorage.setItem('appunti-hlc', Read.color); localStorage.setItem('appunti-penc', Read.pen); localStorage.setItem('appunti-size', Read.size); localStorage.setItem('appunti-side', Read.side); localStorage.setItem('appunti-erase', Read.eraseWhole ? 'whole' : 'part'); } catch {} };
+  const save = () => { try { localStorage.setItem('appunti-tool', Read.tool); localStorage.setItem('appunti-hlc', Read.color); localStorage.setItem('appunti-penc', Read.pen); localStorage.setItem('appunti-size', Read.size); localStorage.setItem('appunti-side', Read.side); localStorage.setItem('appunti-erase', Read.eraseWhole ? 'whole' : 'part'); localStorage.setItem('appunti-scribble', Read.scribble === false ? 'off' : 'on'); } catch {} };
   function setTool(k) {
     document.querySelectorAll('.tool-fly').forEach((f) => f.remove());
     Read.tool = k; save(); sync();
@@ -6466,7 +6470,7 @@ const Canvas = {
         if (!startPt.far && !this.recallMode) { const hit = this.linkAt(e.clientX, e.clientY); if (hit) { curPath.remove(); cur = null; this.labelMenu(hit, e.clientX, e.clientY); return; } }
         if (this.recallMode) { this.recallStrokes.push(cur); cur = null; curPath = null; return; }
         // Scratch over strokes to erase them, like on the page.
-        if (cur.t === 'pen' && this.scribbleWorld(cur.p, cur.w, cur)) { curPath.remove(); cur = null; curPath = null; return; }
+        if (cur.t === 'pen' && Read.scribble !== false && this.scribbleWorld(cur.p, cur.w, cur)) { curPath.remove(); cur = null; curPath = null; return; }
         this.snapshot();
         this.strokes.push(cur); cur = null; curPath = null;
         this.markDirty();
@@ -7541,7 +7545,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 105;
+const APP_VERSION = 106;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
