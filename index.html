@@ -228,6 +228,14 @@ html:not([data-style]) body.reading .side .note, [data-style="classico"] body.re
 .q-card .q-text { font-size: 16px; font-weight: 600; white-space: pre-wrap; }
 .q-card .q-quote { font-family: var(--font-read); font-style: italic; color: var(--muted); font-size: 14px; }
 .q-card .sketch-thumb { max-width: 100%; height: auto; border-radius: 8px; background: var(--sheet); }
+.qpage-view { position: fixed; inset: 0; z-index: 45; background: var(--paper); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); }
+.qpage-view .bar { background: var(--band, var(--sheet)); border-bottom: 1px solid var(--line); }
+.qpage-view .bar .title { display: flex; gap: 6px; min-width: 0; }
+.qpage-view .qp-ch { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qp-tools { display: flex; justify-content: center; padding: 8px 12px 4px; }
+.qp-scroll { flex: 1; overflow: auto; padding: 8px 16px calc(24px + env(safe-area-inset-bottom, 0px)); overscroll-behavior: contain; }
+.qpage-view .qp-sheet { width: min(900px, 100%); border: 0; margin: 0 auto; background: var(--sheet); border-radius: 14px; box-shadow: var(--page-shadow);
+  background-image: linear-gradient(transparent 27px, var(--line) 27px, var(--line) 28px); background-size: 100% 28px; background-position: 0 14px; }
 /* Guida ai gesti */
 .gesture-modal { --g-text: color-mix(in srgb, var(--ink) 14%, transparent); --g-ink: var(--ink); --g-acc: #e9776b; --g-hl: rgba(255, 222, 110, .55); --g-finger: color-mix(in srgb, var(--accent) 22%, var(--sheet)); --g-line: var(--line); --g-wheel: var(--paper); }
 .g-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
@@ -5521,7 +5529,7 @@ function redoReading() {
     const n = g.max;
     reset();
     if (!ok) return;
-    if (document.querySelector('.scrim')) {
+    if (document.querySelector('.scrim, .qpage-view')) {
       // Inside a note or symbol window the gesture undoes there.
       const mu = Read.modalUndo;
       if (mu && document.body.contains(mu.box)) { if (n === 2) mu.undo(); else if (n === 3) mu.redo(); }
@@ -7398,7 +7406,7 @@ async function openBook(id, then) {
     ibtn('settings', 'Impostazioni', () => settingsSheet()),
     ibtn('bookmark', 'Segnalibro: aggiungi o togli qui', () => toggleBookmark(), { cls: 'bm-btn' }),
     ibtn('canvas', 'Tela infinita', () => { Canvas.open(S.book); }, { cls: 'tog-canvas' }),
-    ibtn('question', 'Domande del capitolo', () => questionsView(), { cls: 'tog-questions' }),
+    ibtn('question', 'Domande del capitolo: una pagina per scriverle', () => questionsView(), { cls: 'tog-questions' }),
     ibtn('notes', 'Note', () => togglePanel('notes'), { cls: 'tog-notes' }),
     ibtn('reload', 'Ricarica app', reloadApp), // while testing: the newest version from inside a book too
   );
@@ -7527,7 +7535,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 102;
+const APP_VERSION = 103;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
@@ -8289,50 +8297,62 @@ function reviewSession(bookId, all = false, only = null) {
 
 // ---------- Domande: one place per chapter to write only questions ----------
 const chapterOf = (label) => String(label || '').split(' · ')[0];
+/** The chapter's question page: one big sheet that scrolls down and grows, for the Pencil (and the keyboard). */
+const qpageId = (bookId, ch) => { let h = 0; for (const c of ch) h = (h * 31 + c.charCodeAt(0)) | 0; return `qp-${bookId}-${(h >>> 0).toString(36)}`; };
+const QPage = { save: null };
 function questionsView(key) {
   if (!S.engine || !S.book) return;
-  const loc = S.engine.location();
-  const here = chapterOf(loc.label);
+  QPage.save?.(); document.querySelector('.qpage-view')?.remove();
+  const loc = S.engine.location(), here = chapterOf(loc.label);
   key = key || here;
-  const all = questionsOf(S.book.id);
-  // The chapters that have questions, in reading order, and the one being read.
-  const firstPos = new Map();
-  for (const n of all) { const k = chapterOf(n.label); if (!firstPos.has(k) || n.pos < firstPos.get(k)) firstPos.set(k, n.pos); }
-  if (!firstPos.has(here)) firstPos.set(here, loc.pos);
-  const chapters = [...firstPos.entries()].sort((a, b) => a[1] - b[1]).map(([k]) => k);
-  const qs = all.filter((n) => chapterOf(n.label) === key).sort((a, b) => (a.created || 0) - (b.created || 0));
-  // An editor opened from here comes back here when it closes.
-  const thenBack = () => requestAnimationFrame(() => { const boxes = document.querySelectorAll('.scrim .modal'); boxes[boxes.length - 1]?.addEventListener('close', () => setTimeout(() => questionsView(key), 0), { once: true }); });
-  modal((box, close) => {
-    box.classList.add('wide-modal', 'questions-modal');
-    const i = chapters.indexOf(key);
-    const go = (k) => { close(); questionsView(k); };
-    const head = el('div', { class: 'q-head' },
-      ibtn('back', 'Capitolo precedente', () => go(chapters[i - 1]), { cls: i > 0 ? '' : 'off' }),
-      el('div', { class: 'q-title' }, el('h3', { text: 'Domande' }), el('div', { class: 'small', text: key })),
-      ibtn('next', 'Capitolo successivo', () => go(chapters[i + 1]), { cls: i < chapters.length - 1 ? '' : 'off' }));
-    const add = el('button', { type: 'button', class: 'btn primary', onclick: () => {
-      close();
-      const pos = key === here ? loc.pos : firstPos.get(key) ?? loc.pos;
-      noteEditor({ bookId: S.book.id, quote: '', comment: '', color: 'blue', q: true, tags: ['domande'], pos, label: key, rects: null, occ: null });
-      thenBack();
-    } }, '+ Nuova domanda');
-    const rev = qs.length ? el('button', { type: 'button', class: 'btn', onclick: () => { close(); reviewSession(S.book.id, true, qs); } }, `Ripassa queste (${qs.length})`) : null;
-    const list = el('div', { class: 'q-list' });
-    if (!qs.length) list.append(el('p', { class: 'hint', text: 'Ancora nessuna domanda in questo capitolo.' }));
-    qs.forEach((n, k) => {
-      const card = el('button', { type: 'button', class: 'q-card', onclick: () => { close(); if (n.mark) sketchEditor(n); else noteEditor({ ...n }); thenBack(); } },
-        el('span', { class: 'q-n', text: String(k + 1) }),
-        el('div', { class: 'q-body' }, n.comment ? el('div', { class: 'q-text', text: n.comment }) : null, n.quote ? el('div', { class: 'q-quote', text: quoteShown(n) }) : null, n.sketch?.length ? sketchThumb(n) : null));
-      list.append(card);
-    });
-    box.append(head, el('div', { class: 'row' }, add, rev), list,
-      el('div', { class: 'foot' }, el('button', { class: 'btn ghost', type: 'button', text: 'Chiudi', onclick: close })));
+  // The chapters met so far that have a page, in reading order, plus the one being read.
+  const pages = Store.all('qpage', (r) => r.bookId === S.book.id);
+  const order = new Map(pages.map((r) => [r.chapter, r.pos ?? 0]));
+  if (!order.has(here)) order.set(here, loc.pos);
+  const chapters = [...order.entries()].sort((a, b) => a[1] - b[1]).map(([k]) => k);
+  const id = qpageId(S.book.id, key);
+  const d = JSON.parse(JSON.stringify(Store.get(id) || { id, type: 'qpage', bookId: S.book.id, chapter: key, pos: key === here ? loc.pos : order.get(key), sketch: [], comment: '' }));
+  const view = el('div', { class: 'qpage-view noselect' });
+  const scroll = el('div', { class: 'qp-scroll' });
+  const ta = el('textarea', { placeholder: '' }); ta.value = d.comment || '';
+  const sheet = el('div', { class: 'note-sheet qp-sheet' });
+  const fit = (h) => { sheet.style.aspectRatio = `${SKW} / ${h}`; };
+  const pad = sketchPad(d, scroll, { surface: sheet, onClick: () => ta.focus(), onGrow: fit });
+  sheet.append(ta, pad.canvas);
+  let saved = JSON.stringify([d.sketch, d.comment, d.sheetH]);
+  const save = () => {
+    d.comment = ta.value;
+    const cur = JSON.stringify([d.sketch, d.comment, d.sheetH]);
+    if (cur === saved) return;
+    saved = cur;
+    if (!d.sketch.length && !d.comment.trim()) { if (Store.get(id)) Store.remove(id); return; }
+    Store.put({ ...(Store.get(id) || {}), ...d, updated: now() });
+  };
+  QPage.save = save;
+  const tick = setInterval(save, 3000);
+  const close = () => { save(); clearInterval(tick); QPage.save = null; view.remove(); };
+  const i = chapters.indexOf(key);
+  const bar = el('header', { class: 'bar' },
+    ibtn('back', 'Torna al libro', close),
+    el('div', { class: 'title' }, el('b', { text: 'Domande' }), el('span', { class: 'qp-ch', text: '· ' + key })),
+    i > 0 ? ibtn('back', 'Capitolo precedente', () => { close(); questionsView(chapters[i - 1]); }, { cls: 'qp-prev' }) : null,
+    i < chapters.length - 1 ? ibtn('next', 'Capitolo successivo', () => { close(); questionsView(chapters[i + 1]); }) : null);
+  scroll.append(sheet);
+  view.append(bar, el('div', { class: 'qp-tools' }, pad.tools), scroll);
+  document.body.append(view);
+  // At first the page fills the screen; it grows from there as you write or drag down past its end.
+  requestAnimationFrame(() => {
+    const w = sheet.clientWidth || 1, want = Math.ceil(SKW * (scroll.clientHeight - 24) / w);
+    if (!d.sheetH || d.sheetH < want) { d.sheetH = Math.max(SKH, want); }
+    fit(pad.H()); pad.redraw();
+    const growToText = () => { for (let k = 0; k < 40 && ta.scrollHeight > ta.clientHeight + 1; k++) pad.grow(); };
+    ta.addEventListener('input', growToText); growToText();
+    saved = JSON.stringify([d.sketch, d.comment, d.sheetH]);
   });
 }
 
 // Leaving the app (or switching to another one): save everything still waiting, handwriting on the book included.
-const saveAll = () => { Notebook.saveNow(); Canvas.saveNow(); flushAllInk(); };
+const saveAll = () => { Notebook.saveNow(); Canvas.saveNow(); flushAllInk(); QPage.save?.(); };
 window.addEventListener('pagehide', saveAll);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveAll(); });
 boot();
