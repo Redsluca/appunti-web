@@ -514,7 +514,9 @@ mark.hl.ul { background: transparent; text-decoration: underline; text-decoratio
 /* iPadOS won't focus a field whose parent can't be selected: fields always can. */
 input, textarea, [contenteditable] { -webkit-user-select: text !important; user-select: text !important; }
 .modal { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-.note-sheet, .note-sheet textarea { touch-action: pan-y; }
+/* The finger moves on the sheet are all the app's: it scrolls the note itself (iPadOS would hand them to the text box, which goes nowhere). */
+.note-sheet, .note-sheet textarea { touch-action: none; }
+.note-sheet textarea { overflow: hidden; }
 .side-head, .nb-tools { -webkit-user-select: none; user-select: none; }
 .symbol-pad { width: min(300px, 100%); aspect-ratio: 1; margin: 0 auto; display: block; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); touch-action: none; }
 .dict ol { margin: 0; padding-left: 22px; line-height: 1.5; }
@@ -719,7 +721,9 @@ label.btn { cursor: pointer; }
 .review-item { flex: none; display: flex; flex-direction: column; gap: 2px; text-align: left; min-width: 220px; max-width: 300px; padding: 12px 14px; border: 1px solid var(--line); border-left: 4px solid #e8a33d; border-radius: 12px; background: var(--sheet); color: var(--ink); font: inherit; cursor: pointer; }
 .review-item .t { font-weight: 600; }
 .review-item .a { font-size: 13px; color: var(--muted); }
-.review-modal .review-q { font-size: 20px; line-height: 1.35; }
+.review-modal .review-q { font-size: 20px; line-height: 1.35; margin: 0 0 8px; }
+.review-start { width: 100%; margin: 4px 0 10px; }
+.review-reveal { justify-self: center; min-width: 200px; }
 .review-answer blockquote { margin: 12px 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 6px; }
 .para-sym { display: inline-block; width: 18px; height: 18px; margin: 0 0 0 6px; padding: 0; border: 0; border-radius: 5px; background: transparent; vertical-align: middle; cursor: pointer; opacity: .2; text-indent: 0; line-height: 0; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 /* Three short lines, like a summary: grey and faint until written, then in the app's blue. */
@@ -3856,7 +3860,7 @@ function sketchEditor(note) {
     head.append(sym, el('div', {}, el('h3', { text: d.recap ? 'Cosa è successo in questo paragrafo?' : 'Nota a mano' }), el('div', { class: 'small', text: d.label })));
     // One sheet, like the note sheet: the Pencil writes and draws on it, a finger tap types on the
     // same sheet (the drawing lies over the text). The paper grows downward as you fill it.
-    const ta = el('textarea', { id: 'sketch-text', placeholder: d.recap ? 'Scrivi o disegna qui' : '' });
+    const ta = el('textarea', { id: 'sketch-text', placeholder: '' });
     ta.value = d.comment || '';
     const sheet = el('div', { class: 'note-sheet' });
     const fit = (h) => { sheet.style.aspectRatio = `${SKW} / ${h}`; };
@@ -7399,7 +7403,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 92;
+const APP_VERSION = 93;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
@@ -7644,7 +7648,7 @@ function tagEditor(d) {
     wrap.replaceChildren(
       el('div', { class: 'tag-row' }, el('span', { class: 'tag-lbl', text: 'Tag' }),
         ...d.tags.map((t) => el('span', { class: 'tag tc', style: tagStyle(t) }, t, el('button', { type: 'button', class: 'tag-x', 'aria-label': 'Togli ' + t, text: '×', onclick: () => { d.tags = d.tags.filter((x) => x !== t); sync(); } }))),
-        d.tags.length ? null : el('span', { class: 'small', text: 'nessuno' })),
+        null),
       el('div', { class: 'tag-row' },
         ...free.map((t) => {
           const b = el('button', { type: 'button', class: 'tag tc pick', style: tagStyle(t), text: '+ ' + t, title: 'Tieni premuto per toglierlo dalla lista', onclick: () => { if (b._held) return; d.tags.push(t); sync(); } });
@@ -7777,6 +7781,10 @@ function renderNotes(side) {
     const byTag = notesTag ? base.filter((n) => n.tags?.includes(notesTag)) : base;
     const shown = q ? byTag.filter((n) => (n.quote + ' ' + n.comment + ' ' + (n.tags || []).join(' ')).toLowerCase().includes(q)) : byTag;
     list.replaceChildren();
+    if (notesView === 'q' && base.length) {
+      const due = dueCards(S.book.id).length;
+      list.append(el('button', { type: 'button', class: 'btn primary review-start', onclick: () => reviewSession(S.book.id, !due) }, due ? `Ripassa ${due} ${due === 1 ? 'domanda' : 'domande'}` : 'Ripassa tutte ora'));
+    }
     if (notesView === 'q' && !base.length) list.append(el('p', { class: 'hint', text: 'Nessuna domanda.' }));
     else if (!all.length) list.append(el('p', { class: 'hint', text: 'Nessuna nota.' }));
     else if (!shown.length) list.append(el('p', { class: 'hint', text: 'Nessun risultato.' }));
@@ -7929,7 +7937,7 @@ function noteEditor(d) {
         } });
         sw.append(b);
       }
-      box.append(el('label', { text: 'Colore' }), sw);
+      box.append(sw);
     }
     const foot = el('div', { class: 'foot' });
     if (d.id) foot.append(el('button', { class: 'btn danger', type: 'button', text: 'Elimina', onclick: () => { S.engine?.removeHighlight(d.id); Store.remove(d.id); close(); } }), el('div', { class: 'spacer' }));
@@ -8080,81 +8088,75 @@ function exportNotes(e) {
   ]);
 }
 
-// ---------- Light spaced review of the questions ----------
-// Each chapter (note label) with at least one question gets reviews 1, 3, 7 and 21
-// days after its first question. "Da ripassare" in the library lists the ones due.
-const REVIEW_DAYS = [1, 3, 7, 21];
+// ---------- Ripasso: active recall with spaced repetition ----------
+// Every question (a note with the tag "domande", a scheda a buchi, a question from a selection)
+// is a card with its own schedule. You see the question, answer in your head or on paper, then
+// the passage from the book. Remembered: it comes back later and later (1, 3, 7, 20 days, then
+// more). Forgotten: tomorrow again, and once more at the end of today's session.
+const SRS_DAYS = [1, 3, 7, 20, 45, 90];
 const DAY = 86400000;
-function reviewId(bookId, label) { let h = 0; for (const c of label) h = (h * 31 + c.charCodeAt(0)) | 0; return `rv-${bookId}-${(h >>> 0).toString(36)}`; }
-function questionGroups() {
-  const groups = new Map();
-  for (const n of Store.all('note', (x) => x.q)) {
-    if (!Store.get(n.bookId)) continue;
-    const id = reviewId(n.bookId, n.label || '');
-    if (!groups.has(id)) groups.set(id, { id, bookId: n.bookId, label: n.label || '', qs: [] });
-    groups.get(id).qs.push(n);
-  }
-  return groups;
-}
-function dueReviews() {
-  const out = [];
-  for (const g of questionGroups().values()) {
-    let r = Store.get(g.id);
-    if (!r) {
-      const first = Math.min(...g.qs.map((n) => n.created || now()));
-      r = Store.put({ id: g.id, type: 'review', bookId: g.bookId, label: g.label, step: 0, due: first + REVIEW_DAYS[0] * DAY }, { silent: true });
-    }
-    if (r.step < REVIEW_DAYS.length && r.due <= now()) out.push({ ...g, rec: r });
-  }
-  return out.sort((a, b) => a.rec.due - b.rec.due);
-}
+const cardId = (noteId) => 'sr-' + noteId;
+function questionsOf(bookId) { return Store.all('note', (n) => n.q && (!bookId || n.bookId === bookId) && Store.get(n.bookId)); }
+function cardOf(n) { return Store.get(cardId(n.id)) || { id: cardId(n.id), type: 'card', noteId: n.id, bookId: n.bookId, step: 0, due: (n.created || now()) + DAY, lapses: 0 }; }
+function dueCards(bookId) { const t = now(); return questionsOf(bookId).filter((n) => cardOf(n).due <= t); }
 function reviewSection() {
-  const due = dueReviews();
-  if (!due.length) return null;
-  const sec = el('section', { class: 'review-due', 'aria-label': 'Da ripassare' }, el('h2', { text: 'Da ripassare' }));
+  const byBook = new Map();
+  for (const n of dueCards()) byBook.set(n.bookId, (byBook.get(n.bookId) || 0) + 1);
+  if (!byBook.size) return null;
   const list = el('div', { class: 'review-list' });
-  for (const g of due) {
-    const b = Store.get(g.bookId);
-    list.append(el('button', { class: 'review-item', type: 'button', onclick: () => reviewSession(g) },
-      el('span', { class: 't', text: g.label || 'Domande' }),
-      el('span', { class: 'a', text: `${b?.title || ''} · ${g.qs.length} ${g.qs.length === 1 ? 'domanda' : 'domande'} · ${['1º', '2º', '3º', '4º'][g.rec.step]} ripasso` })));
+  for (const [bookId, k] of byBook) {
+    const b = Store.get(bookId);
+    list.append(el('button', { class: 'review-item', type: 'button', onclick: () => reviewSession(bookId) },
+      el('span', { class: 't', text: b?.title || '' }),
+      el('span', { class: 'a', text: `${k} ${k === 1 ? 'domanda' : 'domande'}` })));
   }
-  sec.append(list);
-  return sec;
+  return el('section', { class: 'review-due', 'aria-label': 'Da ripassare' }, el('h2', { text: 'Da ripassare' }), list);
 }
-function reviewSession(g) {
-  const qs = [...g.qs].sort(() => Math.random() - 0.5);
-  let i = 0, ok = 0;
+/** A session over the due cards of a book (or, with all, every question of the book). */
+function reviewSession(bookId, all = false) {
+  const pool = all ? questionsOf(bookId) : dueCards(bookId);
+  if (!pool.length) { toast('Nessuna domanda da ripassare'); return; }
+  const queue = pool.sort(() => Math.random() - 0.5).map((n) => ({ n, again: false }));
+  let i = 0, ok = 0, seen = 0;
   modal((box, close) => {
     box.classList.add('review-modal');
+    const grade = (item, good) => {
+      seen += item.again ? 0 : 1;
+      if (!item.again) {
+        const c = cardOf(item.n);
+        if (good) { ok++; c.step = Math.min(c.step + 1, SRS_DAYS.length); c.due = now() + SRS_DAYS[c.step - 1] * DAY; }
+        else { c.step = 0; c.lapses = (c.lapses || 0) + 1; c.due = now() + DAY; }
+        c.last = now(); Store.put(c, { silent: true });
+      }
+      // A forgotten card comes back once at the end of this session.
+      if (!good && !item.again) queue.push({ n: item.n, again: true });
+      i++; show();
+    };
     const show = () => {
       box.replaceChildren();
-      if (i >= qs.length) {
-        const r = Store.get(g.id);
-        const good = ok * 2 >= qs.length;
-        r.step = good ? r.step + 1 : 0;
-        r.due = now() + (REVIEW_DAYS[Math.min(r.step, REVIEW_DAYS.length - 1)]) * DAY;
-        r.last = now();
-        Store.put(r);
+      if (i >= queue.length) {
+        const total = queue.filter((q) => !q.again).length;
         box.append(el('h3', { text: 'Ripasso finito' }),
-          el('p', { text: `Ricordavi ${ok} su ${qs.length}. ` + (r.step >= REVIEW_DAYS.length ? 'Questo capitolo è a posto: niente più ripassi.' : good ? `Prossimo ripasso tra ${REVIEW_DAYS[r.step]} giorni.` : 'Lo rivediamo domani.') }),
-          el('div', { class: 'foot' }, el('button', { class: 'btn primary', type: 'button', onclick: () => { close(); if (S.view === 'library') renderLibrary(); } }, 'Chiudi')));
+          el('p', { text: `Ricordavi ${ok} su ${total}. ` + (ok < total ? 'Quelle che non ricordavi tornano domani.' : 'Le rivedi più avanti, sempre più di rado.') }),
+          el('div', { class: 'foot' }, el('button', { class: 'btn primary', type: 'button', onclick: () => { close(); if (S.view === 'library') renderLibrary(); else renderSide?.(); } }, 'Chiudi')));
         return;
       }
-      const n = qs[i];
+      const item = queue[i], n = item.n;
+      const recap = !!n.recap;
+      const front = el('div', { class: 'review-front' });
+      front.append(el('h3', { class: 'review-q', text: recap ? 'Cosa succede in questo paragrafo?' : n.comment || (n.cloze?.length ? 'Completa la citazione' : 'Ricordi questo passo?') }));
+      if (n.cloze?.length) front.append(clozeView(n, false));
+      else if (!recap && !n.comment && (n.mark || n.sketch?.length)) front.append(sketchThumb(n));
       const answer = el('div', { class: 'review-answer', hidden: true });
       if (n.cloze?.length) answer.append(clozeView(n, true));
       else if (n.quote) answer.append(el('blockquote', { text: n.quote }));
+      if (recap && (n.sketch?.length || n.comment)) { answer.append(sketchThumb(n)); if (n.comment) answer.append(el('p', { text: n.comment })); }
       answer.append(el('button', { class: 'btn ghost small', type: 'button', onclick: async () => { close(); Back.mark(); await openBook(n.bookId, () => S.engine?.goTo(n.pos, n)); } }, 'Apri nel libro'));
-      const reveal = el('button', { class: 'btn', type: 'button', onclick: () => { answer.hidden = false; reveal.hidden = true; grade.hidden = false; } }, 'Mostra il passo');
-      const grade = el('div', { class: 'foot', hidden: true },
-        el('button', { class: 'btn ghost', type: 'button', onclick: () => { i++; show(); } }, 'Non ricordavo'),
-        el('button', { class: 'btn primary', type: 'button', onclick: () => { ok++; i++; show(); } }, 'Ricordavo'));
-      box.append(el('p', { class: 'small', text: `${g.label} · ${i + 1} di ${qs.length}` }),
-        el('h3', { class: 'review-q', text: n.comment || (n.cloze?.length ? 'Completa la citazione' : n.mark ? 'Domanda a mano:' : 'Domanda') }));
-      if (n.cloze?.length) box.append(clozeView(n, false));
-      if (n.mark || n.sketch?.length) box.append(sketchThumb(n));
-      box.append(el('p', { class: 'small', text: 'Rispondi a voce o su un foglio, poi controlla.' }), reveal, answer, grade);
+      const reveal = el('button', { class: 'btn primary review-reveal', type: 'button', onclick: () => { answer.hidden = false; reveal.hidden = true; marks.hidden = false; } }, 'Mostra la risposta');
+      const marks = el('div', { class: 'foot', hidden: true },
+        el('button', { class: 'btn', type: 'button', onclick: () => grade(item, false) }, 'Non ricordavo'),
+        el('button', { class: 'btn primary', type: 'button', onclick: () => grade(item, true) }, 'Ricordavo'));
+      box.append(el('p', { class: 'small', text: `${n.label || ''} · ${Math.min(i + 1, queue.length)} di ${queue.length}` }), front, reveal, answer, marks);
     };
     show();
   });
