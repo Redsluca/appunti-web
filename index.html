@@ -3821,7 +3821,10 @@ function sketchPad(d, box, opts = {}) {
       if (!fs.on) return;
       if (e.cancelable) e.preventDefault();
       const now = performance.now(); fs.v = (fs.ly - t.clientY) / Math.max(1, now - fs.lt); fs.ly = t.clientY; fs.lt = now;
-      box.scrollTop = fs.top - dy;
+      const want = fs.top - dy, max = box.scrollHeight - box.clientHeight;
+      // Dragging up past the end of the sheet: more paper below, like a pad that never ends.
+      if (opts.onGrow && want > max + 30 && performance.now() - (fs.grown || 0) > 250) { fs.grown = performance.now(); grow(); }
+      box.scrollTop = want;
     }, { passive: false });
     surf.addEventListener('touchend', (e) => {
       if (!fs?.on) { fs = null; return; }
@@ -3897,7 +3900,6 @@ function sketchEditor(note) {
     const growToText = () => { for (let i = 0; i < 40 && ta.scrollHeight > ta.clientHeight + 1; i++) grow(); };
     ta.addEventListener('input', growToText);
     requestAnimationFrame(growToText);
-    const more = el('button', { type: 'button', class: 'sheet-more', text: '+ spazio sotto', 'aria-label': 'Allunga il foglio', onclick: () => { grow(); requestAnimationFrame(() => more.scrollIntoView({ block: 'nearest' })); } });
     sheet.append(ta, canvas);
     let armed = false;
     const del = el('button', { class: 'btn danger', type: 'button', text: 'Elimina simbolo', onclick: () => {
@@ -3906,7 +3908,7 @@ function sketchEditor(note) {
     } });
     if (d.recap) del.textContent = 'Elimina riassunto';
     const tagsEl = tagEditor(d);
-    box.append(head, tools, sheet, more, tagsEl,
+    box.append(head, tools, sheet, tagsEl,
       el('div', { class: 'foot' }, del, el('div', { class: 'spacer' }),
         el('button', { class: 'btn ghost', type: 'button', text: 'Annulla', onclick: close }),
         el('button', { class: 'btn primary', type: 'button', text: 'Salva', onclick: () => {
@@ -5655,14 +5657,14 @@ const Lens = {
     st.addEventListener('pointermove', (e) => {
       if (!this.cur || e.pointerId !== this.cur.id) return;
       for (const ev of coalesced(e)) { this.fire('pointermove', ev, this.map(ev), this.cur.t); this.cur.pts.push([ev.clientX, ev.clientY, ev.pressure]); }
-      this.drawLive();
+      if (!this.liveRaf) this.liveRaf = requestAnimationFrame(() => { this.liveRaf = 0; this.drawLive(); });
     });
     const end = (e) => {
       if (!this.cur || e.pointerId !== this.cur.id) return;
       this.fire(e.type, e, this.map(e), this.cur.t);
       const r = st.getBoundingClientRect(), last = this.cur.pts[this.cur.pts.length - 1];
       this.cur = null; this.frame.classList.remove('busy');
-      if (e.type === 'pointerup' && last[0] > r.left + r.width * 0.82) setTimeout(() => this.advance(), 60); else this.refreshSoon();
+      if (e.type === 'pointerup' && last[0] > r.left + r.width * 0.82) setTimeout(() => this.advance(), 60); else this.refreshInk();
     };
     st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
   },
@@ -5672,11 +5674,25 @@ const Lens = {
     const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r.width, r.height);
     const pts = this.cur?.pts; if (!pts) return;
     ctx.strokeStyle = Read.tool === 'hl' ? (COLORS[Read.color]?.solid || '#ffd633') : Notebook.colorOf(Read.pen); ctx.lineCap = ctx.lineJoin = 'round';
-    ctx.lineWidth = Math.max(1.5, (SIZES[Read.size] || 3.5) * 0.63 * (Read.zoom || 1) * this.s * 0.75);
+    ctx.lineWidth = Math.max(1.5, (SIZES[Read.size] || 3.5) * (Read.tool === 'pencil' ? 0.5 : 0.63) * (Read.zoom || 1) * this.s);
     if (Read.tool === 'eraser') { ctx.strokeStyle = 'rgba(200,55,45,.35)'; ctx.lineWidth = 14; }
-    ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x - r.left, y - r.top) : ctx.moveTo(x - r.left, y - r.top))); ctx.stroke();
+    // A smooth line through the midpoints, like the final stroke.
+    ctx.beginPath(); ctx.moveTo(pts[0][0] - r.left, pts[0][1] - r.top);
+    for (let i = 1; i < pts.length - 1; i++) ctx.quadraticCurveTo(pts[i][0] - r.left, pts[i][1] - r.top, (pts[i][0] + pts[i + 1][0]) / 2 - r.left, (pts[i][1] + pts[i + 1][1]) / 2 - r.top);
+    const l = pts[pts.length - 1]; ctx.lineTo(l[0] - r.left, l[1] - r.top); ctx.stroke();
   },
   refreshSoon() { clearTimeout(this.rt); this.rt = setTimeout(() => this.refresh(), 140); },
+  /** After a stroke only the ink changed: swap the drawings in the enlarged copy instead of copying the whole chapter again. */
+  refreshInk() {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const copy = this.view?.firstElementChild, content = this.sc?.firstElementChild;
+      if (!copy || !content) { this.refresh(); return; }
+      const now = content.querySelectorAll('svg.ink-layer, .page-syms'), old = copy.querySelectorAll('svg.ink-layer, .page-syms');
+      if (now.length !== old.length) { this.refresh(); return; }
+      now.forEach((n, i) => old[i].replaceWith(n.cloneNode(true)));
+      this.drawLive();
+    }));
+  },
   /** The page under the frame, enlarged: a copy of what's on screen (text, pictures, ink). */
   refresh() {
     if (!this.on || !this.sc) return;
@@ -7499,7 +7515,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 100;
+const APP_VERSION = 101;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
@@ -8022,9 +8038,8 @@ function noteEditor(d) {
     const growToText = () => { for (let i = 0; i < 40 && ta.scrollHeight > ta.clientHeight + 1; i++) pad.grow(); };
     ta.addEventListener('input', growToText);
     requestAnimationFrame(growToText);
-    const more = el('button', { type: 'button', class: 'sheet-more', text: '+ spazio sotto', 'aria-label': 'Allunga il foglio', onclick: () => { pad.grow(); requestAnimationFrame(() => more.scrollIntoView({ block: 'nearest' })); } });
     sheet.append(ta, pad.canvas);
-    box.append(pad.tools, sheet, more, tagEditor(d));
+    box.append(pad.tools, sheet, tagEditor(d));
     requestAnimationFrame(pad.redraw);
     if (d.quote && d.style !== 'side') {
       const sw = el('div', { class: 'row', role: 'radiogroup', 'aria-label': 'Colore' });
