@@ -218,6 +218,16 @@ html:not([data-style]) body.reading .side .note, [data-style="classico"] body.re
 .splash-cover .cover img { width: 100%; height: 100%; object-fit: cover; }
 @keyframes splash-in { from { opacity: 0; } }
 @keyframes splash-pop { from { transform: scale(.92); opacity: 0; } }
+.questions-modal .q-head { display: flex; align-items: center; gap: 8px; }
+.questions-modal .q-title { flex: 1; text-align: center; }
+.questions-modal .q-head .off { visibility: hidden; }
+.q-list { display: grid; gap: 10px; }
+.q-card { display: flex; gap: 12px; align-items: flex-start; text-align: left; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: inherit; font: inherit; cursor: pointer; }
+.q-card .q-n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13px; }
+.q-card .q-body { display: grid; gap: 6px; min-width: 0; flex: 1; }
+.q-card .q-text { font-size: 16px; font-weight: 600; white-space: pre-wrap; }
+.q-card .q-quote { font-family: var(--font-read); font-style: italic; color: var(--muted); font-size: 14px; }
+.q-card .sketch-thumb { max-width: 100%; height: auto; border-radius: 8px; background: var(--sheet); }
 /* Guida ai gesti */
 .gesture-modal { --g-text: color-mix(in srgb, var(--ink) 14%, transparent); --g-ink: var(--ink); --g-acc: #e9776b; --g-hl: rgba(255, 222, 110, .55); --g-finger: color-mix(in srgb, var(--accent) 22%, var(--sheet)); --g-line: var(--line); --g-wheel: var(--paper); }
 .g-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
@@ -910,6 +920,7 @@ const ICON = {
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   zoomin: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/>',
   zoomout: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6"/>',
+  question: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1.1-1.5 2.2"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
   canvas: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 15c2-4 4-6 6-3s3 1 4-2"/>',
   bookmark: '<path d="M6 3h12v18l-6-4-6 4z"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
@@ -7387,6 +7398,7 @@ async function openBook(id, then) {
     ibtn('settings', 'Impostazioni', () => settingsSheet()),
     ibtn('bookmark', 'Segnalibro: aggiungi o togli qui', () => toggleBookmark(), { cls: 'bm-btn' }),
     ibtn('canvas', 'Tela infinita', () => { Canvas.open(S.book); }, { cls: 'tog-canvas' }),
+    ibtn('question', 'Domande del capitolo', () => questionsView(), { cls: 'tog-questions' }),
     ibtn('notes', 'Note', () => togglePanel('notes'), { cls: 'tog-notes' }),
     ibtn('reload', 'Ricarica app', reloadApp), // while testing: the newest version from inside a book too
   );
@@ -7515,7 +7527,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 101;
+const APP_VERSION = 102;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
@@ -8226,8 +8238,8 @@ function reviewSection() {
   return el('section', { class: 'review-due', 'aria-label': 'Da ripassare' }, el('h2', { text: 'Da ripassare' }), list);
 }
 /** A session over the due cards of a book (or, with all, every question of the book). */
-function reviewSession(bookId, all = false) {
-  const pool = all ? questionsOf(bookId) : dueCards(bookId);
+function reviewSession(bookId, all = false, only = null) {
+  const pool = only ? [...only] : all ? questionsOf(bookId) : dueCards(bookId);
   if (!pool.length) { toast('Nessuna domanda da ripassare'); return; }
   const queue = pool.sort(() => Math.random() - 0.5).map((n) => ({ n, again: false }));
   let i = 0, ok = 0, seen = 0;
@@ -8272,6 +8284,50 @@ function reviewSession(bookId, all = false) {
       box.append(el('p', { class: 'small', text: `${n.label || ''} · ${Math.min(i + 1, queue.length)} di ${queue.length}` }), front, reveal, answer, marks);
     };
     show();
+  });
+}
+
+// ---------- Domande: one place per chapter to write only questions ----------
+const chapterOf = (label) => String(label || '').split(' · ')[0];
+function questionsView(key) {
+  if (!S.engine || !S.book) return;
+  const loc = S.engine.location();
+  const here = chapterOf(loc.label);
+  key = key || here;
+  const all = questionsOf(S.book.id);
+  // The chapters that have questions, in reading order, and the one being read.
+  const firstPos = new Map();
+  for (const n of all) { const k = chapterOf(n.label); if (!firstPos.has(k) || n.pos < firstPos.get(k)) firstPos.set(k, n.pos); }
+  if (!firstPos.has(here)) firstPos.set(here, loc.pos);
+  const chapters = [...firstPos.entries()].sort((a, b) => a[1] - b[1]).map(([k]) => k);
+  const qs = all.filter((n) => chapterOf(n.label) === key).sort((a, b) => (a.created || 0) - (b.created || 0));
+  // An editor opened from here comes back here when it closes.
+  const thenBack = () => requestAnimationFrame(() => { const boxes = document.querySelectorAll('.scrim .modal'); boxes[boxes.length - 1]?.addEventListener('close', () => setTimeout(() => questionsView(key), 0), { once: true }); });
+  modal((box, close) => {
+    box.classList.add('wide-modal', 'questions-modal');
+    const i = chapters.indexOf(key);
+    const go = (k) => { close(); questionsView(k); };
+    const head = el('div', { class: 'q-head' },
+      ibtn('back', 'Capitolo precedente', () => go(chapters[i - 1]), { cls: i > 0 ? '' : 'off' }),
+      el('div', { class: 'q-title' }, el('h3', { text: 'Domande' }), el('div', { class: 'small', text: key })),
+      ibtn('next', 'Capitolo successivo', () => go(chapters[i + 1]), { cls: i < chapters.length - 1 ? '' : 'off' }));
+    const add = el('button', { type: 'button', class: 'btn primary', onclick: () => {
+      close();
+      const pos = key === here ? loc.pos : firstPos.get(key) ?? loc.pos;
+      noteEditor({ bookId: S.book.id, quote: '', comment: '', color: 'blue', q: true, tags: ['domande'], pos, label: key, rects: null, occ: null });
+      thenBack();
+    } }, '+ Nuova domanda');
+    const rev = qs.length ? el('button', { type: 'button', class: 'btn', onclick: () => { close(); reviewSession(S.book.id, true, qs); } }, `Ripassa queste (${qs.length})`) : null;
+    const list = el('div', { class: 'q-list' });
+    if (!qs.length) list.append(el('p', { class: 'hint', text: 'Ancora nessuna domanda in questo capitolo.' }));
+    qs.forEach((n, k) => {
+      const card = el('button', { type: 'button', class: 'q-card', onclick: () => { close(); if (n.mark) sketchEditor(n); else noteEditor({ ...n }); thenBack(); } },
+        el('span', { class: 'q-n', text: String(k + 1) }),
+        el('div', { class: 'q-body' }, n.comment ? el('div', { class: 'q-text', text: n.comment }) : null, n.quote ? el('div', { class: 'q-quote', text: quoteShown(n) }) : null, n.sketch?.length ? sketchThumb(n) : null));
+      list.append(card);
+    });
+    box.append(head, el('div', { class: 'row' }, add, rev), list,
+      el('div', { class: 'foot' }, el('button', { class: 'btn ghost', type: 'button', text: 'Chiudi', onclick: close })));
   });
 }
 
