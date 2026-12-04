@@ -2278,7 +2278,7 @@ async function FlowEngine(book, blob, pane) {
     pageNo.hidden = false; pageNo.textContent = end ? `Fine del capitolo · gira pagina per il successivo` : `${at} / ${total}`;
   };
   scroller.addEventListener('scroll', debounce(syncPageNo, 80), { passive: true });
-  pane.replaceChildren(scroller, pageMask, pageMaskTop, pageNo, el('nav', { class: 'chapbar' }, prev, gridBtn, select, ovBtn, next));
+  pane.replaceChildren(scroller, pageMask, pageMaskTop, pageNo, el('nav', { class: 'chapbar' }, prev, gridBtn, select, next));
 
   // ---- Reading by pages ----
   // Same layout as scrolling (so ink, symbols and notes stay exactly where they are):
@@ -2469,7 +2469,8 @@ async function FlowEngine(book, blob, pane) {
         // changed by mistake costs nothing.
         const back = !note && !frag && chapPos.get(i);
         scroller.scrollTop = back || 0;
-        if (!note && !frag && !back) showOverview(false); else { ovEl?.remove(); ovEl = null; }
+        // The chapter overview (questions before reading) is off for now, at Luca's request.
+        ovEl?.remove(); ovEl = null;
         const b = Store.get(book.id);
         if (b && b.lastPos !== i) { b.lastPos = i; Store.put(b, { silent: true }); }
       }
@@ -7535,7 +7536,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 103;
+const APP_VERSION = 104;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
