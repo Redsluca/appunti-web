@@ -66,9 +66,9 @@ html:root[data-style="giardino"] {
 /* The page: a white sheet with round corners that stays put while the text scrolls over it.
    The scroller itself fills the pane, so the Pencil also writes on the cream around the page. */
 [data-style="giardino"] body.reading .pane > .scroller { background: transparent; position: relative; z-index: 1;
-  margin: 14px 0 calc(30px + env(safe-area-inset-bottom, 0px)); }
+  margin: calc(14px + env(safe-area-inset-top, 0px)) 0 calc(30px + env(safe-area-inset-bottom, 0px)); }
 [data-style="giardino"] body.reading .pane::before { content: ''; position: absolute; z-index: 0; pointer-events: none;
-  top: 14px; left: max(26px, 3.5vw, env(safe-area-inset-left, 0px)); right: max(26px, 3.5vw, env(safe-area-inset-right, 0px)); bottom: calc(30px + env(safe-area-inset-bottom, 0px));
+  top: calc(14px + env(safe-area-inset-top, 0px)); left: max(26px, 3.5vw, env(safe-area-inset-left, 0px)); right: max(26px, 3.5vw, env(safe-area-inset-right, 0px)); bottom: calc(30px + env(safe-area-inset-bottom, 0px));
   border-radius: 28px; background: var(--sheet); box-shadow: 0 6px 0 #f3e3cd; }
 [data-style="giardino"] body.reading .page-mask { background: var(--sheet); border-radius: 0 0 28px 28px; }
 [data-style="giardino"] body.reading .page-mask.top { border-radius: 28px 28px 0 0; }
@@ -565,25 +565,25 @@ mark.hl { color: inherit; border-radius: 2px; cursor: pointer; padding: 0; }
 .chapbar select { flex: 1; min-width: 0; height: 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); padding: 0 8px; }
 /* Immersive reading: the bars float over the page and slide away while you read */
 body.reading .app { position: relative; }
-body.reading .app > .bar { position: absolute; top: 0; left: 0; right: 0; z-index: 25; box-shadow: 0 2px 12px rgba(0,0,0,.08); transition: transform .22s ease, opacity .22s ease; }
+body.reading .app > .bar { position: absolute; top: 0; left: 0; right: 0; z-index: 25; padding-top: calc(6px + env(safe-area-inset-top, 0px)); box-shadow: 0 2px 12px rgba(0,0,0,.08); transition: transform .22s ease, opacity .22s ease; }
 /* The chapter controls float under the top bar, away from the bottom edge (iPadOS's home gesture lives there). */
-body.reading .pane > .chapbar { position: absolute; top: 52px; left: 0; right: 0; bottom: auto; width: auto; transform: none; z-index: 7; justify-content: center; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 2px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); box-shadow: 0 6px 14px -10px rgba(0,0,0,.25); transition: transform .22s ease, opacity .22s ease; }
+body.reading .pane > .chapbar { position: absolute; top: calc(52px + env(safe-area-inset-top, 0px)); left: 0; right: 0; bottom: auto; width: auto; transform: none; z-index: 7; justify-content: center; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 2px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); box-shadow: 0 6px 14px -10px rgba(0,0,0,.25); transition: transform .22s ease, opacity .22s ease; }
 body.reading .pane > .chapbar select { max-width: 560px; }
 /* With the chapter bar, the top bar and the chapter bar form one solid band from edge to edge. */
 body.reading .app:has(.pane > .chapbar) > .bar { box-shadow: none; border-bottom-color: transparent; }
 body.reading .page-badge, body.reading .zoom-badge, body.reading .read-tools { transition: opacity .22s ease; }
 body.reading .pane:has(.chapbar) .read-tools { top: 50%; max-height: calc(100% - 16px); }
 body.immersive .app > .bar { transform: translateY(-100%); opacity: 0; pointer-events: none; }
-body.immersive .pane > .chapbar { transform: translateY(calc(-100% - 60px)); opacity: 0; pointer-events: none; }
+body.immersive .pane > .chapbar { transform: translateY(calc(-100% - 60px - env(safe-area-inset-top, 0px))); opacity: 0; pointer-events: none; }
 body.immersive .page-badge, body.immersive .read-tools { opacity: 0; pointer-events: none; }
 /* The zoom stays reachable with the bars hidden: a tap goes back to 100%. */
 body.immersive .zoom-badge { opacity: .75; }
 .epub-pages { pointer-events: none; left: 50%; right: auto; transform: translateX(-50%); white-space: nowrap; }
 body.immersive .epub-pages { opacity: .7; }
 /* Room for the top band (bar + chapters), so the chapter title is never under it. */
-body.reading .flow { padding-top: 112px; }
+body.reading .flow { padding-top: calc(112px + env(safe-area-inset-top, 0px)); }
 /* The side panel starts below the floating top bar (beside the page, not under it) */
-body.reading .reader > .side { padding-top: 53px; }
+body.reading .reader > .side { padding-top: calc(53px + env(safe-area-inset-top, 0px)); }
 @media (orientation: portrait) and (min-width: 600px) { body.reading .reader > .side { padding-top: 0; } }
 body.reading .scroller > .overview { margin-top: 64px; }
 body.reading .overview + .flow-zoom .flow { padding-top: 24px; }
@@ -821,6 +821,8 @@ label.btn { cursor: pointer; }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
+// The page reaches under the iPad's status bar (native app): let env(safe-area-inset-*) say how much room it takes.
+(() => { try { let vm = document.querySelector('meta[name="viewport"]'); if (!vm) { vm = document.createElement('meta'); vm.name = 'viewport'; vm.content = 'width=device-width, initial-scale=1'; document.head.append(vm); } if (!/viewport-fit/.test(vm.content)) vm.content += ', viewport-fit=cover'; } catch {} })();
 // ---------- Small helpers ----------
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -7402,7 +7404,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 94;
+const APP_VERSION = 95;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
