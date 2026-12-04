@@ -7326,17 +7326,19 @@ function bookSplash(book) {
   if (!img()) { const m = getComputedStyle(cover.querySelector('.gen')).backgroundImage.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/) || getComputedStyle(cover.querySelector('.gen')).backgroundColor.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/); if (m) fromRGB(+m[1], +m[2], +m[3]); }
   const go = () => { if (!wrap.isConnected || wrap.classList.contains('out')) return; wrap.classList.add('out'); setTimeout(() => wrap.remove(), 320); };
   wrap.addEventListener('pointerdown', go);
-  setTimeout(go, 1500);
+  // 1.5 s on screen, counted from when it is really painted.
+  requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(go, 1500)));
 }
 async function openBook(id, then) {
   const book = Store.get(id);
   if (!book) return;
   document.querySelectorAll('.toast').forEach((t) => t.remove()); // "Aggiunto: …" doesn't stay over the book
+  // The cover first, painted before the book's heavy opening work starts (which would keep it from showing).
+  if (!then) { bookSplash(book); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); }
   let blob = await Store.getFile(id);
   if (!blob && book.blobs?.length) blob = await fetchOnline(book);
   if (blob && !book.blobs?.length) blob.arrayBuffer().then((buf) => keepOnline(id, buf));
-  if (!blob) { toast('Il file di questo libro non è su questo iPad. Importalo di nuovo: le note torneranno al loro posto.'); $('#filePick').click(); return; }
-  if (!then) bookSplash(book);
+  if (!blob) { document.querySelector('.book-splash')?.remove(); toast('Il file di questo libro non è su questo iPad. Importalo di nuovo: le note torneranno al loro posto.'); $('#filePick').click(); return; }
   S.engine?.destroy?.();
   S.view = 'reader';
   S.book = book;
@@ -7482,7 +7484,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 97;
+const APP_VERSION = 98;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
