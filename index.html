@@ -734,6 +734,11 @@ label.btn { cursor: pointer; }
 .pastezone { min-height: 64px; border: 2px dashed var(--line); border-radius: 12px; background: var(--sheet); caret-color: transparent; color: transparent; overflow: hidden; }
 .pastezone::before { content: "Tieni premuto qui › Incolla"; color: var(--muted); display: block; padding: 20px; text-align: center; font-size: 14px; }
 .pastezone:focus { border-color: var(--accent); outline: none; }
+.related { position: fixed; right: calc(12px + env(safe-area-inset-right, 0px)); bottom: calc(80px + env(safe-area-inset-bottom, 0px)); z-index: 65; display: flex; flex-direction: column; gap: 8px; width: min(260px, calc(100vw - 24px)); }
+.rel-chip { display: flex; flex-direction: column; gap: 2px; text-align: left; background: var(--sheet, var(--paper)); color: var(--ink); border: 1px solid var(--line, rgba(0,0,0,.08)); border-radius: 12px; padding: 8px 12px; box-shadow: 0 4px 14px rgba(0,0,0,.08); font: inherit; cursor: pointer; }
+.rel-chip b { font-size: 11px; font-weight: 600; opacity: .6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rel-chip span { font-size: 13px; line-height: 1.35; }
+@media (prefers-reduced-motion: no-preference) { .rel-chip { animation: relin .25s ease-out both; } .rel-chip:nth-child(2) { animation-delay: .05s; } .rel-chip:nth-child(3) { animation-delay: .1s; } @keyframes relin { from { opacity: 0; transform: translateX(12px); } } }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); z-index: 70; background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 999px; font-size: 14px; max-width: calc(100vw - 32px); }
 @media (prefers-reduced-motion: no-preference) { .toast { animation: rise .2s ease-out; } @keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } } }
 /* questions, notes tabs, canvas inbox and lasso */
@@ -7536,7 +7541,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 104;
+const APP_VERSION = 105;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
@@ -7717,6 +7722,7 @@ function highlightSelection(color, withEditor, style, quiet) {
   if (withEditor) { noteEditor(draft); return null; }
   const n = saveNote(draft);
   if (!quiet) toast(style === 'u' ? 'Sottolineato' : 'Evidenziato');
+  Related.show(n);
   return n;
 }
 
@@ -7750,6 +7756,76 @@ function saveNote(d) {
   Store.put(n);
   return n;
 }
+
+// ---------- Dialogo tra libri ----------
+// After a highlight or a note, notes from other books that share a tag, a glossary word or an author show briefly at the side.
+const Related = (() => {
+  const STOP = new Set('della delle degli dello nella nelle negli nello sulla sulle sugli dalla dalle dagli questo questa questi queste quello quella quelli quelle anche ancora perché quando come dove essere stato stata sono siamo hanno aveva avere fatto fare tutto tutti tutte molto sempre però quindi mentre prima dopo senza sopra sotto altro altra altri altre ogni cosa così poiché which their there these those about would could should where while other being after before under because through between without within again still every never always'.split(' '));
+  let box = null, timer = 0;
+  const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const words = (s) => new Set((norm(s).match(/[a-z]{5,}/g) || []).filter((w) => !STOP.has(w)));
+  const stem = (w) => w.length > 6 ? w.slice(0, -2) : w;
+  function terms(n, gloss, authors) {
+    const t = new Map();
+    const add = (k, w) => t.set(k, Math.max(t.get(k) || 0, w));
+    const text = (n.quote || '') + ' ' + (n.comment || '');
+    for (const w of words(text)) add('w:' + stem(w), gloss.has(stem(w)) ? 3 : 1);
+    for (const g of n.tags || []) if (!isQTag(g)) add('t:' + norm(g), 3);
+    const low = ' ' + norm(text) + ' ';
+    for (const [a, ids] of authors) if (low.includes(' ' + a)) add('a:' + a, 2);
+    return t;
+  }
+  function find(n) {
+    const notes = Store.all('note');
+    const gloss = new Set(notes.filter((x) => x.style === 'w' && x.quote).map((x) => stem(norm(x.quote).trim())));
+    const authors = new Map();
+    for (const b of Store.all('book')) for (const p of norm(b.author).split(/[,;&]| e | and /)) {
+      const sur = p.trim().split(/\s+/).pop(); if (sur && sur.length > 3) authors.set(sur, b.id);
+    }
+    const mine = terms(n, gloss, authors);
+    if (!mine.size) return [];
+    const myBook = Store.get(n.bookId);
+    const mySur = norm(myBook?.author).trim().split(/\s+/).pop();
+    const out = [];
+    for (const x of notes) {
+      if (x.bookId === n.bookId || x.style === 'w' || !(x.quote || x.comment)) continue;
+      const theirs = terms(x, gloss, authors);
+      let s = 0;
+      for (const [k, w] of mine) if (theirs.has(k)) s += Math.max(w, theirs.get(k));
+      const xb = Store.get(x.bookId);
+      const xs = norm(xb?.author).trim().split(/\s+/).pop();
+      if (xs && xs.length > 3 && mine.has('a:' + xs)) s += 2;
+      if (mySur && mySur.length > 3 && theirs.has('a:' + mySur)) s += 2;
+      if (s >= 3) out.push({ x, s, b: xb });
+    }
+    out.sort((a, b) => b.s - a.s);
+    const seen = new Set();
+    return out.filter((o) => !seen.has(o.x.bookId) && seen.add(o.x.bookId)).slice(0, 3);
+  }
+  function hide() { clearTimeout(timer); box?.remove(); box = null; }
+  function show(n) {
+    if (!n || n.style === 'w') return;
+    setTimeout(() => {
+      let list = [];
+      try { list = find(n); } catch (e) { return; }
+      hide();
+      if (!list.length || !S.book) return;
+      box = el('div', { class: 'related' }, ...list.map(({ x, b }) => {
+        const snip = (x.comment || x.quote || '').replace(/\s+/g, ' ').trim();
+        const chip = el('button', { class: 'rel-chip' },
+          el('b', { text: b?.title || '' }),
+          el('span', { text: snip.length > 70 ? snip.slice(0, 68) + '…' : snip }));
+        chip.addEventListener('click', () => { hide(); Back.mark(); openBook(x.bookId, () => S.engine?.goTo(x.pos, x)); });
+        return chip;
+      }));
+      document.body.append(box);
+      box.addEventListener('pointerenter', () => clearTimeout(timer));
+      box.addEventListener('pointerleave', () => { timer = setTimeout(hide, 4000); });
+      timer = setTimeout(hide, 9000);
+    }, 400);
+  }
+  return { show, hide, find };
+})();
 
 // ---------- Tags ----------
 // Short words on notes, shared by all books: filter the notes panel and the canvas.
@@ -8081,7 +8157,7 @@ function noteEditor(d) {
         d.comment = ta.value.trim();
         if ((!d.quote || d.q) && !d.comment && !d.sketch?.length && !d.cloze?.length) { toast(d.q ? 'Scrivi la domanda prima di salvare.' : 'Scrivi qualcosa prima di salvare.'); return; }
         if (!d.sketch?.length) delete d.sketch;
-        saved = true; const rec = saveNote(d); if (qInk && rec?.id) tieQuoteInk([qInk, pairQs], rec.id); close();
+        saved = true; const rec = saveNote(d); Related.show(rec); if (qInk && rec?.id) tieQuoteInk([qInk, pairQs], rec.id); close();
       } }),
     );
     box.append(foot);
