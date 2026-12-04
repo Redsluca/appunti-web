@@ -88,7 +88,6 @@ html:root[data-style="giardino"] {
 [data-style="giardino"] .cover .gen[data-p="5"] { background: #FFD9EC !important; }
 /* Room above the chapter's title for the floating chapter bar. */
 [data-style="giardino"] .flow-zoom { padding-top: 0; }
-[data-style="giardino"] body.reading .flow { padding-top: 96px; }
 /* The visible height, not the layout viewport: the page's bottom corners stay on screen. */
 [data-style="giardino"] body.reading .app { height: 100dvh; }
 /* The colour lines under the tool icons blend with the pastels: the dot at the bottom says it. */
@@ -4192,7 +4191,7 @@ function makeInk(book, pos, opt = {}) {
     if (!art || !host || !loaded || !host.isConnected) return;
     const hr = host.getBoundingClientRect(), ar = art.getBoundingClientRect();
     if (!hr.width || !ar.height) return;
-    const sig = `${Math.round(hr.width)}x${Math.round(ar.width)}x${Math.round(ar.height)}`;
+    const sig = `${Math.round(hr.width)}x${Math.round(ar.width)}x${Math.round(ar.height)}x${Math.round(ar.top - hr.top)}`; // the text's offset too: a style can move it down
     if (sig === layoutSig) return;
     layoutSig = sig;
     const k = U / hr.width, blocks = textBlocks(art), off = (ar.top - hr.top);
@@ -7403,7 +7402,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 93;
+const APP_VERSION = 94;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
@@ -7413,6 +7412,8 @@ function setStyle(id) {
   try { localStorage.setItem('appunti-style', id); } catch {}
   curStyle = id;
   stylePalette(id);
+  // The text may sit a little differently: drawings follow it, highlights repaint in the new colours.
+  requestAnimationFrame(() => { S.engine?.relayout?.(); S.engine?.refreshHighlights?.(); });
   if (document.body) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.body).backgroundColor);
 }
 // Giardino has its own softer highlighter pastels and coral symbols.
