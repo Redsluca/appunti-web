@@ -552,6 +552,11 @@ input, textarea, [contenteditable] { -webkit-user-select: text !important; user-
   background: var(--sheet); border: 1.5px solid var(--accent); box-shadow: 0 4px 14px rgba(0,0,0,.12); cursor: pointer; touch-action: none;
 }
 .cv-card.gone { border-color: var(--line); opacity: .6; }
+.cv-card.lifted { transform: scale(1.04); box-shadow: 0 12px 28px rgba(0,0,0,.22); z-index: 2; }
+.cv-resize { position: absolute; right: 0; bottom: 0; width: 26px; height: 26px; cursor: nwse-resize; touch-action: none; }
+.cv-resize::after { content: ''; position: absolute; right: 5px; bottom: 5px; width: 9px; height: 9px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); border-bottom-right-radius: 4px; opacity: .55; }
+.cv-card.sized { align-items: flex-start; }
+.cv-card.sized .cv-card-text span { -webkit-line-clamp: unset; display: block; }
 .cv-card .sym-preview { width: 36px; height: 36px; }
 .cv-card-text { display: grid; gap: 2px; min-width: 0; font-size: 13px; }
 .cv-card-text strong { color: var(--accent); }
@@ -6254,6 +6259,7 @@ const Canvas = {
 
     stage.addEventListener('pointerdown', (e) => {
       if (e.target.closest('.cv-grip') && e.pointerType !== 'touch') return; // the handle moves the card
+      if (e.target.closest('.cv-resize')) return; // the corner resizes the card
       if (e.pointerType === 'touch') {
         if (penActive) return;
         touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -6264,6 +6270,9 @@ const Canvas = {
           pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: this.view.z, v: { ...this.view }, mx: (a.x + b.x) / 2 - r.left, my: (a.y + b.y) / 2 - r.top };
         } else if (touches.size === 1) {
           mode = 'pan'; pan = { x: e.clientX, y: e.clientY, vx: this.view.x, vy: this.view.y, moved: false, card: e.target.closest('.cv-card') };
+          // A finger held still on a card for a moment picks it up: then it follows the finger.
+          clearTimeout(this._liftT);
+          if (pan.card) { const c = pan.card; this._liftT = setTimeout(() => { if (mode === 'pan' && !pan.moved && touches.size === 1) { mode = 'cardDrag'; pan.it = this.items.find((i) => i.id === c.dataset.id); pan.ix = pan.it?.x; pan.iy = pan.it?.y; c.classList.add('lifted'); navigator.vibrate?.(8); } }, 280); }
         }
         return;
       }
@@ -6324,6 +6333,10 @@ const Canvas = {
           const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
           const wx = (pinch.mx - pinch.v.x) / pinch.v.z, wy = (pinch.my - pinch.v.y) / pinch.v.z;
           this.setView({ x: mx - wx * z, y: my - wy * z, z });
+        } else if (mode === 'cardDrag' && pan.it) {
+          const dx = (e.clientX - pan.x) / this.view.z, dy = (e.clientY - pan.y) / this.view.z;
+          if (!pan.dragged && Math.hypot(dx, dy) * this.view.z > 6) { pan.dragged = true; this.snapshot(); clearTimeout(this._menuT); }
+          if (pan.dragged) { pan.it.x = Math.round(pan.ix + dx); pan.it.y = Math.round(pan.iy + dy); pan.card.style.left = pan.it.x + 'px'; pan.card.style.top = pan.it.y + 'px'; this.drawLinks(); }
         } else if (mode === 'pan') {
           const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
           if (Math.hypot(dx, dy) > 6) pan.moved = true;
@@ -6359,6 +6372,8 @@ const Canvas = {
     const end = (e) => {
       if (e.pointerType === 'touch') {
         touches.delete(e.pointerId);
+        clearTimeout(this._liftT);
+        if (mode === 'cardDrag') { pan.card?.classList.remove('lifted'); if (pan.dragged) { delete pan.it.inbox; this.markDirty(); } touches.delete(e.pointerId); if (!touches.size) mode = null; return; }
         if (mode === 'pan' && !pan.moved && pan.card && e.type === 'pointerup' && !this._held) this.openCard(pan.card.dataset.id);
         if (mode === 'pinch' && touches.size === 1) { const [t] = [...touches.values()]; mode = 'pan'; pan = { x: t.x, y: t.y, vx: this.view.x, vy: this.view.y, moved: true }; return; }
         if (!touches.size) mode = null;
@@ -6561,7 +6576,7 @@ const Canvas = {
         continue;
       }
       const n = Store.get(it.noteId);
-      const card = el('div', { class: 'cv-card' + (n ? '' : ' gone'), 'data-id': it.id, role: 'button', tabindex: '0', 'aria-label': n ? `Nota: ${n.label}` : 'Nota eliminata', style: { left: it.x + 'px', top: it.y + 'px' } });
+      const card = el('div', { class: 'cv-card' + (n ? '' : ' gone') + (it.w ? ' sized' : ''), 'data-id': it.id, role: 'button', tabindex: '0', 'aria-label': n ? `Nota: ${n.label}` : 'Nota eliminata', style: { left: it.x + 'px', top: it.y + 'px', width: it.w ? it.w + 'px' : '', minHeight: it.h ? it.h + 'px' : '' } });
       if (n?.q) card.classList.add('question');
       if (n?.clip) {
         // A piece cut from a PDF page: its picture (kept on this device).
@@ -6572,7 +6587,7 @@ const Canvas = {
       }
       if (n?.mark) card.append(el('span', { class: 'sym-preview' }, symbolSVG(n.mark.s, n.mark.w, n.mark.h, 'var(--sym)')));
       const txt = el('div', { class: 'cv-card-text' }, el('strong', { text: n ? n.label : 'Nota eliminata' }));
-      if (n?.comment || n?.quote) txt.append(el('span', { text: (n.comment || quoteShown(n)).slice(0, 80) }));
+      if (n?.comment || n?.quote) txt.append(el('span', { text: it.w ? (n.comment || quoteShown(n)) : (n.comment || quoteShown(n)).slice(0, 80) }));
       if (n?.tags?.length) txt.append(el('span', { class: 'cv-tags', text: n.tags.map((t) => '#' + t).join(' ') }));
       if (this.tag && !n?.tags?.includes(this.tag)) card.classList.add('dim');
       card.append(txt, el('span', { class: 'cv-grip', title: 'Trascina per spostare', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>' }));
@@ -6723,6 +6738,23 @@ const Canvas = {
 
   bindCard(card, it) {
     let start = null, timer = null;
+    // The corner handle: drag it (finger or Pencil) to make the card wider or taller.
+    if (it.kind !== 'sheet') {
+      const rz = el('span', { class: 'cv-resize', title: 'Trascina per ridimensionare', 'aria-hidden': 'true' });
+      card.append(rz);
+      let r0 = null;
+      rz.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); try { rz.setPointerCapture(e.pointerId); } catch {} const cs = getComputedStyle(card); r0 = { x: e.clientX, y: e.clientY, w: parseFloat(cs.width), h: parseFloat(cs.height), moved: false }; });
+      rz.addEventListener('pointermove', (e) => {
+        if (!r0) return;
+        const dx = (e.clientX - r0.x) / this.view.z, dy = (e.clientY - r0.y) / this.view.z;
+        if (!r0.moved) { if (Math.hypot(dx, dy) * this.view.z < 4) return; r0.moved = true; this.snapshot(); }
+        it.w = Math.round(Math.max(140, Math.min(900, r0.w + dx))); it.h = Math.round(Math.max(48, Math.min(900, r0.h + dy)));
+        card.style.width = it.w + 'px'; card.style.minHeight = it.h + 'px'; card.classList.add('sized');
+        this.drawLinks();
+      });
+      const rend = () => { if (r0?.moved) { this.markDirty(); this.renderItems(); } r0 = null; };
+      rz.addEventListener('pointerup', rend); rz.addEventListener('pointercancel', rend);
+    }
     card.addEventListener('contextmenu', (e) => e.preventDefault());
     card.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch') {
@@ -6730,7 +6762,8 @@ const Canvas = {
         clearTimeout(timer);
         const sx = e.clientX, sy = e.clientY;
         this._held = false;
-        timer = setTimeout(() => { if (!this._moved(sx, sy)) { this._held = true; this.cardMenu(card, it); } }, 550);
+        clearTimeout(this._menuT);
+        timer = this._menuT = setTimeout(() => { if (!this._moved(sx, sy)) { this._held = true; card.classList.remove('lifted'); this.cardMenu(card, it); } }, 700);
         this._touch = { x: sx, y: sy, cx: sx, cy: sy };
         return;
       }
@@ -7404,7 +7437,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 95;
+const APP_VERSION = 96;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
