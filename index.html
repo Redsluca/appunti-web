@@ -584,6 +584,10 @@ body.reading .app > .bar { position: absolute; top: 0; left: 0; right: 0; z-inde
 body.reading .pane > .chapbar { position: absolute; top: calc(52px + env(safe-area-inset-top, 0px)); left: 0; right: 0; bottom: auto; width: auto; transform: none; z-index: 7; justify-content: center; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 2px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); box-shadow: 0 6px 14px -10px rgba(0,0,0,.25); transition: transform .22s ease, opacity .22s ease; }
 body.reading .pane > .chapbar select { max-width: 560px; }
 /* With the chapter bar, the top bar and the chapter bar form one solid band from edge to edge. */
+body.reading .app > .bar, body.reading .pane > .chapbar { background: var(--band, var(--sheet)); }
+html:root[data-style="carta"], html:root[data-style="giardino"] { --band: var(--paper); }
+:is([data-style="carta"], [data-style="giardino"]) body.reading .pane > .chapbar select { background: var(--sheet); }
+[data-style="giardino"] body.reading .app:has(.pane > .chapbar) > .bar { box-shadow: none; }
 body.reading .app:has(.pane > .chapbar) > .bar { box-shadow: none; border-bottom-color: transparent; }
 body.reading .page-badge, body.reading .zoom-badge, body.reading .read-tools { transition: opacity .22s ease; }
 body.reading .pane:has(.chapbar) .read-tools { top: 50%; max-height: calc(100% - 16px); }
@@ -7484,7 +7488,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 98;
+const APP_VERSION = 99;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
