@@ -7716,6 +7716,13 @@ function shapePoints(corners, closed, pr, step) {
 
 /** A small text box in a sheet (prompt() is blocked inside claude.ai). */
 function askText(title, value, onOk) {
+  // In the iPad app (Swift Playgrounds on iPadOS 27) a field in the page gets no keyboard:
+  // ask through iPadOS's own dialog instead, which the app shows with a native text field.
+  if (window.appuntiNative && typeof window.prompt === 'function') {
+    const v = window.prompt(title, value || '');
+    if (v != null) onOk(v.trim());
+    return;
+  }
   modal((box, close) => {
     const inp = el('input', { type: 'text', class: 'input', value: value || '', 'aria-label': title, style: { width: '100%', fontSize: '16px' } });
     const ok = () => { const v = inp.value.trim(); close(); onOk(v); };
@@ -9186,7 +9193,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 109;
+const APP_VERSION = 110;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
