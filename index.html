@@ -1100,6 +1100,20 @@ label.btn { cursor: pointer; }
 [data-style="giardino"] .fc-go, [data-style="giardino"] .fc-reveal { box-shadow: 0 4px 0 #c9b9a3; }
 [data-style="giardino"] .fc-chip { background: #fff3e4; }
 [data-style="carta"] .fc-text.xl, [data-style="carta"] .fc-big b, [data-style="carta"] .fc-tile b { font-family: var(--font-read); }
+/* ===== Appunti's own keyboard (app in Swift Playgrounds) ===== */
+.kbd { position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; padding: 8px max(8px, env(safe-area-inset-left, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--paper) 88%, var(--ink) 12%); box-shadow: 0 -6px 24px rgba(0,0,0,.12); display: flex; flex-direction: column; gap: 7px; touch-action: none; }
+.kbd-row { display: flex; gap: 6px; justify-content: center; }
+.kbd-k { flex: 1 1 0; max-width: 92px; height: 54px; border: 0; border-radius: 9px; background: var(--sheet); color: var(--ink); font: 500 22px var(--font-ui); box-shadow: 0 1px 0 rgba(0,0,0,.18); padding: 0; touch-action: none; }
+.kbd-k.sp { background: color-mix(in srgb, var(--sheet) 70%, var(--ink) 12%); font-size: 17px; }
+.kbd-k.k-SPACE { flex: 5 1 0; max-width: 520px; }
+.kbd-k.k-SHIFT, .kbd-k.k-BS, .kbd-k.k-ENTER, .kbd-k.k-123, .kbd-k.k-ABC, .kbd-k.k-xxx { flex: 1.5 1 0; max-width: 130px; }
+.kbd-k.k-ENTER { background: var(--accent); color: var(--sheet); }
+.kbd-k.on { background: var(--sheet); color: var(--accent); }
+.kbd-k.caps { box-shadow: inset 0 -3px 0 var(--accent); }
+.kbd-k.down { filter: brightness(.88); transform: translateY(1px); }
+html.kbd-up .scrim { padding-bottom: calc(var(--kbd-h, 300px) + 12px); }
+html.kbd-up .modal { max-height: calc(100% - var(--kbd-h, 300px) - 32px); }
+html.kbd-up .qpage-view { bottom: var(--kbd-h, 300px); }
 </style>
 <div class="app" id="app"></div>
 <input type="file" id="filePick" class="vh" tabindex="-1" aria-hidden="true" accept=".epub,.pdf,.mobi,.azw,.azw3,.prc,.zip,application/epub+zip,application/pdf,application/x-mobipocket-ebook">
@@ -1456,6 +1470,132 @@ const Diag = {
     this.el.classList.toggle('bad', fps < 50 || worst > 50);
   },
 };
+// ---------- Appunti's own keyboard (iPad app inside Swift Playgrounds) ----------
+// On iPadOS 27, apps run from Swift Playgrounds get no system keyboard: a field takes the
+// focus, the caret blinks, nothing comes up (Apple forum thread 857070). In the app (and
+// only there, or when turned on by hand with localStorage 'appunti-kbd' = '1') a keyboard
+// drawn by the page docks at the bottom whenever a text field has the focus.
+const Kbd = {
+  on: false, el: null, field: null, layer: 'abc', shift: false, caps: false,
+  init() {
+    let forced = null;
+    try { forced = localStorage.getItem('appunti-kbd'); } catch {}
+    this.on = forced === '1' || (forced !== '0' && !!window.appuntiNative);
+    if (!this.on) return;
+    document.documentElement.classList.add('own-kbd');
+    document.addEventListener('focusin', (e) => { if (this.isField(e.target)) this.show(e.target); }, true);
+    document.addEventListener('focusout', () => setTimeout(() => { if (!this.isField(document.activeElement)) this.hide(); }, 60), true);
+  },
+  isField(t) {
+    if (!t || t.readOnly || t.disabled) return false;
+    if (t.tagName === 'TEXTAREA') return true;
+    return t.tagName === 'INPUT' && /^(text|search|url|email|number|)$/.test(t.type || '');
+  },
+  show(field) {
+    this.field = field;
+    if (!this.el) this.build();
+    this.shift = !field.value; // a capital letter to start, like the system keyboard
+    this.render();
+    this.el.hidden = false;
+    document.documentElement.style.setProperty('--kbd-h', this.el.offsetHeight + 'px');
+    document.documentElement.classList.add('kbd-up');
+    requestAnimationFrame(() => field.scrollIntoView?.({ block: 'nearest' }));
+  },
+  hide() {
+    if (!this.el || this.el.hidden) return;
+    this.el.hidden = true; this.field = null;
+    document.documentElement.classList.remove('kbd-up');
+  },
+  build() {
+    this.el = el('div', { class: 'kbd noselect', role: 'group', 'aria-label': 'Tastiera', hidden: true });
+    // Keys keep the focus in the field: nothing here may take it.
+    this.el.addEventListener('pointerdown', (e) => e.preventDefault());
+    this.el.addEventListener('mousedown', (e) => e.preventDefault());
+    this.el.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+    document.body.append(this.el);
+  },
+  rows() {
+    if (this.layer === '123') return [
+      ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
+      ['-', '/', ':', ';', '(', ')', '€', '&', '@', '"'],
+      ['#+=', '.', ',', '?', '!', "'", '%', '*', 'BS'],
+      ['ABC', 'SPACE', 'ENTER', 'HIDE'],
+    ];
+    if (this.layer === 'sym') return [
+      ['[', ']', '{', '}', '#', '%', '^', '*', '+', '='],
+      ['_', '\\', '|', '~', '<', '>', '$', '£', '°', '·'],
+      ['123', '«', '»', '“', '”', '…', '–', '§', 'BS'],
+      ['ABC', 'SPACE', 'ENTER', 'HIDE'],
+    ];
+    return [
+      ['à', 'è', 'é', 'ì', 'ò', 'ù', "'", '?', '!'],
+      ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
+      ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'],
+      ['SHIFT', 'z', 'x', 'c', 'v', 'b', 'n', 'm', 'BS'],
+      ['123', ',', 'SPACE', '.', 'ENTER', 'HIDE'],
+    ];
+  },
+  render() {
+    const up = this.shift || this.caps;
+    const label = { SHIFT: '⇧', BS: '⌫', SPACE: '', ENTER: this.field?.tagName === 'TEXTAREA' ? '↵' : 'OK', HIDE: '⌄', '123': '123', ABC: 'ABC', '#+=': '#+=' };
+    this.el.replaceChildren(...this.rows().map((r) => el('div', { class: 'kbd-row' }, ...r.map((k) => {
+      const special = k in label;
+      const txt = special ? label[k] : up ? k.toUpperCase() : k;
+      const b = el('button', { type: 'button', tabindex: '-1', class: 'kbd-k' + (special ? ' sp k-' + k.replace(/[^A-Z0-9]/gi, 'x') : '') + (k === 'SHIFT' && (this.shift || this.caps) ? ' on' : '') + (k === 'SHIFT' && this.caps ? ' caps' : ''), 'aria-label': k === 'SPACE' ? 'Spazio' : k === 'BS' ? 'Cancella' : k === 'HIDE' ? 'Chiudi la tastiera' : txt, text: txt });
+      this.bindKey(b, k);
+      return b;
+    }))));
+  },
+  bindKey(b, k) {
+    let rep = 0, held = 0;
+    const fire = () => this.press(k);
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      b.classList.add('down');
+      if (k === 'BS') { fire(); held = setTimeout(() => { rep = setInterval(fire, 70); }, 420); }
+      else if (k === 'SHIFT') { const t = performance.now(); if (t - (this._shiftT || 0) < 320) { this.caps = true; this.shift = false; } else { this.caps = false; this.shift = !this.shift; } this._shiftT = t; this.render(); }
+    });
+    const up = (e) => {
+      if (!b.classList.contains('down')) return;
+      b.classList.remove('down'); clearTimeout(held); clearInterval(rep);
+      if (e.type === 'pointerup' && k !== 'BS' && k !== 'SHIFT') fire();
+    };
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
+  },
+  press(k) {
+    const f = this.field;
+    if (!f || !document.contains(f)) { this.hide(); return; }
+    if (k === 'HIDE') { f.blur(); this.hide(); return; }
+    if (k === '123' || k === 'ABC' || k === '#+=') { this.layer = k === '123' ? '123' : k === 'ABC' ? 'abc' : 'sym'; this.render(); return; }
+    if (k === 'ENTER') {
+      if (f.tagName === 'TEXTAREA') { this.insert('\n'); return; }
+      const ev = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true });
+      if (f.dispatchEvent(ev)) { f.form?.requestSubmit?.(); }
+      return;
+    }
+    if (k === 'BS') { this.erase(); return; }
+    const ch = k === 'SPACE' ? ' ' : (this.shift || this.caps) ? k.toUpperCase() : k;
+    this.insert(ch);
+    if (this.shift && k !== 'SPACE') { this.shift = false; this.render(); }
+    // After ". " the next letter starts with a capital, like the system keyboard.
+    if (k === 'SPACE' && /[.!?]\s$/.test(f.value.slice(0, f.selectionStart))) { this.shift = true; this.render(); }
+  },
+  insert(s) {
+    const f = this.field;
+    const a = f.selectionStart ?? f.value.length, b = f.selectionEnd ?? a;
+    f.setRangeText(s, a, b, 'end');
+    f.dispatchEvent(new InputEvent('input', { bubbles: true, data: s, inputType: 'insertText' }));
+  },
+  erase() {
+    const f = this.field;
+    let a = f.selectionStart ?? f.value.length, b = f.selectionEnd ?? a;
+    if (a === b) { if (!a) return; a -= [...f.value.slice(0, a)].pop().length; }
+    f.setRangeText('', a, b, 'end');
+    f.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }));
+    if (!f.value) { this.shift = true; this.render(); }
+  },
+};
+Kbd.init();
 // ---------- Storage ----------
 // Book files stay on this device (IndexedDB). Records (books' details, notes,
 // notebook pages, handwriting) are kept on this device AND, when the page runs
@@ -7716,13 +7856,6 @@ function shapePoints(corners, closed, pr, step) {
 
 /** A small text box in a sheet (prompt() is blocked inside claude.ai). */
 function askText(title, value, onOk) {
-  // In the iPad app (Swift Playgrounds on iPadOS 27) a field in the page gets no keyboard:
-  // ask through iPadOS's own dialog instead, which the app shows with a native text field.
-  if (window.appuntiNative && typeof window.prompt === 'function') {
-    const v = window.prompt(title, value || '');
-    if (v != null) onOk(v.trim());
-    return;
-  }
   modal((box, close) => {
     const inp = el('input', { type: 'text', class: 'input', value: value || '', 'aria-label': title, style: { width: '100%', fontSize: '16px' } });
     const ok = () => { const v = inp.value.trim(); close(); onOk(v); };
@@ -9193,7 +9326,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 110;
+const APP_VERSION = 111;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
