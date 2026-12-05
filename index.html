@@ -878,6 +878,228 @@ label.btn { cursor: pointer; }
 .sheet-host .nb-scroll { padding: 16px 72px; }
 .sheet-host .nb-page { max-width: 900px; }
 .sheet-view .read-tools { position: absolute; }
+/* ===== Flashcard (v108) ===== */
+:root { --fc-new: #257de0; --fc-learn: #f47230; --fc-rev: #00b894; --fc-again: #e0564f; --fc-hard: #d79a1e; --fc-good: #1fa37a; --fc-easy: #3a7fe0; }
+[data-style="notte"], html[data-theme="dark"] { --fc-new: #338ced; --fc-learn: #e76624; --fc-rev: #00a888; --fc-again: #eb6263; --fc-hard: #d28e05; --fc-good: #0aac23; --fc-easy: #338ced; }
+.btn.small { min-height: 30px; padding: 0 12px; font-size: 13px; }
+.fc-home { display: flex; flex-direction: column; gap: 20px; }
+.fc-home > * { width: 100%; max-width: 1100px; margin-inline: auto; }
+.fc-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.fc-sec-head { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
+.fc-sec-head h2 { font-size: 18px; margin: 0; }
+.review-due .fc-sec-head { margin-bottom: 10px; }
+.fc-kicker { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+/* The three counts */
+.fc-dots { display: inline-flex; gap: 12px; align-items: center; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 14px; }
+.fc-dot { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); }
+.fc-dot::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.fc-dot.new { --c: var(--fc-new); } .fc-dot.learn { --c: var(--fc-learn); } .fc-dot.rev { --c: var(--fc-rev); }
+.fc-dots.big { font-size: 16px; gap: 16px; }
+.fc-dots.big .fc-dot::after { font-weight: 500; color: var(--muted); font-size: 13px; }
+.fc-dots.big .fc-dot.new::after { content: 'nuove'; } .fc-dots.big .fc-dot.learn::after { content: 'da imparare'; } .fc-dots.big .fc-dot.rev::after { content: 'da ripassare'; }
+/* Hero */
+.fc-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; padding: 24px; background: var(--sheet); border-radius: calc(var(--radius) + 8px); box-shadow: var(--page-shadow); }
+@media (max-width: 760px) { .fc-hero { grid-template-columns: 1fr; } }
+.fc-hero-l { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.fc-big { display: flex; align-items: baseline; gap: 10px; }
+.fc-big b { font-size: 64px; line-height: 1; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.fc-big span { color: var(--muted); font-size: 17px; }
+.fc-hero-acts { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.fc-go { min-height: 46px; padding: 0 26px; font-size: 16px; font-weight: 700; border-radius: 999px; }
+.fc-done { display: inline-flex; align-items: center; gap: 8px; color: var(--fc-good); font-weight: 600; }
+.fc-done svg { width: 22px; height: 22px; }
+.fc-hero-r { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.fc-chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 999px; background: var(--paper); align-self: flex-start; }
+.fc-chip svg { width: 18px; height: 18px; color: var(--fc-learn); }
+.fc-chip b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.fc-chip span { color: var(--muted); font-size: 13px; }
+.fc-mini-h { font-size: 12px; color: var(--muted); font-weight: 600; }
+.fc-week { margin-top: 4px; }
+/* Decks */
+.fc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 20px; }
+.fc-deck { display: flex; flex-direction: column; gap: 10px; background: var(--sheet); border-radius: calc(var(--radius) + 6px); padding: 10px 10px 12px; box-shadow: var(--page-shadow); }
+.fc-deck-open { border: 0; padding: 0; background: none; text-align: left; cursor: pointer; }
+.fc-deck-open:active .fc-art { transform: scale(.985); }
+.cover.fc-art { aspect-ratio: 16 / 9; border-radius: var(--radius); box-shadow: none; transition: transform .12s; }
+.fc-art .gen { justify-content: flex-end; gap: 4px; }
+.fc-art .gen b { font-size: 19px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fc-art .gen small { order: -1; margin-bottom: auto; text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
+.fc-deck-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; }
+.fc-ok svg { width: 20px; height: 20px; color: var(--fc-good); }
+.fc-deck .btn.primary { border-radius: 999px; }
+/* Maturity: one colour, stronger as cards settle */
+.fc-mat { display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; background: var(--line); }
+.fc-mat.thin { height: 5px; margin: 0 4px; gap: 1px; }
+.fc-mat i, .fc-legend i.m-nNew, .fc-legend i.m-learn, .fc-legend i.m-young, .fc-legend i.m-mature { display: block; background: var(--accent); }
+.fc-mat i { min-width: 3px; }
+.m-nNew { opacity: .2; } .m-learn { opacity: .45; } .m-young { opacity: .72; } .m-mature { opacity: 1; }
+.fc-mat-wrap { display: flex; flex-direction: column; gap: 10px; }
+.fc-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); align-items: center; }
+.fc-legend .lg { display: inline-flex; align-items: center; gap: 6px; }
+.fc-legend .lg b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.fc-legend i { width: 10px; height: 10px; border-radius: 3px; }
+/* Card list */
+.fc-list { display: flex; flex-direction: column; gap: 8px; }
+.fc-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-radius: var(--radius); background: var(--sheet); text-align: left; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.05); color: var(--ink); font: inherit; }
+.fc-row-q { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fc-row-t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fc-row-s { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fc-thumb { width: 60px; height: 42px; border-radius: 6px; background: var(--paper); flex: none; }
+.fc-state { flex: none; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--paper); color: var(--muted); }
+.fc-state.new { color: var(--fc-new); } .fc-state.learn { color: var(--fc-learn); } .fc-state.rev { color: var(--fc-rev); }
+.fc-state.mature { color: var(--accent); }
+.fc-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 30px 16px; color: var(--muted); }
+.fc-empty p { max-width: 420px; line-height: 1.5; margin: 0; }
+.fc-empty-art { width: 220px; }
+/* Illustrations */
+.fc-art-svg { width: 100%; height: auto; display: block; }
+.fc-art-svg .a1 { fill: var(--sheet); stroke: var(--ink); stroke-width: 2; }
+.fc-art-svg .a2 { fill: var(--accent-soft); stroke: var(--ink); stroke-width: 2; }
+.fc-art-svg .a3 { fill: var(--accent); stroke: var(--ink); stroke-width: 2; }
+.fc-art-svg .ln { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+.fc-art-svg .dot { fill: var(--accent); }
+.fc-art-svg .tx { font: 800 28px var(--font-ui); fill: var(--ink); text-anchor: middle; }
+.fc-art-svg .tx.s { font-size: 14px; fill: #fff; }
+.fc-art-svg .g1 { fill: var(--fc-again); } .fc-art-svg .g2 { fill: var(--fc-hard); } .fc-art-svg .g3 { fill: var(--fc-good); } .fc-art-svg .g4 { fill: var(--fc-easy); }
+.fc-art-svg .ax { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.fc-art-svg .c { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; }
+.fc-art-svg .c1 { opacity: .4; } .fc-art-svg .c2 { opacity: .7; }
+.fc-art-svg .dash { stroke: var(--muted); stroke-dasharray: 3 4; stroke-width: 1.5; }
+.fc-art-svg .h1, .fc-heat .h1, .fc-legend .h1 { fill: var(--accent); background: var(--accent); opacity: .3; }
+.fc-art-svg .h2, .fc-heat .h2, .fc-legend .h2 { fill: var(--accent); background: var(--accent); opacity: .52; }
+.fc-art-svg .h3, .fc-heat .h3, .fc-legend .h3 { fill: var(--accent); background: var(--accent); opacity: .76; }
+.fc-art-svg .h4, .fc-heat .h4, .fc-legend .h4 { fill: var(--accent); background: var(--accent); }
+.fc-heat .h0, .fc-legend .h0 { fill: var(--line); background: var(--line); }
+/* Guide */
+.modal.fc-guide { width: min(500px, 100%); text-align: center; justify-items: center; gap: 10px; padding: 24px; }
+.fc-guide-art { width: 100%; max-width: 360px; padding: 18px; border-radius: calc(var(--radius) + 6px); background: var(--paper); }
+.fc-guide h3 { font-size: 22px; }
+.fc-guide p { margin: 0; line-height: 1.55; color: var(--ink); max-width: 400px; }
+.fc-guide .foot { width: 100%; justify-content: space-between; margin-top: 8px; }
+.fc-guide-dots { display: flex; gap: 8px; margin-top: 6px; }
+.fc-guide-dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 4px; background: var(--line); transition: width .2s; }
+.fc-guide-dots button.on { width: 22px; background: var(--accent); }
+/* Editor */
+.modal.fc-edit { width: min(640px, 100%); }
+.fc-edit-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fc-tools .row { flex-wrap: wrap; }
+.note-sheet.fc-sheet { container-type: inline-size; background: var(--paper); border-radius: calc(var(--radius) + 2px); box-shadow: var(--page-shadow); border: 0; }
+.modal .note-sheet.fc-sheet textarea { font-size: 3.4cqw; line-height: 5.3cqw; padding: 3cqw 3.4cqw; }
+.fc-check { display: flex !important; align-items: center; gap: 8px; font-weight: 500 !important; color: var(--ink) !important; font-size: 14px !important; }
+.fc-check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.fc-colors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.cover.fc-color { aspect-ratio: 16 / 9; border: 0; padding: 0; border-radius: var(--radius); }
+.cover.fc-color.on { outline: 3px solid var(--ink); outline-offset: 2px; }
+/* Studying */
+.fc-review { position: fixed; inset: 0; z-index: 48; background: var(--paper); display: flex; flex-direction: column; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.fc-rhead { display: flex; align-items: center; gap: 10px; padding: 10px 16px; }
+.fc-rtitle { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.fc-cram { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.fc-left { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.fc-undo[disabled] { opacity: .3; }
+.fc-prog { height: 4px; margin: 0 16px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.fc-prog i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 2px; transition: width .35s ease; }
+.fc-stage { flex: 1; min-height: 0; display: grid; place-items: center; padding: 20px 20px 8px; perspective: 1600px; overflow: hidden; }
+.fc-card-wrap { width: min(680px, 100%); max-height: 100%; display: grid; }
+.fc-card-wrap.enter { animation: fcIn .28s cubic-bezier(.2,.8,.3,1); }
+.fc-card-wrap.leave { animation: fcOut .17s ease-in forwards; }
+.fc-card-wrap.leave.g1 { animation-name: fcOutL; }
+@keyframes fcIn { from { opacity: 0; transform: translateY(18px) scale(.97); } }
+@keyframes fcOut { to { opacity: 0; transform: translateX(60px) rotate(2deg); } }
+@keyframes fcOutL { to { opacity: 0; transform: translateX(-60px) rotate(-2deg); } }
+.fc-card { display: grid; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.3,.7,.2,1); cursor: pointer; min-height: min(380px, 52vh); max-height: 100%; }
+.fc-card.flipped { transform: rotateY(180deg); cursor: default; }
+.fc-face { grid-area: 1 / 1; -webkit-backface-visibility: hidden; backface-visibility: hidden; background: var(--sheet); border-radius: calc(var(--radius) + 10px); box-shadow: var(--page-shadow), 0 18px 40px -18px rgba(0,0,0,.25); overflow: auto; display: flex; }
+.fc-face.back { transform: rotateY(180deg); }
+.fc-face-body { margin: auto; width: 100%; padding: 32px 36px; display: flex; flex-direction: column; gap: 16px; }
+.fc-face.front .fc-face-body { text-align: center; align-items: center; }
+.fc-q, .fc-a { width: 100%; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.fc-text { white-space: pre-wrap; font-size: 19px; line-height: 1.45; text-align: center; overflow-wrap: anywhere; }
+.fc-text.l { font-size: 23px; }
+.fc-text.xl { font-size: 32px; font-weight: 700; letter-spacing: -.01em; line-height: 1.2; }
+.fc-mini { opacity: .55; transform-origin: top center; }
+.fc-mini .fc-text.xl { font-size: 22px; }
+.fc-mini .fc-text.l { font-size: 18px; }
+.fc-mini .fc-view-sheet { max-width: 60%; margin-inline: auto; }
+.fc-face hr { width: 100%; border: 0; border-top: 1px dashed var(--line); margin: 0; }
+.fc-quote { margin: 0; padding: 12px 16px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 8px; font-family: var(--font-read); font-size: 18px; line-height: 1.55; text-align: left; align-self: stretch; }
+.fc-face .cloze { font-family: var(--font-read); font-size: 18px; line-height: 1.7; text-align: left; margin: 0; }
+.fc-inbook { align-self: center; }
+.fc-view-sheet { position: relative; width: 100%; container-type: inline-size; border-radius: 10px; background: var(--paper); overflow: hidden; }
+.fc-view-text { position: absolute; inset: 0; white-space: pre-wrap; text-align: left; font-size: 3.4cqw; line-height: 5.3cqw; padding: 3cqw 3.4cqw; overflow-wrap: anywhere; }
+.fc-view-sheet canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fc-rfoot { padding: 12px 16px 22px; display: flex; justify-content: center; }
+.fc-reveal { min-width: min(360px, 100%); min-height: 54px; font-size: 17px; font-weight: 700; border-radius: 999px; }
+.fc-grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: min(680px, 100%); }
+.fc-grade { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 60px; padding: 8px; border: 0; border-radius: calc(var(--radius) + 4px); font: inherit; color: var(--ink); cursor: pointer; background: color-mix(in srgb, var(--g) 16%, var(--sheet)); box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--g) 45%, transparent); transition: transform .08s; }
+.fc-grade:active { transform: translateY(2px); box-shadow: none; }
+.fc-grade b { font-size: 16px; }
+.fc-grade span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fc-grade.again, .fc-eg.again, .fc-ans-bar i.again { --g: var(--fc-again); }
+.fc-grade.hard, .fc-eg.hard, .fc-ans-bar i.hard { --g: var(--fc-hard); }
+.fc-grade.good, .fc-eg.good, .fc-ans-bar i.good { --g: var(--fc-good); }
+.fc-grade.easy, .fc-eg.easy, .fc-ans-bar i.easy { --g: var(--fc-easy); }
+.fc-end { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; animation: fcIn .35s ease; }
+.fc-end h2 { margin: 6px 0 0; font-size: 26px; }
+.fc-end p { margin: 0; color: var(--muted); max-width: 440px; line-height: 1.5; }
+.fc-ring { position: relative; width: 150px; height: 150px; }
+.fc-ring svg { width: 100%; height: 100%; }
+.fc-ring .trk { fill: none; stroke: var(--line); stroke-width: 11; }
+.fc-ring .val { fill: none; stroke: var(--accent); stroke-width: 11; stroke-linecap: round; animation: fcRing 1s cubic-bezier(.3,.7,.2,1); }
+@keyframes fcRing { from { stroke-dasharray: 0 400; } }
+.fc-ring > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.fc-ring b { font-size: 34px; font-weight: 800; }
+.fc-ring span { font-size: 13px; color: var(--muted); }
+.fc-end-grades { display: flex; gap: 10px; margin: 6px 0; }
+.fc-eg { display: flex; flex-direction: column; align-items: center; min-width: 76px; padding: 10px 8px; border-radius: var(--radius); background: color-mix(in srgb, var(--g) 14%, var(--sheet)); }
+.fc-eg b { font-size: 20px; } .fc-eg span { font-size: 12px; color: var(--muted); }
+.fc-end-acts { display: flex; gap: 10px; }
+.fc-end-acts .btn { min-height: 46px; padding: 0 24px; border-radius: 999px; }
+/* Charts */
+.fc-filter { display: flex; justify-content: flex-start; }
+.fc-select { height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--sheet); color: var(--ink); font: inherit; max-width: 100%; }
+.fc-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+@media (max-width: 760px) { .fc-tiles { grid-template-columns: repeat(2, 1fr); } }
+.fc-tile { display: flex; flex-direction: column; gap: 4px; padding: 16px; background: var(--sheet); border-radius: calc(var(--radius) + 4px); box-shadow: var(--page-shadow); }
+.fc-tile-l { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.fc-tile-l svg { width: 16px; height: 16px; }
+.fc-tile b { font-size: 34px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.fc-tile-s { font-size: 12px; color: var(--muted); }
+.fc-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 760px) { .fc-panels { grid-template-columns: 1fr; } }
+.fc-panel { background: var(--sheet); border-radius: calc(var(--radius) + 4px); box-shadow: var(--page-shadow); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.fc-panel-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.fc-panel-h h3 { margin: 0; font-size: 16px; }
+.fc-chart { position: relative; width: 100%; }
+.fc-hbars { display: flex; align-items: stretch; gap: 2px; padding-top: 16px; }
+.fc-col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; border-radius: 6px; cursor: default; }
+.fc-lane { height: var(--ch, 140px); width: 100%; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--line); }
+.fc-b { position: relative; display: block; width: min(70%, 18px); min-width: 3px; background: var(--accent); border-radius: 4px 4px 0 0; }
+.fc-peak { font-style: normal; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 2px; font-size: 11px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.fc-lab { height: 13px; font-size: 10px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: visible; }
+.fc-col.hot { background: var(--accent-soft); }
+.fc-col.hot .fc-b { filter: brightness(1.1); }
+.fc-heat { width: 100%; height: auto; display: block; max-height: 190px; }
+.fc-heat text { font: 600 9px var(--font-ui); fill: var(--muted); }
+.fc-heat .hot rect { stroke: var(--ink); stroke-width: 1.5; }
+.heat-wrap { overflow-x: auto; }
+.fc-legend.heat { justify-content: flex-end; gap: 4px; margin-top: 6px; font-size: 12px; }
+.fc-legend.heat i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+.fc-tip { position: absolute; z-index: 3; pointer-events: none; padding: 5px 9px; border-radius: 8px; background: var(--ink); color: var(--sheet); font-size: 12px; font-weight: 600; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.fc-answers { display: flex; flex-direction: column; gap: 10px; }
+.fc-ans { display: grid; grid-template-columns: 80px 1fr 44px; align-items: center; gap: 10px; font-size: 14px; }
+.fc-ans b { text-align: right; font-variant-numeric: tabular-nums; }
+.fc-ans-bar { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
+.fc-ans-bar i { display: block; height: 100%; border-radius: 5px; background: var(--g); }
+/* Giardino: the chunky soft look */
+[data-style="giardino"] .fc-hero, [data-style="giardino"] .fc-deck, [data-style="giardino"] .fc-tile, [data-style="giardino"] .fc-panel { box-shadow: 0 6px 0 #f3e3cd; border-radius: 26px; }
+[data-style="giardino"] .fc-face { box-shadow: 0 8px 0 #f0dfc8, 0 24px 40px -20px rgba(120,80,40,.3); border-radius: 30px; }
+[data-style="giardino"] .fc-art .gen b { font-weight: 800; }
+[data-style="giardino"] .fc-row { box-shadow: 0 3px 0 #f3e3cd; border-radius: 16px; }
+[data-style="giardino"] .fc-grade { box-shadow: 0 4px 0 color-mix(in srgb, var(--g) 50%, #f0dfc8); border-radius: 18px; }
+[data-style="giardino"] .fc-go, [data-style="giardino"] .fc-reveal { box-shadow: 0 4px 0 #c9b9a3; }
+[data-style="giardino"] .fc-chip { background: #fff3e4; }
+[data-style="carta"] .fc-text.xl, [data-style="carta"] .fc-big b, [data-style="carta"] .fc-tile b { font-family: var(--font-read); }
 </style>
 <div class="app" id="app"></div>
 <input type="file" id="filePick" class="vh" tabindex="-1" aria-hidden="true" accept=".epub,.pdf,.mobi,.azw,.azw3,.prc,.zip,application/epub+zip,application/pdf,application/x-mobipocket-ebook">
@@ -915,6 +1137,10 @@ const ICON = {
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
   more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  cards: '<rect x="3" y="8" width="13" height="12" rx="2"/><path d="M7.5 4.5h11a2 2 0 012 2v10"/>',
+  flame: '<path d="M12 3c.6 3.4 5 5.6 5 10.5a5 5 0 01-10 0c0-2.4 1.3-3.6 2-5.5 1.4 1 2.2 2.4 2.2 4 1.2-1.8 1.4-5.5.8-9z"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   back: '<path d="M15 18l-6-6 6-6"/>',
   next: '<path d="M9 18l6-6-6-6"/>',
   hl: '<path d="M9 11l-6 6v3h3l6-6"/><path d="M22 6l-8.5 8.5-3-3L19 3z"/>',
@@ -5569,7 +5795,7 @@ function redoReading() {
     const n = g.max;
     reset();
     if (!ok) return;
-    if (document.querySelector('.scrim, .qpage-view')) {
+    if (document.querySelector('.scrim, .qpage-view, .fc-review')) {
       // Inside a note or symbol window the gesture undoes there.
       const mu = Read.modalUndo;
       if (mu && document.body.contains(mu.box)) { if (n === 2) mu.undo(); else if (n === 3) mu.redo(); }
@@ -7488,6 +7714,818 @@ function askText(title, value, onOk) {
     setTimeout(() => { inp.focus(); inp.select(); }, 50);
   });
 }
+// ---------- Flashcard: an Anki inside Appunti ----------
+// Decks of cards with two faces. A deck is either one you make (cards written with the
+// keyboard or the Pencil) or a book's deck, which holds the book's questions (notes with the
+// tag "domande", schede a buchi…) plus any card you add to it.
+// Scheduling follows Anki's classic algorithm (SM-2): new cards go through short learning
+// steps (1 and 10 minutes), then come back after days that grow with each good answer.
+// Every card is a record of type 'card': 'sr-<noteId>' for a book question, 'fc-…' for the
+// others. One 'fcday' record per day keeps the numbers for the charts.
+const DAY = 86400000, MIN = 60000;
+const FC = { LEARN: [1, 10], RELEARN: [10], GRAD: 1, EASY: 4, EASE: 2.5, NEW_PER_DAY: 20, AHEAD: 20 * MIN };
+const SRS_OLD = [1, 3, 7, 20, 45, 90]; // the review before v108: its steps become intervals
+const cardId = (noteId) => 'sr-' + noteId;
+const bookDeckId = (bookId) => 'book:' + bookId;
+/** A study day starts at 4 in the morning, like Anki: studying past midnight still counts for that evening. */
+const dayStart = (t = now()) => { const d = new Date(t - 4 * 3600e3); d.setHours(0, 0, 0, 0); return d.getTime() + 4 * 3600e3; };
+const dayKey = (t = now()) => { const d = new Date(t - 4 * 3600e3); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const endOfToday = () => dayStart() + DAY;
+
+function questionsOf(bookId) { return Store.all('note', (n) => n.q && (!bookId || n.bookId === bookId) && Store.get(n.bookId)); }
+/** A card's schedule, in the current shape (older records are brought up to date, not saved). */
+function fcNorm(c) {
+  if (c.state) return c;
+  if (c.last) return Object.assign(c, { state: 'review', ivl: c.step > 0 ? SRS_OLD[c.step - 1] : 1, ease: FC.EASE, reps: Math.max(1, c.step || 0) });
+  return Object.assign(c, { state: 'new', ivl: 0, ease: FC.EASE, reps: 0 });
+}
+function cardOf(n) { return fcNorm(Store.get(cardId(n.id)) || { id: cardId(n.id), type: 'card', noteId: n.id, bookId: n.bookId, state: 'new', ivl: 0, ease: FC.EASE, reps: 0, lapses: 0, created: n.created || 0 }); }
+
+// ---------- Decks ----------
+function fcDecks() {
+  const out = [];
+  for (const d of Store.all('deck', (d) => !d.bookId)) out.push({ id: d.id, name: d.name || 'Mazzo', p: d.p ?? 0, rec: d });
+  const books = new Set(questionsOf().map((n) => n.bookId));
+  for (const c of Store.all('card', (c) => c.deckId?.startsWith('book:'))) books.add(c.deckId.slice(5));
+  for (const id of books) {
+    const b = Store.get(id);
+    if (!b) continue;
+    out.push({ id: bookDeckId(id), name: b.title, p: (parseInt(id.slice(1, 4), 16) % 360) % 6, book: b, rec: Store.get('dk-' + bookDeckId(id)) });
+  }
+  return out.sort((a, b) => (b.rec?.used || 0) - (a.rec?.used || 0) || a.name.localeCompare(b.name));
+}
+function fcDeck(id) { return fcDecks().find((d) => d.id === id) || null; }
+/** Every card of a deck: { card, note?, deckId }. */
+function fcItems(deckId) {
+  const out = [];
+  if (deckId.startsWith('book:')) for (const n of questionsOf(deckId.slice(5))) out.push({ card: cardOf(n), note: n, deckId });
+  for (const c of Store.all('card', (c) => c.deckId === deckId)) out.push({ card: fcNorm(c), deckId });
+  return out;
+}
+const fcNewLimit = (deck) => deck?.rec?.newPerDay ?? FC.NEW_PER_DAY;
+function fcToday() { return Store.get('fcd-' + dayKey()) || null; }
+/** What a deck has for today: new cards (within the daily limit), cards being learnt, reviews. */
+function fcCounts(deck, items = fcItems(deck.id)) {
+  const end = endOfToday();
+  let nNew = 0, learn = 0, rev = 0;
+  for (const { card: c } of items) {
+    if (c.state === 'new') nNew++;
+    else if (c.state === 'learn' || c.state === 'relearn') { if (c.due < end) learn++; }
+    else if ((c.due || 0) < end) rev++;
+  }
+  const seen = fcToday()?.decks?.[deck.id]?.newN || 0;
+  return { nNew: Math.max(0, Math.min(nNew, fcNewLimit(deck) - seen)), learn, rev, total: items.length };
+}
+const fcDue = (k) => k.nNew + k.learn + k.rev;
+
+// ---------- Scheduling ----------
+/** The same small change for the same card and answer: previews and the real answer agree. */
+function fcFuzz(ivl, seed) {
+  if (ivl < 3) return ivl;
+  let h = 0; for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  const r = ((h >>> 0) % 1000) / 1000 - 0.5; // -0.5…0.5
+  return Math.max(2, Math.round(ivl * (1 + r * 0.1)));
+}
+/** The card after an answer: g = 1 di nuovo, 2 difficile, 3 bene, 4 facile. */
+function fcNext(c, g, t = now()) {
+  const n = { ...c, reps: (c.reps || 0) + 1, last: t };
+  const toReview = (ivl) => { n.state = 'review'; n.ivl = Math.min(36500, Math.max(1, ivl)); n.due = dayStart(t) + n.ivl * DAY; n.lstep = 0; };
+  const seed = c.id + ':' + n.reps + ':' + g;
+  if (c.state === 'new' || c.state === 'learn') {
+    const st = FC.LEARN, s = c.state === 'new' ? 0 : (c.lstep || 0);
+    if (c.state === 'new') n.ease = FC.EASE;
+    if (g === 1) { n.state = 'learn'; n.lstep = 0; n.due = t + st[0] * MIN; }
+    else if (g === 2) { n.state = 'learn'; n.lstep = s; n.due = t + (s === 0 && st.length > 1 ? (st[0] + st[1]) / 2 : st[s]) * MIN; }
+    else if (g === 3) { if (s + 1 >= st.length) toReview(FC.GRAD); else { n.state = 'learn'; n.lstep = s + 1; n.due = t + st[s + 1] * MIN; } }
+    else toReview(FC.EASY);
+    return n;
+  }
+  if (c.state === 'relearn') {
+    const st = FC.RELEARN, s = c.lstep || 0;
+    if (g === 1) { n.lstep = 0; n.due = t + st[0] * MIN; }
+    else if (g === 2) n.due = t + st[s] * 1.5 * MIN;
+    else if (g === 3) { if (s + 1 >= st.length) toReview(c.ivl || 1); else { n.lstep = s + 1; n.due = t + st[s + 1] * MIN; } }
+    else toReview((c.ivl || 1) + 1);
+    return n;
+  }
+  const ivl = Math.max(1, c.ivl || 1), ease = c.ease || FC.EASE;
+  const late = Math.max(0, Math.round((dayStart(t) - dayStart(c.due || t)) / DAY));
+  if (g === 1) { n.state = 'relearn'; n.lstep = 0; n.lapses = (c.lapses || 0) + 1; n.ease = Math.max(1.3, ease - 0.2); n.ivl = 1; n.due = t + FC.RELEARN[0] * MIN; return n; }
+  const hard = Math.max(ivl + 1, Math.round(ivl * 1.2));
+  const good = Math.max(hard + 1, Math.round((ivl + late / 2) * ease));
+  const easy = Math.max(good + 1, Math.round((ivl + late) * ease * 1.3));
+  if (g === 2) { n.ease = Math.max(1.3, ease - 0.15); toReview(fcFuzz(hard, seed)); }
+  else if (g === 3) toReview(fcFuzz(good, seed));
+  else { n.ease = ease + 0.15; toReview(fcFuzz(easy, seed)); }
+  return n;
+}
+/** "10 min", "3 g", "2 mesi", "1,5 anni". */
+function fcIvl(n, t = now()) {
+  if (n.state !== 'review') { const m = Math.max(1, Math.round((n.due - t) / MIN)); return m < 60 ? `${m} min` : `${Math.round(m / 60)} h`; }
+  return fcDays(n.ivl);
+}
+function fcDays(d) {
+  if (d < 30) return `${d} g`;
+  if (d < 365) { const m = d / 30; return `${m < 10 ? m.toFixed(1).replace('.0', '').replace('.', ',') : Math.round(m)} ${m < 1.05 ? 'mese' : 'mesi'}`; }
+  const y = d / 365; return `${y.toFixed(1).replace('.0', '').replace('.', ',')} ${y < 1.05 ? 'anno' : 'anni'}`;
+}
+function fcLog(deckId, c, g, ms, t = now()) {
+  const id = 'fcd-' + dayKey(t);
+  const r = Store.get(id) || { id, type: 'fcday', day: dayKey(t), n: 0, g: [0, 0, 0, 0], newN: 0, rev: 0, revOk: 0, ms: 0, decks: {} };
+  const d = (r.decks[deckId] ||= { n: 0, newN: 0, rev: 0, revOk: 0, ms: 0 });
+  for (const x of [r, d]) {
+    x.n++; x.ms += ms;
+    if (c.state === 'new') x.newN++;
+    if (c.state === 'review') { x.rev++; if (g > 1) x.revOk++; }
+  }
+  r.g[g - 1]++;
+  Store.put(r, { silent: true });
+}
+
+// ---------- Old entry points (notes panel, library) ----------
+function dueCards(bookId) { const d = fcDeck(bookDeckId(bookId)); return d ? new Array(fcDue(fcCounts(d))).fill(0) : []; }
+function reviewSession(bookId, all = false) {
+  const id = bookDeckId(bookId);
+  if (all) fcStudy({ deckIds: [id], cram: true });
+  else fcStudy({ deckIds: [id] });
+}
+/** Library: the decks with cards for today, one tap to start. */
+function reviewSection() {
+  const due = fcDecks().map((d) => ({ d, k: fcCounts(d) })).filter((x) => fcDue(x.k));
+  if (!due.length) return null;
+  const list = el('div', { class: 'review-list' });
+  for (const { d, k } of due) {
+    list.append(el('button', { class: 'review-item', type: 'button', onclick: () => fcStudy({ deckIds: [d.id] }) },
+      el('span', { class: 't', text: d.name }),
+      el('span', { class: 'a' }, fcDots(k))));
+  }
+  const head = el('div', { class: 'fc-sec-head' }, el('h2', { text: 'Da ripassare' }), el('button', { class: 'btn ghost small', type: 'button', onclick: () => renderStudy() }, 'Flashcard'));
+  return el('section', { class: 'review-due', 'aria-label': 'Da ripassare' }, head, list);
+}
+/** The three numbers of a deck, each with its colour: new, learning, review. */
+function fcDots(k, big) {
+  return el('span', { class: 'fc-dots' + (big ? ' big' : '') },
+    el('span', { class: 'fc-dot new', title: 'Nuove', text: String(k.nNew) }),
+    el('span', { class: 'fc-dot learn', title: 'Da imparare', text: String(k.learn) }),
+    el('span', { class: 'fc-dot rev', title: 'Da ripassare', text: String(k.rev) }));
+}
+
+// ---------- Studio: the decks and the charts ----------
+function renderStudy(tab = S.studyTab || 'decks') {
+  Back.hide();
+  S.view = 'study'; S.studyTab = tab; S.studyDeck = null;
+  document.body.classList.remove('reading', 'immersive');
+  const segBtn = (k, label) => el('button', { class: 'seg' + (k === tab ? ' on' : ''), type: 'button', onclick: () => renderStudy(k) }, label);
+  const bar = el('header', { class: 'bar lib-bar' },
+    ibtn('back', 'Libreria', () => renderLibrary()),
+    el('h1', { text: 'Flashcard' }),
+    el('div', { class: 'spacer' }),
+    el('div', { class: 'segs' }, segBtn('decks', 'Mazzi'), segBtn('stats', 'Statistiche')),
+    ibtn('question', 'Come funziona', () => fcGuide()),
+    ibtn('plus', 'Nuovo mazzo', () => fcNewDeck(), { cls: 'add' }));
+  const main = el('main', { class: 'library fc-home' });
+  root.replaceChildren(bar, main);
+  if (tab === 'stats') fcStatsView(main);
+  else fcDecksView(main);
+  try { if (!localStorage.getItem('appunti-fc-guide')) { localStorage.setItem('appunti-fc-guide', '1'); setTimeout(() => fcGuide(), 300); } } catch {}
+}
+function fcDecksView(main) {
+  const decks = fcDecks().map((d) => { const items = fcItems(d.id); return { d, items, k: fcCounts(d, items) }; });
+  const tot = decks.reduce((a, x) => ({ nNew: a.nNew + x.k.nNew, learn: a.learn + x.k.learn, rev: a.rev + x.k.rev }), { nNew: 0, learn: 0, rev: 0 });
+  const due = fcDue(tot);
+  const days = fcDayMap();
+  const streak = fcStreak(days);
+  const today = days.get(dayKey());
+  // Today: what is waiting, the streak, the last seven days.
+  const hero = el('section', { class: 'fc-hero' });
+  const left = el('div', { class: 'fc-hero-l' },
+    el('span', { class: 'fc-kicker', text: 'Oggi' }),
+    el('div', { class: 'fc-big' }, el('b', { text: String(due) }), el('span', { text: due === 1 ? 'carta da studiare' : 'carte da studiare' })),
+    fcDots(tot, true),
+    el('div', { class: 'fc-hero-acts' },
+      due ? el('button', { class: 'btn primary fc-go', type: 'button', onclick: () => fcStudy({ deckIds: decks.map((x) => x.d.id) }) }, 'Studia tutto')
+        : el('span', { class: 'fc-done', html: icon('check') + '<span>' + (decks.length ? 'Per oggi hai finito' : 'Crea il primo mazzo') + '</span>' })));
+  const right = el('div', { class: 'fc-hero-r' },
+    el('div', { class: 'fc-chip', html: icon('flame') + `<b>${streak}</b><span>${streak === 1 ? 'giorno di fila' : 'giorni di fila'}</span>` }),
+    el('div', { class: 'fc-chip', html: icon('clock') + `<b>${today ? Math.round(today.ms / MIN) : 0}</b><span>min oggi · ${today?.n || 0} carte</span>` }),
+    fcWeek(days));
+  hero.append(left, right);
+  main.append(hero);
+  if (!decks.length) {
+    main.append(el('section', { class: 'fc-empty' },
+      el('div', { class: 'fc-empty-art', html: fcArt('cards') }),
+      el('p', { text: 'Crea un mazzo e scrivi le carte, oppure metti il tag «domande» a una nota di un libro.' }),
+      el('div', { class: 'row' },
+        el('button', { class: 'btn primary', type: 'button', onclick: () => fcNewDeck() }, 'Nuovo mazzo'),
+        el('button', { class: 'btn ghost', type: 'button', onclick: () => fcGuide() }, 'Come funziona'))));
+    return;
+  }
+  main.append(el('div', { class: 'fc-sec-head' }, el('h2', { text: 'Mazzi' })));
+  const grid = el('div', { class: 'fc-grid' });
+  for (const { d, items, k } of decks) {
+    const m = fcMaturity(items);
+    const art = el('div', { class: 'cover fc-art' }, el('div', { class: 'gen', 'data-p': String(d.p) },
+      el('small', { text: d.book ? 'Libro' : `${items.length} ${items.length === 1 ? 'carta' : 'carte'}` }), el('b', { text: d.name })));
+    const tile = el('div', { class: 'fc-deck' },
+      el('button', { class: 'fc-deck-open', type: 'button', 'aria-label': 'Apri ' + d.name, onclick: () => renderDeck(d.id) }, art),
+      el('div', { class: 'fc-deck-foot' },
+        fcDots(k),
+        fcDue(k) ? el('button', { class: 'btn primary small', type: 'button', onclick: () => fcStudy({ deckIds: [d.id] }) }, 'Studia') : el('span', { class: 'fc-ok', html: icon('check') })),
+      fcMatBar(m, true));
+    grid.append(tile);
+  }
+  main.append(grid);
+}
+
+// ---------- One deck ----------
+function renderDeck(deckId) {
+  const d = fcDeck(deckId);
+  if (!d) { renderStudy(); return; }
+  S.view = 'study'; S.studyDeck = deckId;
+  const items = fcItems(deckId);
+  const k = fcCounts(d, items);
+  const menu = (e) => popMenu(e.currentTarget, [
+    ...(d.book ? [{ label: 'Apri il libro', onClick: () => openBook(d.book.id) }] : [
+      { label: 'Rinomina', onClick: () => askText('Nome del mazzo', d.name, (v) => { if (v) Store.put({ ...d.rec, name: v }); }) },
+      { label: 'Colore', onClick: () => fcColorPick(d) }]),
+    { label: 'Nuove carte al giorno', sub: `Adesso ${fcNewLimit(d)}`, onClick: () => askText('Nuove carte al giorno', String(fcNewLimit(d)), (v) => { const x = parseInt(v, 10); if (x >= 0) fcDeckRec(d, { newPerDay: Math.min(999, x) }); }) },
+    { label: 'Importa da testo', sub: 'Righe “domanda ⇥ risposta”, anche da Anki o Quizlet', onClick: () => fcImport(d) },
+    { label: 'Ripassa tutto', sub: 'Senza cambiare le date', onClick: () => fcStudy({ deckIds: [d.id], cram: true }) },
+    ...(d.book ? [] : ['sep', { label: 'Elimina il mazzo', onClick: () => fcDeleteDeck(d, items) }]),
+  ]);
+  const bar = el('header', { class: 'bar lib-bar' },
+    ibtn('back', 'Flashcard', () => renderStudy('decks')),
+    el('h1', { class: 'fc-title', text: d.name }),
+    el('div', { class: 'spacer' }),
+    ibtn('more', 'Altro', menu),
+    ibtn('plus', 'Aggiungi carta', () => fcEditor(d), { cls: 'add' }));
+  const main = el('main', { class: 'library fc-home' });
+  const hero = el('section', { class: 'fc-hero' },
+    el('div', { class: 'fc-hero-l' },
+      el('span', { class: 'fc-kicker', text: d.book ? 'Mazzo del libro' : 'Mazzo' }),
+      el('div', { class: 'fc-big' }, el('b', { text: String(fcDue(k)) }), el('span', { text: 'da studiare oggi' })),
+      fcDots(k, true),
+      el('div', { class: 'fc-hero-acts' },
+        fcDue(k) ? el('button', { class: 'btn primary fc-go', type: 'button', onclick: () => fcStudy({ deckIds: [d.id] }) }, 'Studia ora') : el('span', { class: 'fc-done', html: icon('check') + '<span>Per oggi hai finito</span>' }),
+        el('button', { class: 'btn ghost', type: 'button', onclick: () => fcEditor(d) }, 'Aggiungi carta'))),
+    el('div', { class: 'fc-hero-r' },
+      el('div', { class: 'fc-mini-h', text: 'Prossimi 14 giorni' }),
+      fcBars(fcForecast(items, 14), { h: 110, tip: (v, i) => `${fcDayName(i)}: ${v} ${v === 1 ? 'carta' : 'carte'}`, label: (i) => i === 0 ? 'oggi' : i % 7 === 0 ? `+${i}` : '' }),
+      fcMatBar(fcMaturity(items))));
+  main.append(hero);
+  main.append(el('div', { class: 'fc-sec-head' }, el('h2', { text: `${items.length} ${items.length === 1 ? 'carta' : 'carte'}` })));
+  const list = el('div', { class: 'fc-list' });
+  const order = { learn: 0, relearn: 0, review: 1, new: 2 };
+  items.sort((a, b) => order[a.card.state] - order[b.card.state] || (a.card.due || 0) - (b.card.due || 0) || (a.card.created || 0) - (b.card.created || 0));
+  for (const it of items) list.append(fcRow(it, d));
+  if (!items.length) list.append(el('div', { class: 'fc-empty small-empty' }, el('div', { class: 'fc-empty-art', html: fcArt('cards') }), el('button', { class: 'btn primary', type: 'button', onclick: () => fcEditor(d) }, 'Scrivi la prima carta')));
+  main.append(list);
+  root.replaceChildren(bar, main);
+}
+function fcRow(it, d) {
+  const c = it.card;
+  const st = c.state === 'new' ? ['Nuova', 'new'] : c.state !== 'review' ? ['Da imparare', 'learn'] : (c.due || 0) < endOfToday() ? ['Oggi', 'rev'] : [`tra ${fcDays(Math.max(1, Math.round((c.due - dayStart()) / DAY)))}`, c.ivl >= 21 ? 'mature' : 'young'];
+  const prev = el('div', { class: 'fc-row-q' });
+  if (it.note) {
+    const n = it.note;
+    prev.append(el('span', { class: 'fc-row-t', text: n.comment || (n.cloze?.length ? quoteShown(n) : n.quote || 'Domanda disegnata') }), el('span', { class: 'fc-row-s', text: n.label || '' }));
+  } else {
+    prev.append(el('span', { class: 'fc-row-t', text: c.front?.text || (c.front?.sketch?.length ? 'Carta disegnata' : '') }), el('span', { class: 'fc-row-s', text: c.back?.text || '' }));
+  }
+  const open = () => {
+    if (it.note) popMenu(row, [
+      { label: 'Apri nel libro', onClick: async () => { await openBook(it.note.bookId, () => S.engine?.goTo(it.note.pos, it.note)); } },
+      { label: 'Ricomincia da capo', sub: 'Torna una carta nuova', onClick: () => { Store.remove(c.id); } }]);
+    else fcEditor(d, c);
+  };
+  const row = el('button', { class: 'fc-row', type: 'button', onclick: open },
+    (c.front?.sketch?.length || it.note?.sketch?.length) ? fcInkThumb(it.note || c.front) : null,
+    prev, el('span', { class: 'fc-state ' + st[1], text: st[0] }));
+  return row;
+}
+function fcInkThumb(side) {
+  const c = el('canvas', { class: 'fc-thumb', width: '120', height: '84' });
+  const ctx = c.getContext('2d'); ctx.setTransform(120 / SKW, 0, 0, 120 / SKW, 0, 0);
+  for (const s of side.sketch || []) Notebook.drawStroke(ctx, s);
+  return c;
+}
+function fcDeckRec(d, patch) {
+  if (!d.book) { Store.put({ ...d.rec, ...patch }); return; }
+  const id = 'dk-' + d.id;
+  Store.put({ ...(Store.get(id) || { id, type: 'deck', bookId: d.book.id, created: now() }), ...patch });
+}
+function fcNewDeck() {
+  askText('Nome del nuovo mazzo', '', (v) => {
+    if (!v) return;
+    const id = 'dk-' + uid().replace(/-/g, '').slice(0, 14);
+    Store.put({ id, type: 'deck', name: v, p: Store.all('deck').length % 6, created: now(), used: now() }, { silent: true });
+    renderDeck(id);
+  });
+}
+function fcColorPick(d) {
+  modal((box, close) => {
+    box.append(el('h3', { text: 'Colore del mazzo' }),
+      el('div', { class: 'fc-colors' }, ...[0, 1, 2, 3, 4, 5].map((p) => el('button', { class: 'cover fc-color' + (p === d.p ? ' on' : ''), type: 'button', 'aria-label': 'Colore ' + (p + 1), onclick: () => { close(); Store.put({ ...d.rec, p }); } }, el('div', { class: 'gen', 'data-p': String(p) })))));
+  });
+}
+function fcDeleteDeck(d, items) {
+  modal((box, close) => {
+    box.append(el('h3', { text: `Eliminare “${d.name}”?` }),
+      el('p', { text: items.length ? `Elimini anche le sue ${items.length} carte.` : 'Il mazzo è vuoto.' }),
+      el('div', { class: 'foot' },
+        el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Annulla'),
+        el('button', { class: 'btn danger', type: 'button', onclick: () => { close(); S.studyDeck = null; for (const it of items) Store.remove(it.card.id); Store.remove(d.id); renderStudy('decks'); toast('Mazzo eliminato'); } }, 'Elimina')));
+  });
+}
+
+// ---------- Writing a card: two sheets, Pencil and keyboard ----------
+function fcEditor(d, card = null) {
+  const sides = { front: JSON.parse(JSON.stringify(card?.front || { text: '', sketch: [] })), back: JSON.parse(JSON.stringify(card?.back || { text: '', sketch: [] })) };
+  let reverse = false;
+  modal((box, close) => {
+    box.classList.add('fc-edit');
+    const pads = {}, sheets = {}, tas = {};
+    for (const k of ['front', 'back']) {
+      const sd = sides[k];
+      const ta = el('textarea', { 'aria-label': k === 'front' ? 'Fronte' : 'Retro' }); ta.value = sd.text || '';
+      const sheet = el('div', { class: 'note-sheet fc-sheet' });
+      const fit = (h) => { sheet.style.aspectRatio = `${SKW} / ${h}`; };
+      const pad = sketchPad(sd, box, { surface: sheet, onClick: () => ta.focus(), onGrow: fit });
+      fit(pad.H());
+      ta.addEventListener('input', () => { for (let i = 0; i < 40 && ta.scrollHeight > ta.clientHeight + 1; i++) pad.grow(); });
+      sheet.append(ta, pad.canvas);
+      pads[k] = pad; sheets[k] = sheet; tas[k] = ta;
+    }
+    let cur = 'front';
+    const tools = el('div', { class: 'fc-tools' });
+    const area = el('div', { class: 'fc-sheet-wrap' });
+    const segs = el('div', { class: 'segs fc-side-segs' });
+    const show = (k) => {
+      cur = k;
+      segs.replaceChildren(...[['front', 'Fronte'], ['back', 'Retro']].map(([v, l]) => el('button', { type: 'button', class: 'seg' + (v === k ? ' on' : ''), onclick: () => show(v) }, l)));
+      tools.replaceChildren(pads[k].tools);
+      area.replaceChildren(sheets[k]);
+      requestAnimationFrame(() => pads[k].redraw());
+    };
+    const rev = el('label', { class: 'fc-check' }, el('input', { type: 'checkbox', onchange: (e) => { reverse = e.target.checked; } }), 'Crea anche la carta al contrario');
+    const save = (again) => {
+      for (const k of ['front', 'back']) sides[k].text = tas[k].value.trim();
+      const empty = (s) => !s.text && !s.sketch?.length;
+      if (empty(sides.front)) { toast('Scrivi il fronte della carta.'); show('front'); return; }
+      if (empty(sides.back)) { toast('Scrivi il retro della carta.'); show('back'); return; }
+      const clean = (s) => { const o = { text: s.text }; if (s.sketch?.length) o.sketch = s.sketch; if (s.sheetH > SKH) o.sheetH = s.sheetH; return o; };
+      if (card) Store.put({ ...card, front: clean(sides.front), back: clean(sides.back) });
+      else {
+        const mk = (f, b) => ({ id: 'fc-' + uid().replace(/-/g, '').slice(0, 16), type: 'card', deckId: d.id, front: f, back: b, state: 'new', ivl: 0, ease: FC.EASE, reps: 0, lapses: 0, created: now() });
+        const a = mk(clean(sides.front), clean(sides.back));
+        Store.put(a, { silent: true });
+        if (reverse) Store.put({ ...mk(clean(sides.back), clean(sides.front)), pair: a.id }, { silent: true });
+        if (d.rec && !d.book) Store.put({ ...d.rec, used: now() }, { silent: true });
+        Store.emit();
+      }
+      close();
+      if (again) fcEditor(d); else toast(card ? 'Carta salvata' : 'Carta aggiunta');
+    };
+    const foot = el('div', { class: 'foot' });
+    if (card) foot.append(el('button', { class: 'btn danger', type: 'button', onclick: () => { close(); Store.remove(card.id); toast('Carta eliminata'); } }, 'Elimina'), el('div', { class: 'spacer' }));
+    foot.append(el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Annulla'));
+    if (!card) foot.append(el('button', { class: 'btn ghost', type: 'button', onclick: () => save(true) }, 'Salva e un’altra'));
+    foot.append(el('button', { class: 'btn primary', type: 'button', onclick: () => save(false) }, 'Salva'));
+    box.append(el('div', { class: 'fc-edit-head' }, el('h3', { text: card ? 'Modifica carta' : 'Nuova carta' }), segs), tools, area, card ? null : rev, foot);
+    show('front');
+    setTimeout(() => { if (!card) tas.front.focus(); }, 60);
+  });
+}
+/** Lines "question <tab> answer" (or ";"), as Anki and Quizlet export them. */
+function fcImport(d) {
+  modal((box, close) => {
+    const ta = el('textarea', { 'aria-label': 'Righe da importare', placeholder: 'capitale della Francia\tParigi' });
+    const go = () => {
+      const strip = (s) => { const t = s.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ''); const x = document.createElement('textarea'); x.innerHTML = t; return x.value.trim(); };
+      let k = 0;
+      for (const line of ta.value.split(/\r?\n/)) {
+        if (!line.trim() || line.startsWith('#')) continue;
+        const parts = line.includes('\t') ? line.split('\t') : line.split(';');
+        if (parts.length < 2) continue;
+        const f = strip(parts[0]), b = strip(parts.slice(1).join(line.includes('\t') ? ' ' : ';'));
+        if (!f || !b) continue;
+        Store.put({ id: 'fc-' + uid().replace(/-/g, '').slice(0, 16), type: 'card', deckId: d.id, front: { text: f }, back: { text: b }, state: 'new', ivl: 0, ease: FC.EASE, reps: 0, lapses: 0, created: now() + k++ }, { silent: true });
+      }
+      close();
+      if (k) { Store.emit(); toast(`${k} ${k === 1 ? 'carta importata' : 'carte importate'}`); } else toast('Nessuna riga con domanda e risposta');
+    };
+    box.append(el('h3', { text: 'Importa da testo' }),
+      el('p', { class: 'small', text: 'Una carta per riga: domanda, poi un tab o un punto e virgola, poi la risposta. Va bene anche un file di testo esportato da Anki.' }),
+      ta,
+      el('div', { class: 'foot' }, el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Annulla'), el('button', { class: 'btn primary', type: 'button', onclick: go }, 'Importa')));
+  });
+}
+
+// ---------- Studying ----------
+/** A card face: big text, or the sheet as it was written (ink over text). */
+function fcSide(sd) {
+  if (!sd?.sketch?.length) {
+    const t = sd?.text || '';
+    return el('div', { class: 'fc-text' + (t.length < 60 ? ' xl' : t.length < 180 ? ' l' : ''), text: t });
+  }
+  let maxY = 0; for (const s of sd.sketch) for (let i = 1; i < (s.p?.length || 0); i += 3) maxY = Math.max(maxY, s.p[i]);
+  const lines = (sd.text || '').split('\n').reduce((a, l) => a + Math.max(1, Math.ceil(l.length / 52)), 0);
+  const h = Math.min(sd.sheetH || SKH, Math.max(260, maxY + 50, sd.text ? lines * 53 + 60 : 0));
+  const sheet = el('div', { class: 'fc-view-sheet', style: { aspectRatio: `${SKW} / ${h}` } });
+  const cv = el('canvas');
+  sheet.append(el('div', { class: 'fc-view-text', text: sd.text || '' }), cv);
+  const draw = () => {
+    const w = sheet.clientWidth; if (!w) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(w * dpr * h / SKW);
+    const ctx = cv.getContext('2d'); const k = cv.width / SKW;
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    for (const s of sd.sketch) Notebook.drawStroke(ctx, s);
+  };
+  new ResizeObserver(draw).observe(sheet);
+  return sheet;
+}
+/** The two faces of a card (a book question shows its passage on the back). */
+function fcFaces(it) {
+  const front = el('div', { class: 'fc-face-body' }), back = el('div', { class: 'fc-face-body' });
+  if (it.note) {
+    const n = it.note, recap = !!n.recap;
+    const q = () => {
+      const f = el('div', { class: 'fc-q' });
+      if (n.cloze?.length) f.append(el('div', { class: 'fc-text l', text: 'Completa la citazione' }), clozeView(n, false));
+      else if (recap) f.append(el('div', { class: 'fc-text l', text: 'Cosa succede in questo paragrafo?' }));
+      else if (n.comment) f.append(el('div', { class: 'fc-text' + (n.comment.length < 60 ? ' xl' : ' l'), text: n.comment }));
+      else if (n.mark || n.sketch?.length) f.append(sketchThumb(n));
+      else f.append(el('div', { class: 'fc-text l', text: 'Ricordi questo passo?' }));
+      return f;
+    };
+    front.append(q());
+    const ans = el('div', { class: 'fc-a' });
+    if (n.cloze?.length) ans.append(clozeView(n, true));
+    else if (n.quote) ans.append(el('blockquote', { class: 'fc-quote', text: n.quote }));
+    if (recap && (n.sketch?.length || n.comment)) { ans.append(sketchThumb(n)); if (n.comment) ans.append(el('p', { text: n.comment })); }
+    if (!n.comment && n.sketch?.length && !recap) { /* a drawn question: the drawing was the front */ }
+    back.append(el('div', { class: 'fc-mini' }, q()), el('hr'), ans);
+  } else {
+    front.append(el('div', { class: 'fc-q' }, fcSide(it.card.front)));
+    back.append(el('div', { class: 'fc-mini' }, fcSide(it.card.front)), el('hr'), el('div', { class: 'fc-a' }, fcSide(it.card.back)));
+  }
+  return { front, back };
+}
+const fcShuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+/** A study session over some decks. cram: every card once, the dates stay as they are. */
+function fcStudy({ deckIds, cram = false }) {
+  const decks = deckIds.map(fcDeck).filter(Boolean);
+  const end = endOfToday(), t0 = now();
+  let main = [], learn = [];
+  for (const d of decks) {
+    const items = fcItems(d.id);
+    if (cram) { main.push(...items); continue; }
+    const k = fcCounts(d, items);
+    const nw = items.filter((x) => x.card.state === 'new').sort((a, b) => (a.card.created || 0) - (b.card.created || 0)).slice(0, k.nNew);
+    const rv = fcShuffle(items.filter((x) => x.card.state === 'review' && (x.card.due || 0) < end));
+    learn.push(...items.filter((x) => (x.card.state === 'learn' || x.card.state === 'relearn') && x.card.due < end));
+    // New cards spread among the reviews, like Anki.
+    const mix = [], step = nw.length ? Math.max(1, Math.floor((rv.length + nw.length) / nw.length)) : 0;
+    let ni = 0;
+    for (let i = 0; i < rv.length; i++) { if (step && i % step === step - 1 && ni < nw.length) mix.push(nw[ni++]); mix.push(rv[i]); }
+    mix.push(...nw.slice(ni));
+    main.push(...mix);
+  }
+  if (cram) fcShuffle(main);
+  if (!main.length && !learn.length) { toast(cram ? 'Il mazzo è vuoto' : 'Per oggi non ci sono carte'); return; }
+  for (const d of decks) if (d.rec && !d.book) Store.put({ ...d.rec, used: t0 }, { silent: true });
+  const stats = { n: 0, ok: 0, g: [0, 0, 0, 0], start: t0 };
+  const total0 = main.length + learn.length;
+  const undo = [];
+  let item = null, shownAt = 0, flipped = false;
+
+  const view = el('div', { class: 'fc-review', role: 'dialog', 'aria-label': 'Studio' });
+  const counts = el('div', { class: 'fc-counts' });
+  const prog = el('div', { class: 'fc-prog' }, el('i'));
+  const undoBtn = ibtn('undo', 'Annulla l’ultima risposta', () => doUndo(), { cls: 'fc-undo' });
+  const head = el('header', { class: 'fc-rhead' },
+    ibtn('close', 'Chiudi', () => finish(true)),
+    el('div', { class: 'fc-rtitle', text: decks.length === 1 ? decks[0].name : 'Tutti i mazzi' + (cram ? '' : '') }),
+    cram ? el('span', { class: 'fc-cram', text: 'Ripasso libero' }) : null,
+    el('div', { class: 'spacer' }), counts, undoBtn);
+  const stage = el('div', { class: 'fc-stage' });
+  const foot = el('footer', { class: 'fc-rfoot' });
+  view.append(head, prog, stage, foot);
+  document.body.append(view);
+
+  const pick = () => {
+    const t = now();
+    learn.sort((a, b) => a.card.due - b.card.due);
+    if (learn[0] && learn[0].card.due <= t) return learn.shift();
+    if (main.length) return main.shift();
+    if (learn[0] && learn[0].card.due <= t + FC.AHEAD) return learn.shift();
+    return null;
+  };
+  const syncCounts = () => {
+    if (cram) { counts.replaceChildren(el('span', { class: 'fc-left', text: `${main.length + (item ? 1 : 0)} rimaste` })); }
+    else {
+      const all = [...main, ...learn, ...(item ? [item] : [])];
+      const k = { nNew: all.filter((x) => x.card.state === 'new').length, learn: all.filter((x) => x.card.state === 'learn' || x.card.state === 'relearn').length, rev: all.filter((x) => x.card.state === 'review').length };
+      counts.replaceChildren(fcDots(k));
+    }
+    const left = main.length + learn.length + (item ? 1 : 0);
+    prog.firstChild.style.width = `${Math.max(0, Math.min(100, 100 * (1 - left / Math.max(total0, stats.n + left))))}%`;
+    undoBtn.disabled = !undo.length;
+  };
+  const showCard = () => {
+    item = pick(); flipped = false;
+    syncCounts();
+    if (!item) { finish(false); return; }
+    const { front, back } = fcFaces(item);
+    const card = el('div', { class: 'fc-card' },
+      el('div', { class: 'fc-face front' }, front),
+      el('div', { class: 'fc-face back', 'aria-hidden': 'true' }, back));
+    card.addEventListener('click', (e) => { if (!flipped && !e.target.closest('button, a')) flip(); });
+    const extra = item.note ? el('button', { class: 'btn ghost small fc-inbook', type: 'button', onclick: async (e) => { e.stopPropagation(); finish(true); await openBook(item.note.bookId, () => S.engine?.goTo(item.note.pos, item.note)); } }, 'Apri nel libro') : null;
+    if (extra) card.querySelector('.fc-face.back .fc-face-body').append(extra);
+    stage.replaceChildren(el('div', { class: 'fc-card-wrap enter' }, card));
+    foot.replaceChildren(el('button', { class: 'btn primary fc-reveal', type: 'button', onclick: flip }, 'Mostra la risposta'));
+    shownAt = now();
+  };
+  const flip = () => {
+    if (flipped || !item) return;
+    flipped = true;
+    const card = stage.querySelector('.fc-card');
+    card.classList.add('flipped');
+    card.querySelector('.front').setAttribute('aria-hidden', 'true'); card.querySelector('.back').removeAttribute('aria-hidden');
+    const c = item.card, t = now();
+    const btn = (g, label, cls) => el('button', { class: 'fc-grade ' + cls, type: 'button', onclick: () => answer(g) },
+      el('b', { text: label }), cram ? null : el('span', { text: fcIvl(fcNext(c, g, t), t) }));
+    foot.replaceChildren(el('div', { class: 'fc-grades' },
+      btn(1, 'Di nuovo', 'again'), btn(2, 'Difficile', 'hard'), btn(3, 'Bene', 'good'), btn(4, 'Facile', 'easy')));
+  };
+  const answer = (g) => {
+    if (!item || !flipped) return;
+    const t = now(), c = item.card, ms = Math.min(60000, t - shownAt);
+    const dayId = 'fcd-' + dayKey(t);
+    undo.push({ item, main: [...main], learn: [...learn], cardRec: Store.get(c.id) ? JSON.stringify(Store.get(c.id)) : null, day: Store.get(dayId) ? JSON.stringify(Store.get(dayId)) : null, dayId, stats: JSON.stringify(stats) });
+    if (undo.length > 30) undo.shift();
+    stats.n++; stats.g[g - 1]++; if (g > 1) stats.ok++;
+    fcLog(item.deckId, c, g, ms, t);
+    if (cram) { if (g === 1) main.push(item); }
+    else {
+      const n = fcNext(c, g, t);
+      Store.put(n, { silent: true });
+      if ((n.state === 'learn' || n.state === 'relearn') && n.due < endOfToday()) learn.push({ ...item, card: n });
+    }
+    const wrap = stage.querySelector('.fc-card-wrap');
+    if (wrap) { wrap.classList.remove('enter'); wrap.classList.add('leave', 'g' + g); }
+    item = null;
+    setTimeout(showCard, 170);
+  };
+  const doUndo = () => {
+    const u = undo.pop();
+    if (!u) return;
+    const c = u.item.card;
+    if (u.cardRec) Store.put(JSON.parse(u.cardRec), { silent: true }); else if (Store.get(c.id)) Store.remove(c.id);
+    if (u.day) Store.put(JSON.parse(u.day), { silent: true }); else if (Store.get(u.dayId)) Store.remove(u.dayId);
+    main = u.main; learn = u.learn; Object.assign(stats, JSON.parse(u.stats));
+    main.unshift(u.item);
+    showCard();
+  };
+  const onKey = (e) => {
+    if (document.querySelector('.scrim')) return;
+    if (e.key === 'Escape') { finish(true); return; }
+    if ((e.key === ' ' || e.key === 'Enter') && !flipped) { e.preventDefault(); flip(); return; }
+    if (flipped && /^[1-4]$/.test(e.key)) { answer(+e.key); return; }
+    if (e.key === 'z' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); doUndo(); }
+  };
+  document.addEventListener('keydown', onKey);
+  let done = false;
+  function finish(early) {
+    if (done) return;
+    if (early || !stats.n) { done = true; close(); return; }
+    done = true;
+    const mins = Math.max(1, Math.round((now() - stats.start) / MIN));
+    const pct = stats.n ? Math.round(100 * stats.ok / stats.n) : 0;
+    const days = fcDayMap(), streak = fcStreak(days);
+    const items = decks.flatMap((d) => fcItems(d.id));
+    const tomorrow = fcForecast(items, 2)[1];
+    const later = learn.length;
+    counts.replaceChildren(); undoBtn.style.display = 'none'; prog.firstChild.style.width = '100%';
+    stage.replaceChildren(el('div', { class: 'fc-end' },
+      fcRing(pct),
+      el('h2', { text: pct >= 85 ? 'Ottimo lavoro' : pct >= 60 ? 'Bel ripasso' : 'Hai fatto la parte difficile' }),
+      el('p', { text: `${stats.n} ${stats.n === 1 ? 'risposta' : 'risposte'} in ${mins} min. ` + (later ? `${later} ${later === 1 ? 'carta torna' : 'carte tornano'} più tardi oggi.` : cram ? '' : `Domani: ${tomorrow} ${tomorrow === 1 ? 'carta' : 'carte'}.`) }),
+      el('div', { class: 'fc-end-grades' }, ...[['Di nuovo', 'again'], ['Difficile', 'hard'], ['Bene', 'good'], ['Facile', 'easy']].map(([l, c], i) => el('div', { class: 'fc-eg ' + c }, el('b', { text: String(stats.g[i]) }), el('span', { text: l })))),
+      el('div', { class: 'fc-chip', html: icon('flame') + `<b>${streak}</b><span>${streak === 1 ? 'giorno di fila' : 'giorni di fila'}</span>` })));
+    foot.replaceChildren(el('div', { class: 'fc-end-acts' },
+      el('button', { class: 'btn ghost', type: 'button', onclick: () => { close(); renderStudy('stats'); } }, 'Statistiche'),
+      el('button', { class: 'btn primary', type: 'button', onclick: () => close() }, 'Fatto')));
+  }
+  function close() {
+    document.removeEventListener('keydown', onKey);
+    view.remove();
+    Store.emit();
+  }
+  showCard();
+}
+
+// ---------- Numbers and charts ----------
+function fcDayMap() { return new Map(Store.all('fcday').map((r) => [r.day, r])); }
+function fcStreak(days) {
+  let t = now(), k = 0;
+  if (!days.get(dayKey(t))?.n) t -= DAY; // today isn't over yet
+  while (days.get(dayKey(t))?.n) { k++; t -= DAY; }
+  return k;
+}
+const fcDayName = (i) => { if (i === 0) return 'Oggi'; if (i === 1) return 'Domani'; const d = new Date(dayStart() + i * DAY); return d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' }); };
+/** Cards due on each of the next days (late ones count for today). */
+function fcForecast(items, n) {
+  const out = new Array(n).fill(0), s = dayStart();
+  for (const { card: c } of items) {
+    if (c.state === 'new') continue;
+    const i = Math.max(0, Math.floor(((c.due || 0) - s) / DAY));
+    if (i < n) out[i]++;
+  }
+  return out;
+}
+function fcMaturity(items) {
+  const m = { nNew: 0, learn: 0, young: 0, mature: 0 };
+  for (const { card: c } of items) {
+    if (c.state === 'new') m.nNew++;
+    else if (c.state !== 'review') m.learn++;
+    else if ((c.ivl || 0) >= 21) m.mature++;
+    else m.young++;
+  }
+  return m;
+}
+/** How far along a deck is: new → learning → young → mature, one colour getting stronger. */
+function fcMatBar(m, thin) {
+  const tot = m.nNew + m.learn + m.young + m.mature;
+  const parts = [['nNew', 'Nuove'], ['learn', 'Da imparare'], ['young', 'Giovani'], ['mature', 'Mature']];
+  const bar = el('div', { class: 'fc-mat' + (thin ? ' thin' : '') });
+  if (!tot) return thin ? null : bar;
+  for (const [k, l] of parts) if (m[k]) bar.append(el('i', { class: 'm-' + k, style: { flexGrow: String(m[k]) }, 'data-tip': `${l}: ${m[k]}` }));
+  if (thin) return bar;
+  return el('div', { class: 'fc-mat-wrap' }, bar, el('div', { class: 'fc-legend' }, ...parts.map(([k, l]) => el('span', { class: 'lg' }, el('i', { class: 'm-' + k }), `${l} `, el('b', { text: String(m[k]) })))));
+}
+/** Bars, one per day, for one series. opts: h, tip(v, i), label(i). */
+function fcBars(vals, opts = {}) {
+  const max = Math.max(1, ...vals), peak = vals.indexOf(max);
+  const box = el('div', { class: 'fc-chart fc-hbars', style: { '--ch': (opts.h || 140) + 'px' } });
+  vals.forEach((v, i) => {
+    const col = el('div', { class: 'fc-col', 'data-tip': opts.tip ? opts.tip(v, i) : String(v) });
+    const lane = el('div', { class: 'fc-lane' });
+    if (v) lane.append(el('i', { class: 'fc-b', style: { height: `${Math.max(3, 100 * v / max)}%` } }, i === peak ? el('span', { class: 'fc-peak', text: String(v) }) : null));
+    col.append(lane, el('span', { class: 'fc-lab', text: opts.label?.(i) || '' }));
+    box.append(col);
+  });
+  return fcTipped(box);
+}
+/** Tap or hover a mark: its number in a small label. */
+function fcTipped(box) {
+  const tip = el('div', { class: 'fc-tip', hidden: true });
+  box.append(tip);
+  const at = (e) => {
+    const g = e.target.closest?.('[data-tip]');
+    if (!g || !box.contains(g)) { tip.hidden = true; box.querySelectorAll('.hot').forEach((x) => x.classList.remove('hot')); return; }
+    box.querySelectorAll('.hot').forEach((x) => x.classList.remove('hot')); g.classList.add('hot');
+    tip.textContent = g.getAttribute('data-tip'); tip.hidden = false;
+    const r = box.getBoundingClientRect(), gr = g.getBoundingClientRect();
+    tip.style.left = Math.max(0, Math.min(r.width - tip.offsetWidth, gr.left - r.left + gr.width / 2 - tip.offsetWidth / 2)) + 'px';
+    tip.style.top = Math.max(-28, gr.top - r.top - tip.offsetHeight - 6) + 'px';
+  };
+  box.addEventListener('pointermove', at); box.addEventListener('pointerdown', at);
+  box.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { tip.hidden = true; box.querySelectorAll('.hot').forEach((x) => x.classList.remove('hot')); } });
+  return box;
+}
+/** The last seven days, small, in the hero. */
+function fcWeek(days) {
+  const vals = [], names = [];
+  for (let i = 6; i >= 0; i--) { const t = now() - i * DAY; vals.push(days.get(dayKey(t))?.n || 0); names.push(new Date(t - 4 * 3600e3).toLocaleDateString('it-IT', { weekday: 'narrow' })); }
+  return el('div', { class: 'fc-week' }, el('div', { class: 'fc-mini-h', text: 'Ultimi 7 giorni' }),
+    fcBars(vals, { h: 60, tip: (v, i) => `${i === 6 ? 'Oggi' : names[i]}: ${v} ${v === 1 ? 'carta' : 'carte'}`, label: (i) => names[i].toUpperCase() }));
+}
+/** A ring with the share of cards remembered. */
+function fcRing(pct) {
+  const r = 52, c = 2 * Math.PI * r;
+  return el('div', { class: 'fc-ring', html: `<svg viewBox="0 0 128 128" aria-hidden="true"><circle cx="64" cy="64" r="${r}" class="trk"/><circle cx="64" cy="64" r="${r}" class="val" stroke-dasharray="${c * pct / 100} ${c}" transform="rotate(-90 64 64)"/></svg><div><b>${pct}%</b><span>ricordate</span></div>` });
+}
+function fcStatsView(main) {
+  const decks = fcDecks();
+  const pick = S.statsDeck && decks.some((d) => d.id === S.statsDeck) ? S.statsDeck : '';
+  const items = pick ? fcItems(pick) : decks.flatMap((d) => fcItems(d.id));
+  const days = fcDayMap();
+  const dval = (r) => (pick ? r?.decks?.[pick] : r) || null;
+  const sel = el('select', { class: 'fc-select', 'aria-label': 'Mazzo', onchange: (e) => { S.statsDeck = e.target.value; renderStudy('stats'); } },
+    el('option', { value: '', text: 'Tutti i mazzi' }), ...decks.map((d) => el('option', { value: d.id, text: d.name })));
+  sel.value = pick;
+  main.append(el('div', { class: 'fc-filter' }, sel));
+  // Tiles
+  let n30 = 0, rev30 = 0, ok30 = 0, ms30 = 0, all = 0;
+  for (let i = 0; i < 30; i++) { const r = dval(days.get(dayKey(now() - i * DAY))); if (r) { n30 += r.n; rev30 += r.rev; ok30 += r.revOk; ms30 += r.ms; } }
+  for (const r of days.values()) all += dval(r)?.n || 0;
+  const today = dval(days.get(dayKey()));
+  const streak = fcStreak(days);
+  const tile = (label, value, sub, ic) => el('div', { class: 'fc-tile' }, el('span', { class: 'fc-tile-l', html: (ic ? icon(ic) : '') + esc(label) }), el('b', { text: value }), el('span', { class: 'fc-tile-s', text: sub }));
+  main.append(el('div', { class: 'fc-tiles' },
+    tile('Oggi', String(today?.n || 0), `${today ? Math.round(today.ms / MIN) : 0} min di studio`, 'clock'),
+    tile('Serie', String(streak), streak === 1 ? 'giorno di fila' : 'giorni di fila', 'flame'),
+    tile('Ritenzione', rev30 ? Math.round(100 * ok30 / rev30) + '%' : '–', 'ripassi ricordati, 30 giorni', 'check'),
+    tile('Carte', String(items.length), `${all} risposte in tutto`, 'cards')));
+  const card = (title, sub, body) => el('section', { class: 'fc-panel' }, el('div', { class: 'fc-panel-h' }, el('h3', { text: title }), sub ? el('span', { class: 'small', text: sub }) : null), body);
+  // Calendar
+  main.append(card('Calendario', 'Le carte studiate ogni giorno, ultimo anno', fcHeat(days, dval)));
+  const grid = el('div', { class: 'fc-panels' });
+  // Last 30 days
+  const v30 = [], lab30 = [];
+  for (let i = 29; i >= 0; i--) { const t = now() - i * DAY; v30.push(dval(days.get(dayKey(t)))?.n || 0); lab30.push(new Date(t - 4 * 3600e3)); }
+  grid.append(card('Ultimi 30 giorni', `${n30} carte · ${Math.round(ms30 / MIN)} min`, fcBars(v30, { h: 150, tip: (v, i) => `${lab30[i].toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}: ${v} ${v === 1 ? 'carta' : 'carte'}`, label: (i) => (i % 7 === 1 || i === 29) ? (i === 29 ? 'oggi' : lab30[i].toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })) : '' })));
+  // Forecast
+  const fc = fcForecast(items, 30);
+  grid.append(card('Prossimi 30 giorni', `${fc.reduce((a, b) => a + b, 0)} ripassi in arrivo`, fcBars(fc, { h: 150, tip: (v, i) => `${fcDayName(i)}: ${v} ${v === 1 ? 'carta' : 'carte'}`, label: (i) => i === 0 ? 'oggi' : i % 7 === 0 ? `+${i} g` : '' })));
+  main.append(grid);
+  // Maturity and answers
+  const g = [0, 0, 0, 0];
+  for (const r of days.values()) { if (!pick) r.g?.forEach((x, i) => { g[i] += x; }); }
+  const grid2 = el('div', { class: 'fc-panels' });
+  grid2.append(card('A che punto sei', 'Mature: tornano dopo 3 settimane o più', fcMatBar(fcMaturity(items))));
+  if (!pick) {
+    const tot = g.reduce((a, b) => a + b, 0) || 1;
+    grid2.append(card('Come rispondi', 'Tutte le risposte date', el('div', { class: 'fc-answers' }, ...[['Di nuovo', 'again'], ['Difficile', 'hard'], ['Bene', 'good'], ['Facile', 'easy']].map(([l, c], i) =>
+      el('div', { class: 'fc-ans' }, el('span', { class: 'fc-ans-l', text: l }), el('div', { class: 'fc-ans-bar' }, el('i', { class: c, style: { width: `${100 * g[i] / tot}%` } })), el('b', { text: `${Math.round(100 * g[i] / tot)}%` }))))));
+  }
+  main.append(grid2);
+  if (!all) main.append(el('p', { class: 'hint', text: 'I grafici si riempiono man mano che studi.' }));
+}
+/** A calendar of squares, darker on the days with more cards. */
+function fcHeat(days, dval) {
+  const weeks = 53, cell = 13, gap = 3;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  const W = weeks * (cell + gap) + 22, H = 7 * (cell + gap) + 16;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('class', 'fc-heat');
+  const mk = (tag, a) => { const n = document.createElementNS(ns, tag); for (const k in a) n.setAttribute(k, a[k]); return n; };
+  const today = new Date(now() - 4 * 3600e3); today.setHours(12, 0, 0, 0);
+  const dow = (today.getDay() + 6) % 7; // Monday = 0
+  const startT = today.getTime() - ((weeks - 1) * 7 + dow) * DAY;
+  const vals = [];
+  for (let i = 0; i < weeks * 7; i++) { const t = startT + i * DAY; if (t > today.getTime() + 1) break; vals.push([t, dval(days.get(dayKey(t + 4 * 3600e3)))?.n || 0]); }
+  const nz = vals.map((v) => v[1]).filter(Boolean).sort((a, b) => a - b);
+  const q = (p) => nz[Math.min(nz.length - 1, Math.floor(p * nz.length))] || 1;
+  const cuts = [q(0.25), q(0.5), q(0.75)];
+  ['L', '', 'M', '', 'V', '', 'D'].forEach((l, i) => { if (!l) return; const t = mk('text', { x: 0, y: 16 + i * (cell + gap) + cell - 3, class: 'lab' }); t.textContent = l; svg.append(t); });
+  let lastM = -1;
+  vals.forEach(([t, v], i) => {
+    const w = Math.floor(i / 7), d = i % 7, x = 22 + w * (cell + gap), y = 16 + d * (cell + gap);
+    const dt = new Date(t);
+    if (d === 0 && dt.getMonth() !== lastM) { lastM = dt.getMonth(); const tx = mk('text', { x, y: 10, class: 'lab' }); tx.textContent = dt.toLocaleDateString('it-IT', { month: 'short' }); svg.append(tx); }
+    const lv = !v ? 0 : v <= cuts[0] ? 1 : v <= cuts[1] ? 2 : v <= cuts[2] ? 3 : 4;
+    const g = mk('g', { 'data-tip': `${dt.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' })}: ${v} ${v === 1 ? 'carta' : 'carte'}` });
+    g.append(mk('rect', { x, y, width: cell, height: cell, rx: 3, class: 'h' + lv }));
+    svg.append(g);
+  });
+  const legend = el('div', { class: 'fc-legend heat' }, 'meno', ...[0, 1, 2, 3, 4].map((k) => el('i', { class: 'hh h' + k })), 'più');
+  return el('div', {}, fcTipped(el('div', { class: 'fc-chart heat-wrap' }, svg)), legend);
+}
+
+// ---------- Guide ----------
+function fcArt(kind) {
+  const A = {
+    cards: '<rect x="40" y="26" width="110" height="74" rx="12" class="a2" transform="rotate(-8 95 63)"/><rect x="52" y="34" width="110" height="74" rx="12" class="a1"/><path d="M72 62h50M72 76h34" class="ln"/><circle cx="146" cy="50" r="7" class="dot"/>',
+    flip: '<rect x="18" y="30" width="72" height="56" rx="10" class="a1"/><text x="54" y="66" class="tx">?</text><path d="M98 58c10-12 24-12 34 0" class="ln arrow"/><path d="M128 52l5 6-7 3" class="ln"/><rect x="142" y="30" width="72" height="56" rx="10" class="a3"/><path d="M156 52h44M156 64h30" class="ln"/>',
+    think: '<circle cx="78" cy="64" r="28" class="a1"/><path d="M68 58a10 10 0 1120 0c0 7-10 7-10 14" class="ln"/><circle cx="78" cy="80" r="1.8" class="dot"/><circle cx="122" cy="40" r="6" class="a2"/><circle cx="138" cy="28" r="9" class="a2"/><path d="M150 70h40M150 84h28" class="ln"/>',
+    grades: '<rect x="14" y="44" width="46" height="40" rx="10" class="g1"/><rect x="66" y="44" width="46" height="40" rx="10" class="g2"/><rect x="118" y="44" width="46" height="40" rx="10" class="g3"/><rect x="170" y="44" width="46" height="40" rx="10" class="g4"/><text x="37" y="69" class="tx s">1m</text><text x="89" y="69" class="tx s">6m</text><text x="141" y="69" class="tx s">1g</text><text x="193" y="69" class="tx s">4g</text>',
+    curve: '<path d="M14 100H220M14 100V20" class="ax"/><path d="M16 26C30 70 40 84 56 92" class="c c1"/><path d="M56 26C76 64 92 78 116 86" class="c c2"/><path d="M116 26C142 52 170 66 216 74" class="c c3"/><path d="M56 92V26M116 86V26" class="dash"/><circle cx="56" cy="26" r="4" class="dot"/><circle cx="116" cy="26" r="4" class="dot"/>',
+    book: '<path d="M30 30h56a12 12 0 0112 12v60a10 10 0 00-10-10H30z" class="a1"/><path d="M166 30h-56a12 12 0 00-12 12v60a10 10 0 0110-10h58z" class="a1"/><path d="M42 50h40M42 62h34" class="ln"/><rect x="118" y="46" width="36" height="14" rx="7" class="a3"/><path d="M178 58l20-10M178 58l20 10" class="ln"/><rect x="196" y="40" width="28" height="38" rx="6" class="a2"/>',
+    daily: '<g class="cal"><rect x="20" y="30" width="190" height="70" rx="12" class="a1"/>' + [0, 1, 2, 3, 4, 5, 6].map((i) => `<rect x="${34 + i * 25}" y="54" width="18" height="18" rx="4" class="${['h2', 'h3', 'h1', 'h4', 'h3', 'h2', 'h4'][i]}"/>`).join('') + '</g>',
+  };
+  return `<svg viewBox="0 0 232 120" class="fc-art-svg" aria-hidden="true">${A[kind]}</svg>`;
+}
+function fcGuide() {
+  const pages = [
+    ['cards', 'Una carta, due facce', 'Davanti una domanda, dietro la risposta. Scrivi con la tastiera o con la Pencil: le carte disegnate restano come le hai scritte.'],
+    ['think', 'Rispondi prima di girarla', 'Prova a ricordare la risposta, a mente o su un foglio, prima di toccare “Mostra la risposta”. È lo sforzo di ricordare che fissa la memoria, non la rilettura.'],
+    ['grades', 'Quattro tasti, sii onesto', '“Di nuovo” se non la sapevi: torna tra un minuto. “Difficile” se l’hai ricordata a fatica, “Bene” se l’hai ricordata, “Facile” se era troppo facile. Sotto ogni tasto vedi quando la rivedrai.'],
+    ['curve', 'Le carte si allontanano', 'Ogni volta che ricordi una carta, la rivedi più tardi: un giorno, tre, una settimana, un mese. La ripassi proprio quando stai per dimenticarla, e così resta.'],
+    ['book', 'Le domande dei libri', 'Metti il tag «domande» a una nota, o usa la scheda a buchi: la domanda diventa una carta nel mazzo del libro. Dietro trovi il passo, e puoi riaprirlo nel libro.'],
+    ['daily', 'Un po’ ogni giorno', 'Dieci minuti al giorno valgono più di due ore la sera prima. Nelle Statistiche trovi i giorni di fila, quante ne ricordi e le carte dei prossimi giorni.'],
+  ];
+  let i = 0;
+  modal((box, close) => {
+    box.classList.add('fc-guide');
+    const render = () => {
+      const [art, title, text] = pages[i];
+      box.replaceChildren(
+        el('div', { class: 'fc-guide-art', html: fcArt(art) }),
+        el('span', { class: 'fc-kicker', text: `${i + 1} di ${pages.length}` }),
+        el('h3', { text: title }),
+        el('p', { text }),
+        el('div', { class: 'fc-guide-dots' }, ...pages.map((_, k) => el('button', { type: 'button', class: k === i ? 'on' : '', 'aria-label': `Pagina ${k + 1}`, onclick: () => { i = k; render(); } }))),
+        el('div', { class: 'foot' },
+          i ? el('button', { class: 'btn ghost', type: 'button', onclick: () => { i--; render(); } }, 'Indietro') : el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Salta'),
+          el('button', { class: 'btn primary', type: 'button', onclick: () => { if (i < pages.length - 1) { i++; render(); } else close(); } }, i < pages.length - 1 ? 'Avanti' : 'Inizia')));
+    };
+    render();
+  });
+}
 // ---------- App ----------
 const S = {
   view: 'library',
@@ -7523,6 +8561,7 @@ async function boot() {
   renderLibrary();
   Store.on(() => {
     if (S.view === 'words') { renderWords(); return; }
+    if (S.view === 'study') { if (S.studyDeck) renderDeck(S.studyDeck); else renderStudy(); return; }
     if (S.view === 'library') renderLibrary();
     else { if (S.panel === 'notes') renderSide(); S.engine?.refreshHighlights?.(); for (const k of PageInks) k.renderSyms(); if (Canvas.root) Canvas.renderItems(); }
   });
@@ -7557,6 +8596,7 @@ function renderLibrary() {
     books.length ? search : null,
     books.length ? searchBtn : null,
     books.length ? ibtn('words', 'Parole', () => renderWords()) : null,
+    ibtn('cards', 'Flashcard', () => renderStudy()),
     ibtn('reload', 'Ricarica app', reloadApp),
     more,
     add,
@@ -8133,7 +9173,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 107;
+const APP_VERSION = 108;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
@@ -8888,80 +9928,6 @@ function exportNotes(e) {
     { label: 'Esporta Markdown', sub: 'Citazioni, note, tag e simboli (Obsidian, Notion, Note)', onClick: () => exportMd(b) },
     { label: 'Esporta CSV', sub: 'Una tabella con tutte le note', onClick: () => exportCsv([b], `${safeName(b.title)} - note.csv`) },
   ]);
-}
-
-// ---------- Ripasso: active recall with spaced repetition ----------
-// Every question (a note with the tag "domande", a scheda a buchi, a question from a selection)
-// is a card with its own schedule. You see the question, answer in your head or on paper, then
-// the passage from the book. Remembered: it comes back later and later (1, 3, 7, 20 days, then
-// more). Forgotten: tomorrow again, and once more at the end of today's session.
-const SRS_DAYS = [1, 3, 7, 20, 45, 90];
-const DAY = 86400000;
-const cardId = (noteId) => 'sr-' + noteId;
-function questionsOf(bookId) { return Store.all('note', (n) => n.q && (!bookId || n.bookId === bookId) && Store.get(n.bookId)); }
-function cardOf(n) { return Store.get(cardId(n.id)) || { id: cardId(n.id), type: 'card', noteId: n.id, bookId: n.bookId, step: 0, due: (n.created || now()) + DAY, lapses: 0 }; }
-function dueCards(bookId) { const t = now(); return questionsOf(bookId).filter((n) => cardOf(n).due <= t); }
-function reviewSection() {
-  const byBook = new Map();
-  for (const n of dueCards()) byBook.set(n.bookId, (byBook.get(n.bookId) || 0) + 1);
-  if (!byBook.size) return null;
-  const list = el('div', { class: 'review-list' });
-  for (const [bookId, k] of byBook) {
-    const b = Store.get(bookId);
-    list.append(el('button', { class: 'review-item', type: 'button', onclick: () => reviewSession(bookId) },
-      el('span', { class: 't', text: b?.title || '' }),
-      el('span', { class: 'a', text: `${k} ${k === 1 ? 'domanda' : 'domande'}` })));
-  }
-  return el('section', { class: 'review-due', 'aria-label': 'Da ripassare' }, el('h2', { text: 'Da ripassare' }), list);
-}
-/** A session over the due cards of a book (or, with all, every question of the book). */
-function reviewSession(bookId, all = false, only = null) {
-  const pool = only ? [...only] : all ? questionsOf(bookId) : dueCards(bookId);
-  if (!pool.length) { toast('Nessuna domanda da ripassare'); return; }
-  const queue = pool.sort(() => Math.random() - 0.5).map((n) => ({ n, again: false }));
-  let i = 0, ok = 0, seen = 0;
-  modal((box, close) => {
-    box.classList.add('review-modal');
-    const grade = (item, good) => {
-      seen += item.again ? 0 : 1;
-      if (!item.again) {
-        const c = cardOf(item.n);
-        if (good) { ok++; c.step = Math.min(c.step + 1, SRS_DAYS.length); c.due = now() + SRS_DAYS[c.step - 1] * DAY; }
-        else { c.step = 0; c.lapses = (c.lapses || 0) + 1; c.due = now() + DAY; }
-        c.last = now(); Store.put(c, { silent: true });
-      }
-      // A forgotten card comes back once at the end of this session.
-      if (!good && !item.again) queue.push({ n: item.n, again: true });
-      i++; show();
-    };
-    const show = () => {
-      box.replaceChildren();
-      if (i >= queue.length) {
-        const total = queue.filter((q) => !q.again).length;
-        box.append(el('h3', { text: 'Ripasso finito' }),
-          el('p', { text: `Ricordavi ${ok} su ${total}. ` + (ok < total ? 'Quelle che non ricordavi tornano domani.' : 'Le rivedi più avanti, sempre più di rado.') }),
-          el('div', { class: 'foot' }, el('button', { class: 'btn primary', type: 'button', onclick: () => { close(); if (S.view === 'library') renderLibrary(); else renderSide?.(); } }, 'Chiudi')));
-        return;
-      }
-      const item = queue[i], n = item.n;
-      const recap = !!n.recap;
-      const front = el('div', { class: 'review-front' });
-      front.append(el('h3', { class: 'review-q', text: recap ? 'Cosa succede in questo paragrafo?' : n.comment || (n.cloze?.length ? 'Completa la citazione' : 'Ricordi questo passo?') }));
-      if (n.cloze?.length) front.append(clozeView(n, false));
-      else if (!recap && !n.comment && (n.mark || n.sketch?.length)) front.append(sketchThumb(n));
-      const answer = el('div', { class: 'review-answer', hidden: true });
-      if (n.cloze?.length) answer.append(clozeView(n, true));
-      else if (n.quote) answer.append(el('blockquote', { text: n.quote }));
-      if (recap && (n.sketch?.length || n.comment)) { answer.append(sketchThumb(n)); if (n.comment) answer.append(el('p', { text: n.comment })); }
-      answer.append(el('button', { class: 'btn ghost small', type: 'button', onclick: async () => { close(); Back.mark(); await openBook(n.bookId, () => S.engine?.goTo(n.pos, n)); } }, 'Apri nel libro'));
-      const reveal = el('button', { class: 'btn primary review-reveal', type: 'button', onclick: () => { answer.hidden = false; reveal.hidden = true; marks.hidden = false; } }, 'Mostra la risposta');
-      const marks = el('div', { class: 'foot', hidden: true },
-        el('button', { class: 'btn', type: 'button', onclick: () => grade(item, false) }, 'Non ricordavo'),
-        el('button', { class: 'btn primary', type: 'button', onclick: () => grade(item, true) }, 'Ricordavo'));
-      box.append(el('p', { class: 'small', text: `${n.label || ''} · ${Math.min(i + 1, queue.length)} di ${queue.length}` }), front, reveal, answer, marks);
-    };
-    show();
-  });
 }
 
 // ---------- Domande: one place per chapter to write only questions ----------
