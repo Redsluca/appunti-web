@@ -1256,6 +1256,17 @@ const Palm = {
 ['pointerdown', 'pointermove', 'pointerup'].forEach((t) => window.addEventListener(t, (e) => { if (e.pointerType === 'pen' && (t !== 'pointermove' || e.buttons)) Palm.penT = performance.now(); }, { capture: true, passive: true }));
 window.addEventListener('touchstart', (e) => { if ([...e.touches].some((t) => t.touchType === 'stylus')) Palm.penT = performance.now(); }, { capture: true, passive: true });
 
+// A field focused without the keyboard (by a timer, or after the keyboard was closed) keeps its
+// focus, and iPadOS then ignores a tap on it: the keyboard never comes. Let that tap focus it anew.
+document.addEventListener('touchstart', (e) => {
+  const t = e.target;
+  if (!t || t !== document.activeElement || !/^(INPUT|TEXTAREA)$/.test(t.tagName)) return;
+  if ([...e.touches].some((x) => x.touchType === 'stylus')) return;
+  const vv = window.visualViewport;
+  if (vv && window.innerHeight - vv.height > 120) return; // the keyboard is already up
+  t.blur();
+}, { capture: true, passive: true });
+
 function modal(build) {
   const scrim = el('div', { class: 'scrim' });
   const box = el('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' });
@@ -1287,6 +1298,8 @@ function modal(build) {
   document.addEventListener('keydown', onKey);
   build(box, close);
   if (!closed) document.body.append(scrim);
+  // iPadOS opens the keyboard only for a focus given during the tap itself (not in a timer).
+  if (!closed && box._focus) { try { box._focus.focus({ preventScroll: true }); if (box._focus.tagName === 'INPUT') box._focus.select(); } catch {} }
   return close;
 }
 
@@ -3473,7 +3486,7 @@ const Notebook = {
           this.renderItems(); this.markDirty(); close();
         } }));
       box.append(foot);
-      setTimeout(() => ta.focus(), 50);
+      box._focus = ta;
     });
   },
 };
@@ -7711,7 +7724,7 @@ function askText(title, value, onOk) {
       el('div', { class: 'foot' },
         el('button', { class: 'btn ghost', type: 'button', text: 'Annulla', onclick: close }),
         el('button', { class: 'btn primary', type: 'button', text: 'OK', onclick: ok })));
-    setTimeout(() => { inp.focus(); inp.select(); }, 50);
+    box._focus = inp;
   });
 }
 // ---------- Flashcard: an Anki inside Appunti ----------
@@ -8093,7 +8106,7 @@ function fcEditor(d, card = null) {
     foot.append(el('button', { class: 'btn primary', type: 'button', onclick: () => save(false) }, 'Salva'));
     box.append(el('div', { class: 'fc-edit-head' }, el('h3', { text: card ? 'Modifica carta' : 'Nuova carta' }), segs), tools, area, card ? null : rev, foot);
     show('front');
-    setTimeout(() => { if (!card) tas.front.focus(); }, 60);
+    if (!card) box._focus = tas.front;
   });
 }
 /** Lines "question <tab> answer" (or ";"), as Anki and Quizlet export them. */
@@ -9173,7 +9186,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 108;
+const APP_VERSION = 109;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
@@ -9793,7 +9806,7 @@ function noteEditor(d) {
       } }),
     );
     box.append(foot);
-    setTimeout(() => { if (!d.quote || d.id) ta.focus(); }, 50);
+    if (!d.quote || d.id) box._focus = ta;
   });
 }
 
