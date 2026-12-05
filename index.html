@@ -1108,15 +1108,21 @@ html.kbd-up .modal .fc-edit-top { position: sticky; top: -18px; z-index: 3; back
 html.kbd-up .modal > .foot { position: sticky; bottom: -18px; z-index: 3; background: var(--sheet); margin: 0 -18px -18px; padding: 10px 18px 18px; }
 .fc-sheet textarea::placeholder { color: var(--muted); opacity: .6; }
 .kbd { position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; padding: 8px max(8px, env(safe-area-inset-left, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--paper) 88%, var(--ink) 12%); box-shadow: 0 -6px 24px rgba(0,0,0,.12); display: flex; flex-direction: column; gap: 7px; touch-action: none; }
-.kbd-row { display: flex; gap: 6px; justify-content: center; }
-.kbd-k { flex: 1 1 0; max-width: 92px; height: 54px; border: 0; border-radius: 9px; background: var(--sheet); color: var(--ink); font: 500 22px var(--font-ui); box-shadow: 0 1px 0 rgba(0,0,0,.18); padding: 0; touch-action: none; }
-.kbd-k.sp { background: color-mix(in srgb, var(--sheet) 70%, var(--ink) 12%); font-size: 17px; }
-.kbd-k.k-SPACE { flex: 5 1 0; max-width: 520px; }
-.kbd-k.k-SHIFT, .kbd-k.k-BS, .kbd-k.k-ENTER, .kbd-k.k-123, .kbd-k.k-ABC, .kbd-k.k-xxx { flex: 1.5 1 0; max-width: 130px; }
-.kbd-k.k-ENTER { background: var(--accent); color: var(--sheet); }
+.kbd-row { display: flex; gap: 7px; justify-content: center; }
+.kbd-k { flex: 1 1 0; height: 58px; border: 0; border-radius: 9px; background: var(--sheet); color: var(--ink); font: 400 24px var(--font-ui); box-shadow: 0 1px 0 rgba(0,0,0,.2); padding: 0 6px; touch-action: none; min-width: 0; white-space: nowrap; }
+.kbd-k.sp { background: color-mix(in srgb, var(--sheet) 70%, var(--ink) 14%); font-size: 17px; }
+.kbd-row.r1 { padding-left: 2.6%; }
+.kbd-k.k-BS { flex-grow: 1.45; } .kbd-k.k-ENTER { flex-grow: 1.9; }
+.kbd-k.k-SHIFT { flex-grow: 1.35; }
+.kbd-k.k-NUM, .kbd-k.k-ABC { flex-grow: 1.9; } .kbd-k.k-SYM { flex-grow: 1.35; }
+.kbd-k.k-SPACE { flex-grow: 7.4; } .kbd-k.k-HIDE { flex-grow: 1.4; }
 .kbd-k.on { background: var(--sheet); color: var(--accent); }
 .kbd-k.caps { box-shadow: inset 0 -3px 0 var(--accent); }
-.kbd-k.down { filter: brightness(.88); transform: translateY(1px); }
+.kbd-k.down { filter: brightness(.86); }
+.kbd { position: fixed; }
+.kbd-pop { position: absolute; display: flex; gap: 2px; padding: 5px; background: var(--sheet); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.25); z-index: 2; }
+.kbd-pop span { min-width: 48px; height: 52px; display: grid; place-items: center; font: 400 24px var(--font-ui); border-radius: 8px; color: var(--ink); }
+.kbd-pop span.on { background: var(--accent); color: var(--sheet); }
 html.kbd-up .scrim { padding-bottom: calc(var(--kbd-h, 300px) + 12px); }
 html.kbd-up .modal { max-height: 100%; }
 html.kbd-up .qpage-view { bottom: var(--kbd-h, 300px); }
@@ -1492,9 +1498,8 @@ const Kbd = {
     document.addEventListener('focusin', (e) => { if (this.isField(e.target)) this.show(e.target); }, true);
     // A tap anywhere else (not on a field, not on the keyboard) closes it, like the system one.
     document.addEventListener('pointerdown', (e) => {
-      if (!this.field || this.el?.hidden || this.el?.contains(e.target) || this.isField(e.target)) return;
-      if (e.target.closest?.('.note-sheet')) return; // the Pencil and the finger on a note sheet keep it
-      const f = this.field; setTimeout(() => { if (document.activeElement === f && !this.isField(e.target)) { f.blur(); this.hide(); } }, 0);
+      if (!this.el || this.el.hidden || this.el.contains(e.target) || this.isField(e.target)) return;
+      const f = this.field; this.hide(); f?.blur();
     }, true);
     document.addEventListener('focusout', () => setTimeout(() => { if (!this.isField(document.activeElement)) this.hide(); }, 60), true);
   },
@@ -1526,59 +1531,85 @@ const Kbd = {
     this.el.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
     document.body.append(this.el);
   },
+  // The usual iPad layout: always four rows, so the keyboard keeps its height in every mode.
   rows() {
     if (this.layer === '123') return [
-      ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
-      ['-', '/', ':', ';', '(', ')', '€', '&', '@', '"'],
-      ['#+=', '.', ',', '?', '!', "'", '%', '*', 'BS'],
-      ['ABC', 'SPACE', 'ENTER', 'HIDE'],
+      ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'BS'],
+      ['-', '/', ':', ';', '(', ')', '€', '&', '@', 'ENTER'],
+      ['SYM', '.', ',', '?', '!', "'", '"', 'SYM'],
+      ['ABC', 'SPACE', 'ABC', 'HIDE'],
     ];
     if (this.layer === 'sym') return [
-      ['[', ']', '{', '}', '#', '%', '^', '*', '+', '='],
-      ['_', '\\', '|', '~', '<', '>', '$', '£', '°', '·'],
-      ['123', '«', '»', '“', '”', '…', '–', '§', 'BS'],
-      ['ABC', 'SPACE', 'ENTER', 'HIDE'],
+      ['[', ']', '{', '}', '#', '%', '^', '*', '+', '=', 'BS'],
+      ['_', '\\', '|', '~', '<', '>', '$', '£', '•', 'ENTER'],
+      ['NUM', '.', ',', '?', '!', "'", '"', 'NUM'],
+      ['ABC', 'SPACE', 'ABC', 'HIDE'],
     ];
     return [
-      ['à', 'è', 'é', 'ì', 'ò', 'ù', "'", '?', '!'],
-      ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
-      ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'],
-      ['SHIFT', 'z', 'x', 'c', 'v', 'b', 'n', 'm', 'BS'],
-      ['123', ',', 'SPACE', '.', 'ENTER', 'HIDE'],
+      ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', 'BS'],
+      ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'ENTER'],
+      ['SHIFT', 'z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', 'SHIFT'],
+      ['NUM', 'SPACE', 'NUM', 'HIDE'],
     ];
   },
+  // Hold a key for the accented letters, as on the iPad.
+  ALT: { a: 'àáâäã', e: 'èéêë', i: 'ìíîï', o: 'òóôöõ', u: 'ùúûü', c: 'çć', n: 'ñ', s: 'ß', y: 'ÿ', "'": '’‘`', '"': '“”«»', '-': '–—', '.': '…', '?': '¿', '!': '¡', '€': '$£¥' },
   render() {
     const up = this.shift || this.caps;
-    const label = { SHIFT: '⇧', BS: '⌫', SPACE: '', ENTER: this.field?.tagName === 'TEXTAREA' ? '↵' : 'OK', HIDE: '⌄', '123': '123', ABC: 'ABC', '#+=': '#+=' };
-    this.el.replaceChildren(...this.rows().map((r) => el('div', { class: 'kbd-row' }, ...r.map((k) => {
+    const label = { SHIFT: '⇧', BS: '⌫', SPACE: '', ENTER: this.field?.tagName === 'TEXTAREA' ? 'invio' : 'OK', HIDE: '⌨︎⌄', NUM: '.?123', ABC: 'ABC', SYM: '#+=' };
+    this.el.replaceChildren(...this.rows().map((r, ri) => el('div', { class: 'kbd-row r' + ri }, ...r.map((k) => {
       const special = k in label;
       const txt = special ? label[k] : up ? k.toUpperCase() : k;
-      const b = el('button', { type: 'button', tabindex: '-1', class: 'kbd-k' + (special ? ' sp k-' + k.replace(/[^A-Z0-9]/gi, 'x') : '') + (k === 'SHIFT' && (this.shift || this.caps) ? ' on' : '') + (k === 'SHIFT' && this.caps ? ' caps' : ''), 'aria-label': k === 'SPACE' ? 'Spazio' : k === 'BS' ? 'Cancella' : k === 'HIDE' ? 'Chiudi la tastiera' : txt, text: txt });
+      const b = el('button', { type: 'button', tabindex: '-1', class: 'kbd-k' + (special ? ' sp k-' + k : '') + (k === 'SHIFT' && (this.shift || this.caps) ? ' on' : '') + (k === 'SHIFT' && this.caps ? ' caps' : ''), 'aria-label': k === 'SPACE' ? 'Spazio' : k === 'BS' ? 'Cancella' : k === 'HIDE' ? 'Chiudi la tastiera' : txt, text: txt });
       this.bindKey(b, k);
       return b;
     }))));
   },
   bindKey(b, k) {
-    let rep = 0, held = 0;
-    const fire = () => this.press(k);
+    let rep = 0, held = 0, pop = null, pick = -1;
+    const alts = !(k in { SHIFT: 1, BS: 1, SPACE: 1, ENTER: 1, HIDE: 1, NUM: 1, ABC: 1, SYM: 1 }) && this.ALT[k.toLowerCase()];
+    const caseOf = (c) => (this.shift || this.caps) ? c.toUpperCase() : c;
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      try { b.setPointerCapture(e.pointerId); } catch {}
       b.classList.add('down');
-      if (k === 'BS') { fire(); held = setTimeout(() => { rep = setInterval(fire, 70); }, 420); }
+      if (k === 'BS') { this.press(k); held = setTimeout(() => { rep = setInterval(() => this.press(k), 70); }, 420); }
       else if (k === 'SHIFT') { const t = performance.now(); if (t - (this._shiftT || 0) < 320) { this.caps = true; this.shift = false; } else { this.caps = false; this.shift = !this.shift; } this._shiftT = t; this.render(); }
+      else if (alts) held = setTimeout(() => {
+        const chars = [k, ...alts].map(caseOf);
+        pop = el('div', { class: 'kbd-pop' }, ...chars.map((c) => el('span', { text: c })));
+        this.el.append(pop);
+        const r = b.getBoundingClientRect(), kr = this.el.getBoundingClientRect();
+        pop.style.left = Math.max(4, Math.min(kr.width - pop.offsetWidth - 4, r.left - kr.left)) + 'px';
+        pop.style.top = (r.top - kr.top - pop.offsetHeight - 6) + 'px';
+        pick = 0; pop.children[0].classList.add('on');
+        pop._chars = chars;
+      }, 380);
+    });
+    b.addEventListener('pointermove', (e) => {
+      if (!pop) return;
+      const spans = [...pop.children];
+      let best = 0, bd = 1e9;
+      spans.forEach((sp, i) => { const r = sp.getBoundingClientRect(); const d = Math.abs(e.clientX - (r.left + r.width / 2)); if (d < bd) { bd = d; best = i; } });
+      if (best !== pick) { spans[pick]?.classList.remove('on'); spans[best].classList.add('on'); pick = best; }
     });
     const up = (e) => {
       if (!b.classList.contains('down')) return;
       b.classList.remove('down'); clearTimeout(held); clearInterval(rep);
-      if (e.type === 'pointerup' && k !== 'BS' && k !== 'SHIFT') fire();
+      if (pop) { const c = pop._chars[pick]; pop.remove(); pop = null; if (e.type === 'pointerup' && c) this.typeChar(c); return; }
+      if (e.type === 'pointerup' && k !== 'BS' && k !== 'SHIFT') this.press(k);
     };
-    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+  },
+  typeChar(c) {
+    this.insert(c);
+    if (this.shift) { this.shift = false; this.render(); }
   },
   press(k) {
     const f = this.field;
     if (!f || !document.contains(f)) { this.hide(); return; }
     if (k === 'HIDE') { f.blur(); this.hide(); return; }
-    if (k === '123' || k === 'ABC' || k === '#+=') { this.layer = k === '123' ? '123' : k === 'ABC' ? 'abc' : 'sym'; this.render(); return; }
+    if (k === 'NUM' || k === 'ABC' || k === 'SYM') { this.layer = k === 'NUM' ? '123' : k === 'ABC' ? 'abc' : 'sym'; this.render(); return; }
     if (k === 'ENTER') {
       if (f.tagName === 'TEXTAREA') { this.insert('\n'); return; }
       const ev = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true });
@@ -1586,8 +1617,11 @@ const Kbd = {
       return;
     }
     if (k === 'BS') { this.erase(); return; }
+    // Two spaces in a row: a full stop, as on the iPad.
+    if (k === 'SPACE') { const v = f.value, i = f.selectionStart; if (i > 1 && v[i - 1] === ' ' && /[\p{L}\p{N}]/u.test(v[i - 2]) && performance.now() - (this._spT || 0) < 700) { f.setSelectionRange(i - 1, i); this.insert('. '); this.shift = true; this.render(); this._spT = 0; return; } this._spT = performance.now(); }
     const ch = k === 'SPACE' ? ' ' : (this.shift || this.caps) ? k.toUpperCase() : k;
     this.insert(ch);
+    if (this.layer !== 'abc' && k === 'SPACE') { this.layer = 'abc'; this.render(); }
     if (this.shift && k !== 'SPACE') { this.shift = false; this.render(); }
     // After ". " the next letter starts with a capital, like the system keyboard.
     if (k === 'SPACE' && /[.!?]\s$/.test(f.value.slice(0, f.selectionStart))) { this.shift = true; this.render(); }
@@ -9338,7 +9372,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 112;
+const APP_VERSION = 113;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
