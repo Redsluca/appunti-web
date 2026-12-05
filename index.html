@@ -570,8 +570,29 @@ input, textarea, [contenteditable] { -webkit-user-select: text !important; user-
 .cv-view .btn.zl { font-size: 13px; font-variant-numeric: tabular-nums; min-width: 56px; }
 .cv-stage {
   position: relative; flex: 1; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none;
-  background-color: var(--sheet); background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 24px 24px;
+  background-color: var(--sheet);
 }
+.cv-grid { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.cv-grid .cv-g { fill: var(--line); }
+.cv-grid .cv-gl { stroke: var(--line); fill: none; }
+.cv-handle { fill: var(--sheet); stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.cv-selmenu { position: absolute; z-index: 5; display: flex; gap: 2px; padding: 4px; background: var(--sheet); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 6px 22px rgba(0,0,0,.16); }
+.cv-selmenu .btn { min-width: 40px; min-height: 40px; }
+.cv-layers { position: absolute; right: 12px; z-index: 6; width: 260px; max-height: calc(100% - 90px); display: flex; flex-direction: column; background: var(--sheet); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 8px; gap: 4px; }
+.cv-layers-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 2px 8px; }
+.cv-layer-list { overflow-y: auto; display: grid; gap: 2px; }
+.cv-layer-row { display: flex; align-items: center; gap: 2px; border-radius: 10px; padding: 2px; }
+.cv-layer-row.on { background: var(--accent-soft); }
+.cv-layer-row .btn { min-width: 36px; min-height: 36px; opacity: .75; }
+.cv-layer-row .btn.on { opacity: 1; color: var(--accent); }
+.cv-layer-name { flex: 1; min-width: 0; display: grid; text-align: left; background: none; border: 0; padding: 6px 4px; color: var(--ink); font: inherit; cursor: pointer; }
+.cv-layer-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 14px; }
+.cv-layer-name small { color: var(--muted); font-size: 11px; }
+.cv-layer-op, .cv-slider { display: grid; grid-template-columns: 74px 1fr 48px; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); padding: 4px 6px; }
+.cv-layer-op { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 10px; }
+.cv-sliders { min-width: 250px; }
+.cv-slider input, .cv-layer-op input { width: 100%; accent-color: var(--accent); }
+.fly-val { font-variant-numeric: tabular-nums; text-align: right; }
 .cv-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .cv-grip { position: absolute; top: 4px; right: 2px; width: 22px; height: 30px; display: grid; place-items: center; color: var(--muted); cursor: grab; touch-action: none; }
 .cv-grip svg { width: 16px; height: 16px; }
@@ -924,6 +945,15 @@ const ICON = {
   grip: '<circle cx="9" cy="6" r="1" fill="currentColor"/><circle cx="15" cy="6" r="1" fill="currentColor"/><circle cx="9" cy="12" r="1" fill="currentColor"/><circle cx="15" cy="12" r="1" fill="currentColor"/><circle cx="9" cy="18" r="1" fill="currentColor"/><circle cx="15" cy="18" r="1" fill="currentColor"/>',
   marker: '<path d="M6 20h12"/><path d="M8 16l2-6 6-6 4 4-6 6-6 2z"/>',
   eraser: '<path d="M8 20h12"/><path d="M4 15l9-9 6 6-7 7H8z"/>',
+  layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 16.5l9 5 9-5"/>',
+  fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><rect x="8.5" y="8.5" width="7" height="7" rx="1"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0112 5c6.4 0 10 7 10 7a17 17 0 01-3.2 4.1M6.6 6.6A17 17 0 002 12s3.6 7 10 7a9.7 9.7 0 005.4-1.6"/><path d="M9.9 9.9a3 3 0 004.2 4.2"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>',
+  unlock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 017.5-2"/>',
+  dup: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>',
+  palette: '<path d="M12 3a9 9 0 100 18c1.2 0 1.8-.8 1.8-1.7 0-1.3-1.1-1.6-1.1-2.8 0-1 .8-1.7 1.8-1.7H17a4 4 0 004-4c0-4.3-4-7.8-9-7.8z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
   lasso: '<ellipse cx="12" cy="9" rx="8" ry="5" stroke-dasharray="3 3"/><path d="M8 13c-1 3 0 6 3 7"/>',
   reload: '<path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 4v7h-7"/>',
   undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/>',
@@ -3488,6 +3518,7 @@ const LiveInk = {
     this.ensure();
     cancelAnimationFrame(this.raf); this.raf = 0;
     this.opt = opt; this.pts = []; this.queue = []; this.pred = []; this.bb = null;
+    this.cv.style.opacity = opt.opacity != null && opt.opacity < 1 ? String(opt.opacity) : '';
     this.cv.getContext('2d').clearRect(0, 0, this.cv.width, this.cv.height);
     this.add(e);
   },
@@ -5485,7 +5516,7 @@ function undoReading() {
   const a = Read.undo.pop();
   if (!a) { toast('Niente da annullare'); return; }
   if (a.kind === 'ink') a.ink.remove(a.s);
-  else if (a.kind === 'cv') { a.after = { s: Canvas.strokes.slice(), i: JSON.stringify(Canvas.items) }; Canvas.restore(a); }
+  else if (a.kind === 'cv') { a.after = Canvas.state(); Canvas.restore(a); }
   else if (a.kind === 'unsym') { a.rec = Store.get(a.id); Store.remove(a.id); a.ink.restore(a.list); }
   else if (a.kind === 'nb') { if (Notebook.els && Notebook.book?.id === a.book) Notebook.doUndo(); }
   else if (a.kind === 'note') { a.rec = Store.get(a.id); S.engine?.removeHighlight(a.id); Store.remove(a.id); }
@@ -5500,7 +5531,7 @@ function redoReading() {
   const a = Read.redo.pop();
   if (!a) { toast('Niente da ripetere'); return; }
   if (a.kind === 'ink') a.ink.restore([a.s]);
-  else if (a.kind === 'cv') Canvas.restore({ ...a, s: a.after.s, i: a.after.i });
+  else if (a.kind === 'cv') Canvas.restore({ ...a, ...a.after });
   else if (a.kind === 'unsym') { a.ink.removeMany(a.list); if (a.rec) Store.put(a.rec); }
   else if (a.kind === 'nb') { if (Notebook.els && Notebook.book?.id === a.book) Notebook.doRedo(); }
   else if (a.kind === 'note') { if (a.rec) Store.put(a.rec); }
@@ -5820,7 +5851,7 @@ function readerToolbar(opts = {}) {
       if (Read.tool === 'eraser') sw.innerHTML = icon(Read.eraseWhole ? 'eraseWhole' : 'erasePart');
       else {
         const c = toolColor(Read.tool) || Notebook.colorOf(Read.pen);
-        const px = Read.tool === 'pen' || Read.tool === 'pencil' || (opts.canvas && Read.tool === 'hl') ? (SIZES[Read.size] || 3.5) * 2.4 : 16;
+        const px = opts.canvas && ['pen', 'pencil', 'hl'].includes(Read.tool) ? CvBrush.dot(Read.tool) : Read.tool === 'pen' || Read.tool === 'pencil' ? (SIZES[Read.size] || 3.5) * 2.4 : 16;
         sw.append(el('span', { class: 'style-dot', style: { background: c, width: px + 'px', height: px + 'px' } }));
       }
       kids.push(el('span', { class: 'sep' }), sw);
@@ -5837,14 +5868,15 @@ function readerToolbar(opts = {}) {
         const names = { ink: 'Nero', blue: 'Blu', red: 'Rosso', green: 'Verde', orange: 'Arancione' };
         rows.push(el('div', { class: 'fly-row' }, ...Object.keys(PEN_COLORS).map((k) => el('button', { type: 'button', class: 'swatch' + (Read.pen === k ? ' on' : ''), title: names[k] || k, 'aria-label': names[k] || k, style: { background: Notebook.colorOf(k) }, onclick: () => { Read.pen = k; save(); sync(); openFly(); } }))),
           el('div', { class: 'fly-row' }, ...RecentColors.get().slice(0, 4).map((c) => el('button', { type: 'button', class: 'swatch' + (Read.pen === c ? ' on' : ''), 'aria-label': 'Colore ' + c, style: { background: c }, onclick: () => { Read.pen = c; save(); sync(); openFly(); } })),
-            el('button', { type: 'button', class: 'swatch all-colors', title: 'Tutti i colori', 'aria-label': 'Tutti i colori', style: { background: rainbow }, onclick: () => { fly.remove(); colorPicker(Notebook.colorOf(Read.pen), (c) => { Read.pen = c; save(); sync(); }, 'Colore della penna'); } })), sizeRow());
+            el('button', { type: 'button', class: 'swatch all-colors', title: 'Tutti i colori', 'aria-label': 'Tutti i colori', style: { background: rainbow }, onclick: () => { fly.remove(); colorPicker(Notebook.colorOf(Read.pen), (c) => { Read.pen = c; save(); sync(); }, 'Colore della penna'); } })), opts.canvas ? cvSliders(Read.tool, sync) : sizeRow());
       } else if (Read.tool === 'hl' || Read.tool === 'ul') {
         rows.push(el('div', { class: 'fly-row' }, ...hlColors().map(([k, c]) => el('button', { type: 'button', class: 'swatch' + (Read.color === k ? ' on' : ''), title: c.name, 'aria-label': c.name, style: { background: c.solid }, onclick: () => { Read.color = k; save(); sync(); openFly(); } }))));
-        if (opts.canvas && Read.tool === 'hl') rows.push(sizeRow());
+        if (opts.canvas && Read.tool === 'hl') rows.push(cvSliders('hl', sync));
       } else if (Read.tool === 'eraser') {
         const opt = (whole, name, label) => el('button', { type: 'button', class: 'btn' + (!!Read.eraseWhole === whole ? ' on' : ''), title: label, 'aria-label': label, 'aria-pressed': String(!!Read.eraseWhole === whole), onclick: () => { Read.eraseWhole = whole; save(); sync(); openFly(); } }, el('span', { html: icon(name) }), el('span', { class: 'fly-label', text: label }));
         const scr = el('button', { type: 'button', class: 'btn' + (Read.scribble !== false ? ' on' : ''), 'aria-pressed': String(Read.scribble !== false), onclick: () => { Read.scribble = Read.scribble === false; save(); sync(); openFly(); } }, el('span', { html: icon('scribble') }), el('span', { class: 'fly-label', text: 'Scarabocchio cancella' }));
         rows.push(el('div', { class: 'fly-col' }, opt(false, 'erasePart', 'Precisa'), opt(true, 'eraseWhole', 'Tratto intero'), el('hr', { class: 'fly-hr' }), scr));
+        if (opts.canvas) rows.push(cvSliders('eraser', sync));
       } else return;
       rows.push(el('div', { class: 'fly-row fly-foot' }, el('button', { type: 'button', class: 'btn flip', title: 'Sposta la barra sull\'altro lato', 'aria-label': 'Sposta la barra sull\'altro lato', html: icon(Read.side === 'left' ? 'next' : 'back') + `<span class="fly-label">${Read.side === 'left' ? 'Barra a destra' : 'Barra a sinistra'}</span>`,
         onclick: () => { Read.side = Read.side === 'left' ? 'right' : 'left'; save(); Read.barPos = null; try { localStorage.removeItem('appunti-barpos'); } catch {} document.querySelectorAll('.read-tools').forEach((b) => { b.classList.toggle('right', Read.side === 'right'); Object.assign(b.style, { left: '', top: '', right: '', transform: '' }); }); fly.remove(); sync(); } })));
@@ -6189,8 +6221,10 @@ Rispondi solo con un oggetto JSON con queste chiavi:
   window.addEventListener('pointerleave', reset, true);
 })();
 // ---------- Infinite canvas ("Tela") ----------
-// One per book. The Pencil draws, a finger pans, two fingers zoom (mouse: wheel
-// pans, Ctrl/⌘ + wheel zooms). "Collega nota" drops a card linked to a note: tap
+// One per book, made to feel like Concepts: the Pencil draws, a finger pans, two
+// fingers zoom and rotate (mouse: wheel pans, Ctrl/⌘ + wheel zooms). Layers, a grid
+// that follows the view, perfect shapes when the Pencil is held still at the end of a
+// stroke, and a selection that moves, scales, rotates, duplicates and recolours. "Collega nota" drops a card linked to a note: tap
 // it to open the note, hold it for more (go to the place in the book, remove).
 const Canvas = {
   book: null, root: null, rec: null, strokes: [], items: [], view: { x: 0, y: 0, z: 1 },
@@ -6207,17 +6241,25 @@ const Canvas = {
     this.items = JSON.parse(JSON.stringify(this.rec.items || []));
     this.links = JSON.parse(JSON.stringify(this.rec.links || []));
     this.strokes = [];
-    try { this.view = JSON.parse(localStorage.getItem('appunti-cv-' + book.id)) || { x: 0, y: 0, z: 1 }; } catch { this.view = { x: 0, y: 0, z: 1 }; }
+    this.layers = JSON.parse(JSON.stringify(this.rec.layers || [{ id: 'l0', name: 'Livello 1' }]));
+    this.layer = this.layers.some((l) => l.id === this.rec.layer) ? this.rec.layer : this.layers[this.layers.length - 1].id;
+    this.grid = this.rec.grid || 'dots';
+    this.sel = null; this.pathOf = new Map();
+    try { this.view = { x: 0, y: 0, z: 1, r: 0, ...JSON.parse(localStorage.getItem('appunti-cv-' + book.id)) }; } catch { this.view = { x: 0, y: 0, z: 1, r: 0 }; }
+    if (!this.rotateOn) this.view.r = 0;
     this.build();
     this.adoptPages();
     this.renderItems();
     this.strokes = await Store.loadStrokes(id, this.rec.chunks);
+    const ids = new Set(this.layers.map((l) => l.id));
+    for (const st of this.strokes) if (!ids.has(st.l)) st.l = this.layers[0].id;
     this.redraw();
   },
 
   close() {
     if (!this.root) return;
     if (this.recallMode) this.endRecall();
+    this.clearSel();
     this._closeSheet?.(); this._closeSheet = null;
     this.saveNow();
     for (const t of this.thumbs.values()) t.cv.width = t.cv.height = 0;
@@ -6243,13 +6285,19 @@ const Canvas = {
     svg.append(links, world, recall);
     const items = el('div', { class: 'cv-items' });
     // Ink sits above the cards, so you can write over them.
-    const stage = el('div', { class: 'cv-stage', 'aria-label': 'Tela infinita: scrivi con la Pencil, sposta e ingrandisci col dito' }, items, svg);
-    const zl = el('button', { class: 'btn zl', type: 'button', title: 'Zoom: tocca per tornare al 100%', onclick: () => this.setView({ ...this.view, z: 1 }) });
+    // The grid lives in its own SVG under everything; its pattern follows the view.
+    const grid = document.createElementNS(SVGNS, 'svg');
+    grid.setAttribute('class', 'cv-grid');
+    grid.innerHTML = '<defs><pattern id="cv-gp" patternUnits="userSpaceOnUse"></pattern></defs><rect width="100%" height="100%" fill="url(#cv-gp)"/>';
+    const stage = el('div', { class: 'cv-stage', 'aria-label': 'Tela infinita: scrivi con la Pencil, sposta, ingrandisci e ruota col dito' }, grid, items, svg);
+    const zl = el('button', { class: 'btn zl', type: 'button', title: 'Zoom: tocca per tornare al 100% e dritto', onclick: () => this.resetZoom() });
     const bar = el('header', { class: 'bar' },
       ibtn('back', 'Torna al libro', () => this.close()),
       el('div', { class: 'title', text: 'Tela – ' + this.book.title }),
       ibtn('link', 'Richiama simboli e note sulla tela', (e) => this.linkMenu(e.currentTarget)),
       ibtn('newpage', 'Nuovo foglio: una pagina a righe da scrivere, posata sulla tela', () => this.newSheet()),
+      ibtn('layers', 'Livelli', (e) => this.layersPanel(e.currentTarget)),
+      ibtn('grid', 'Sfondo, rotazione, esporta', (e) => this.canvasMenu(e.currentTarget)),
       zl,
       ibtn('recall', 'Richiamo: ridisegna la mappa a memoria, poi confronta', () => this.startRecall()),
       ibtn('tag', 'Evidenzia le note con un tag', (e) => {
@@ -6258,10 +6306,10 @@ const Canvas = {
         popMenu(e.currentTarget, [{ label: (this.tag ? '' : '✓ ') + 'Tutte le note', onClick: () => { this.tag = null; this.renderItems(); } }, 'sep',
           ...tags.map((t) => ({ label: (this.tag === t ? '✓ ' : '') + '#' + t, onClick: () => { this.tag = t; this.renderItems(); } }))]);
       }, { cls: 'cv-tagbtn' }),
-      ibtn('home', 'Torna all\'inizio della tela', () => this.setView({ x: 0, y: 0, z: 1 })));
+      ibtn('fit', 'Mostra tutto', () => this.fit()));
     this.root = el('div', { class: 'cv-view' }, bar, stage, readerToolbar({ canvas: true }));
     document.body.append(this.root);
-    this.els = { svg, world, links, recall, items, stage, zl };
+    this.els = { svg, world, links, recall, items, stage, zl, grid, pat: grid.querySelector('pattern') };
     noTouchDefault(stage);
     this.bind();
     this.applyView();
@@ -6269,24 +6317,140 @@ const Canvas = {
   },
 
   // ---- view ----
+  // Screen = translate(x, y) · rotate(r°) · scale(z) · world.
+  get rotateOn() { try { return localStorage.getItem('appunti-cvrot') !== 'off'; } catch { return true; } },
+  mat() { const { x, y, z, r = 0 } = this.view, a = r * Math.PI / 180, c = Math.cos(a) * z, s = Math.sin(a) * z; return [c, s, -s, c, x, y]; },
   applyView() {
-    const { x, y, z } = this.view;
-    this.els.world.setAttribute('transform', `translate(${x} ${y}) scale(${z})`);
-    this.els.links.setAttribute('transform', `translate(${x} ${y}) scale(${z})`);
-    this.els.recall.setAttribute('transform', `translate(${x} ${y}) scale(${z})`);
-    this.els.items.style.transform = `translate(${x}px, ${y}px) scale(${z})`;
-    this.els.zl.textContent = Math.round(z * 100) + '%';
+    const m = this.mat(), t = `matrix(${m.join(' ')})`;
+    for (const g of [this.els.world, this.els.links, this.els.recall]) g.setAttribute('transform', t);
+    this.els.items.style.transform = `matrix(${m.join(',')})`;
+    const r = Math.round(this.view.r || 0);
+    this.els.zl.textContent = Math.round(this.view.z * 100) + '%' + (r ? ` ${r}°` : '');
+    this.drawGrid();
+    if (this.sel) this.placeSelMenu();
     this.saveView();
   },
   saveView: debounce(function () { try { localStorage.setItem('appunti-cv-' + Canvas.book.id, JSON.stringify(Canvas.view)); } catch {} }, 400),
-  setView(v) { this.view = { x: v.x, y: v.y, z: Math.max(0.1, Math.min(8, v.z)) }; this.applyView(); },
-  zoomAt(z, cx, cy) {
-    const v = this.view;
-    z = Math.max(0.1, Math.min(8, z));
-    const wx = (cx - v.x) / v.z, wy = (cy - v.y) / v.z;
-    this.setView({ x: cx - wx * z, y: cy - wy * z, z });
+  setView(v) {
+    const r = (((v.r ?? this.view.r ?? 0) % 360) + 540) % 360 - 180;
+    this.view = { x: v.x, y: v.y, z: Math.max(0.1, Math.min(8, v.z)), r: Math.abs(r) < 0.01 ? 0 : r };
+    this.applyView();
   },
-  toWorld(cx, cy) { const r = this.els.stage.getBoundingClientRect(), v = this.view; return [(cx - r.left - v.x) / v.z, (cy - r.top - v.y) / v.z]; },
+  /** The view that puts world point (wx, wy) at stage point (sx, sy) with zoom z and rotation r. */
+  placeAt(wx, wy, sx, sy, z, r = 0) {
+    const a = r * Math.PI / 180, c = Math.cos(a) * z, s = Math.sin(a) * z;
+    return { x: sx - (c * wx - s * wy), y: sy - (s * wx + c * wy), z, r };
+  },
+  local2world(sx, sy) {
+    const { x, y, z, r = 0 } = this.view, a = r * Math.PI / 180, dx = sx - x, dy = sy - y;
+    return [(Math.cos(a) * dx + Math.sin(a) * dy) / z, (-Math.sin(a) * dx + Math.cos(a) * dy) / z];
+  },
+  world2local(wx, wy) { const m = this.mat(); return [m[0] * wx + m[2] * wy + m[4], m[1] * wx + m[3] * wy + m[5]]; },
+  /** A movement on screen (px) as a movement in the world. */
+  dWorld(dx, dy) { const { z, r = 0 } = this.view, a = r * Math.PI / 180; return [(Math.cos(a) * dx + Math.sin(a) * dy) / z, (-Math.sin(a) * dx + Math.cos(a) * dy) / z]; },
+  zoomAt(z, cx, cy) {
+    z = Math.max(0.1, Math.min(8, z));
+    const [wx, wy] = this.local2world(cx, cy);
+    this.setView(this.placeAt(wx, wy, cx, cy, z, this.view.r || 0));
+  },
+  toWorld(cx, cy) { const r = this.els.stage.getBoundingClientRect(); return this.local2world(cx - r.left, cy - r.top); },
+  stageSize() { const r = this.els.stage.getBoundingClientRect(); return [r.width, r.height]; },
+  /** Back to 100% and straight, around the middle of the screen. */
+  resetZoom() {
+    const [w, h] = this.stageSize(), [wx, wy] = this.local2world(w / 2, h / 2);
+    this.animateTo(this.placeAt(wx, wy, w / 2, h / 2, 1, 0));
+  },
+  animateTo(to) {
+    cancelAnimationFrame(this._anim);
+    const from = { ...this.view }, t0 = performance.now(), dur = 260;
+    let dr = (to.r || 0) - (from.r || 0); dr = ((dr % 360) + 540) % 360 - 180;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      this.setView({ x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, z: from.z * Math.pow(to.z / from.z, e), r: (from.r || 0) + dr * e });
+      if (k < 1) this._anim = requestAnimationFrame(step); else this.setView(to);
+    };
+    this._anim = requestAnimationFrame(step);
+  },
+  /** Everything that is shown, as a box in world units (null when the canvas is empty). */
+  contentBox(withItems = true) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const hidden = new Set(this.layers.filter((l) => l.hidden).map((l) => l.id));
+    for (const st of this.strokes) {
+      if (hidden.has(st.l)) continue;
+      const m = (st.w || 2) / 2;
+      for (let i = 0; i < st.p.length; i += 3) { x0 = Math.min(x0, st.p[i] - m); x1 = Math.max(x1, st.p[i] + m); y0 = Math.min(y0, st.p[i + 1] - m); y1 = Math.max(y1, st.p[i + 1] + m); }
+    }
+    if (withItems) for (const it of this.items) { const b = this.cardBox(it.id); if (b) { x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h); } }
+    return x0 < Infinity ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+  },
+  fit() {
+    const b = this.contentBox(), [w, h] = this.stageSize();
+    if (!b) { this.animateTo({ x: 0, y: 0, z: 1, r: 0 }); return; }
+    const pad = 48, z = Math.max(0.1, Math.min(2, (w - 2 * pad) / Math.max(b.w, 1), (h - 2 * pad) / Math.max(b.h, 1)));
+    this.animateTo(this.placeAt(b.x + b.w / 2, b.y + b.h / 2, w / 2, h / 2, z, 0));
+  },
+
+  // ---- grid: none, dots, lines, squares or isometric; it thins out as you zoom out ----
+  drawGrid() {
+    const { grid, pat } = this.els;
+    grid.style.display = this.grid === 'none' ? 'none' : '';
+    if (this.grid === 'none') return;
+    const z = this.view.z;
+    let s = 24;
+    while (s * z < 18) s *= 4;
+    while (s * z > 72) s /= 4;
+    pat.setAttribute('patternTransform', `matrix(${this.mat().join(' ')})`);
+    const key = `${this.grid}|${s}|${z.toFixed(4)}`;
+    if (this._gridKey === key) return;
+    this._gridKey = key;
+    const w = 1 / z, f = (v) => +v.toFixed(3);
+    let pw = s, ph = s, body = '';
+    if (this.grid === 'dots') body = `<circle cx="${f(s / 2)}" cy="${f(s / 2)}" r="${f(1.3 * w)}" class="cv-g"/>`;
+    else if (this.grid === 'lines') { pw = ph = s * 1.5; body = `<path d="M0 ${f(ph / 2)}H${f(pw)}" class="cv-gl" stroke-width="${f(w)}"/>`; }
+    else if (this.grid === 'squares') {
+      pw = ph = 4 * s;
+      let minor = '';
+      for (let k = 1; k < 4; k++) minor += `M${f((k + 0.5) * s)} 0V${f(ph)}M0 ${f((k + 0.5) * s)}H${f(pw)}`;
+      body = `<path d="${minor}" class="cv-gl" stroke-width="${f(0.8 * w)}" opacity=".55"/><path d="M${f(s / 2)} 0V${f(ph)}M0 ${f(s / 2)}H${f(pw)}" class="cv-gl" stroke-width="${f(1.1 * w)}"/>`;
+    } else if (this.grid === 'iso') {
+      pw = s * Math.sqrt(3); ph = s;
+      body = `<path d="M0 0L${f(pw)} ${f(ph)}M0 ${f(ph)}L${f(pw)} 0M0 0V${f(ph)}M${f(pw / 2)} 0V${f(ph)}M${f(pw)} 0V${f(ph)}" class="cv-gl" stroke-width="${f(0.9 * w)}"/>`;
+    }
+    pat.setAttribute('width', f(pw)); pat.setAttribute('height', f(ph));
+    pat.innerHTML = body;
+  },
+  canvasMenu(anchor) {
+    const g = (k, label) => ({ label: (this.grid === k ? '✓ ' : '') + label, onClick: () => { this.grid = k; this._gridKey = null; this.drawGrid(); this.markDirty(); } });
+    popMenu(anchor, [g('none', 'Sfondo vuoto'), g('dots', 'Puntini'), g('lines', 'Righe'), g('squares', 'Quadretti'), g('iso', 'Griglia isometrica'), 'sep',
+      { label: (this.rotateOn ? '✓ ' : '') + 'Ruota la tela con due dita', onClick: () => {
+        const on = !this.rotateOn;
+        try { localStorage.setItem('appunti-cvrot', on ? 'on' : 'off'); } catch {}
+        if (!on && this.view.r) this.resetZoom();
+        toast(on ? 'Rotazione attiva: gira due dita per ruotare la tela' : 'Rotazione disattivata');
+      } },
+      { label: 'Esporta come immagine (PNG)', onClick: () => this.exportPNG() }]);
+  },
+  async exportPNG() {
+    const b = this.contentBox(false);
+    if (!b) { toast('Sulla tela non c\'è ancora niente da esportare'); return; }
+    const pad = 24, k = Math.min(3, 4096 / (Math.max(b.w, b.h) + 2 * pad));
+    const cv = el('canvas', { width: String(Math.ceil((b.w + 2 * pad) * k)), height: String(Math.ceil((b.h + 2 * pad) * k)) });
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = getComputedStyle(this.els.stage).backgroundColor || '#fff';
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.setTransform(k, 0, 0, k, (pad - b.x) * k, (pad - b.y) * k);
+    for (const ly of this.layers) {
+      if (ly.hidden) continue;
+      for (const st of this.strokes) {
+        if (st.l !== ly.id) continue;
+        ctx.save(); ctx.globalAlpha = (ly.op ?? 1) * (st.o ?? 1);
+        Notebook.drawStroke(ctx, st);
+        ctx.restore();
+      }
+    }
+    const blob = await new Promise((res) => cv.toBlob(res, 'image/png'));
+    if (blob) saveOut(`${safeName(this.book.title)} - tela.png`, blob, 'image/png', 'Tela esportata come immagine');
+  },
 
   // ---- strokes ----
   pathFor(s) {
@@ -6294,13 +6458,39 @@ const Canvas = {
     this.setPath(path, s);
     return path;
   },
-  setPath(path, s) { paintStroke(path, s); },
-  redraw() { if (this.els) this.els.world.replaceChildren(...this.strokes.map((s) => this.pathFor(s))); },
-  snapshot() { Read.undo.push({ kind: 'cv', book: this.book.id, s: this.strokes.slice(), i: JSON.stringify(this.items), l: JSON.stringify(this.links || []) }); },
+  setPath(path, s) {
+    paintStroke(path, s);
+    if (s.o != null && s.o < 1) path.setAttribute('opacity', String(+((s.t === 'hl' ? 0.35 : 1) * s.o).toFixed(3)));
+    else if (s.t !== 'hl') path.removeAttribute('opacity');
+  },
+  /** One <g> per layer, bottom to top. */
+  redraw() {
+    if (!this.els) return;
+    this.pathOf = new Map();
+    this.layerG = new Map();
+    const groups = this.layers.map((ly) => {
+      const g = document.createElementNS(SVGNS, 'g');
+      g.setAttribute('class', 'cv-layer');
+      if (ly.hidden) g.style.display = 'none';
+      if (ly.op != null && ly.op < 1) g.setAttribute('opacity', String(ly.op));
+      this.layerG.set(ly.id, g);
+      return g;
+    });
+    for (const st of this.strokes) { const path = this.pathFor(st); this.pathOf.set(st, path); (this.layerG.get(st.l) || groups[0]).append(path); }
+    this.els.world.replaceChildren(...groups);
+    if (this.sel) this.drawSel();
+  },
+  layerById(id) { return this.layers.find((l) => l.id === id); },
+  /** Strokes on hidden or locked layers can't be erased, scribbled away or selected. */
+  editableTest() { const ok = new Set(this.layers.filter((l) => !l.hidden && !l.locked).map((l) => l.id)); return (st) => ok.has(st.l); },
+  state() { return { s: this.strokes.slice(), i: JSON.stringify(this.items), l: JSON.stringify(this.links || []), ly: JSON.stringify(this.layers) }; },
+  snapshot() { Read.undo.push({ kind: 'cv', book: this.book.id, ...this.state() }); },
   restore(a) {
     if (!this.root || this.book?.id !== a.book) return;
+    this.clearSel();
     this.strokes = a.s; this.items = JSON.parse(a.i); if (a.l) this.links = JSON.parse(a.l);
-    this.redraw(); this.renderItems(); this.markDirty();
+    if (a.ly) { this.layers = JSON.parse(a.ly); if (!this.layerById(this.layer)) this.layer = this.layers[this.layers.length - 1].id; }
+    this.redraw(); this.renderItems(); this.markDirty(); this.refreshLayers?.();
   },
   markDirty() { this.dirty = true; this.save(); },
   save: debounce(function () { if (Read.penDown) { Canvas.save(); return; } Canvas.saveNow(); }, 800),
@@ -6310,6 +6500,9 @@ const Canvas = {
     this.rec.chunks = Store.saveStrokes(this.rec.id, this.strokes, this.rec.chunks);
     this.rec.items = JSON.parse(JSON.stringify(this.items));
     this.rec.links = JSON.parse(JSON.stringify(this.links || []));
+    this.rec.layers = JSON.parse(JSON.stringify(this.layers));
+    this.rec.layer = this.layer;
+    this.rec.grid = this.grid;
     Store.put(this.rec, { silent: true });
   },
 
@@ -6318,6 +6511,41 @@ const Canvas = {
     const touches = new Map();
     let mode = null, pan = null, pinch = null, cur = null, curPath = null, penActive = false, erasedAny = false;
     let onCard = null, cardTimer = null, startPt = null, fromCard = null;
+    // Perfect shapes: hold the Pencil still at the end of a stroke and it snaps into a
+    // line, circle, ellipse, rectangle, triangle or polyline; keep moving to resize or turn it.
+    let shape = null, shapeT = null, hold = null;
+    const armShape = () => { clearTimeout(shapeT); shapeT = setTimeout(snapShape, 520); };
+    const snapShape = () => {
+      if (mode !== 'draw' || !cur || shape || this.recallMode || !startPt?.far) return;
+      const fit = fitShape(cur.p, 1 / this.view.z, this.view.r || 0);
+      if (!fit) return;
+      const prs = []; for (let i = 2; i < cur.p.length; i += 3) prs.push(cur.p[i]); prs.sort((a, b) => a - b);
+      shape = { ...fit, pr: prs[prs.length >> 1] ?? 0.5, pen: hold.w, anchor: fit.type === 'line' ? fit.pts[0] : fit.c };
+      cur.p = shapePoints(fit.pts, fit.closed, shape.pr, 2 / this.view.z);
+      LiveInk.end();
+      this.setPath(curPath, cur); curPath.style.visibility = '';
+      navigator.vibrate?.(10);
+    };
+    const followShape = (x, y) => {
+      const A = shape.anchor, v0 = [shape.pen[0] - A[0], shape.pen[1] - A[1]], v1 = [x - A[0], y - A[1]];
+      const l0 = Math.hypot(...v0);
+      if (l0 < 1e-6) return;
+      let k = Math.max(0.1, Math.min(10, Math.hypot(...v1) / l0)), ang = Math.atan2(v1[1], v1[0]) - Math.atan2(v0[1], v0[0]);
+      let pts;
+      if (shape.type === 'line') {
+        // The end follows the Pencil; it snaps to level or upright on screen.
+        let e = [x, y];
+        const r = this.view.r || 0, dx = x - A[0], dy = y - A[1], len = Math.hypot(dx, dy);
+        const sa = Math.atan2(dy, dx) * 180 / Math.PI + r, near = Math.round(sa / 45) * 45;
+        if (Math.abs(sa - near) < 4) { const t = (near - r) * Math.PI / 180; e = [A[0] + Math.cos(t) * len, A[1] + Math.sin(t) * len]; }
+        pts = [A, e];
+      } else {
+        const c = Math.cos(ang) * k, s = Math.sin(ang) * k;
+        pts = shape.pts.map(([px, py]) => [A[0] + c * (px - A[0]) - s * (py - A[1]), A[1] + s * (px - A[0]) + c * (py - A[1])]);
+      }
+      cur.p = shapePoints(pts, shape.closed, shape.pr, 2 / this.view.z);
+      this.setPath(curPath, cur);
+    };
 
     stage.addEventListener('wheel', (e) => {
       e.preventDefault();
@@ -6327,6 +6555,7 @@ const Canvas = {
     }, { passive: false });
 
     stage.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.cv-selmenu')) return; // the selection's buttons
       if (e.target.closest('.cv-grip') && e.pointerType !== 'touch') return; // the handle moves the card
       if (e.target.closest('.cv-resize')) return; // the corner resizes the card
       if (e.pointerType === 'touch') {
@@ -6335,9 +6564,12 @@ const Canvas = {
         try { stage.setPointerCapture(e.pointerId); } catch {}
         if (touches.size === 2) {
           const [a, b] = [...touches.values()], r = stage.getBoundingClientRect();
+          const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
+          cancelAnimationFrame(this._anim);
           mode = 'pinch';
-          pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: this.view.z, v: { ...this.view }, mx: (a.x + b.x) / 2 - r.left, my: (a.y + b.y) / 2 - r.top };
+          pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, a: Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI, z: this.view.z, r: this.view.r || 0, w: this.local2world(mx, my), rot: false };
         } else if (touches.size === 1) {
+          cancelAnimationFrame(this._anim);
           mode = 'pan'; pan = { x: e.clientX, y: e.clientY, vx: this.view.x, vy: this.view.y, moved: false, card: e.target.closest('.cv-card') };
           // A finger held still on a card for a moment picks it up: then it follows the finger.
           clearTimeout(this._liftT);
@@ -6354,6 +6586,7 @@ const Canvas = {
         if (mode === 'pan' || mode === 'pinch') { mode = null; touches.clear(); }
       }
       const [x, y] = this.toWorld(e.clientX, e.clientY);
+      shape = null; clearTimeout(shapeT);
       // On a card: a tap opens it, a hold opens its menu, a stroke writes over it.
       onCard = e.target.closest('.cv-card')?.dataset.id || null;
       fromCard = onCard;
@@ -6373,7 +6606,11 @@ const Canvas = {
         if (Read.tool === 'lasso') return;
       }
       if (Read.tool === 'lasso') {
-        if (this.sel && inBox(x, y, this.sel.box, 12 / this.view.z)) { mode = 'move'; this.sel.start = [x, y]; this.sel.before = { s: this.strokes.slice(), i: JSON.stringify(this.items) }; return; }
+        if (this.sel) {
+          // The round handles scale and turn the selection; inside the box moves it.
+          const op = this.selHandleAt(x, y) || (inBox(x, y, this.sel.box, 12 / this.view.z) ? 'move' : null);
+          if (op) { mode = 'xform'; this.sel.op = op; this.sel.start = [x, y]; this.sel.before = this.state(); return; }
+        }
         this.clearSel();
         mode = 'lasso'; this.lassoPts = [[x, y]];
         this.lassoPath = document.createElementNS(SVGNS, 'path'); this.lassoPath.setAttribute('class', 'cv-lasso');
@@ -6382,13 +6619,17 @@ const Canvas = {
       }
       this.clearSel();
       if (Read.tool === 'eraser') { this._lastE = null; mode = 'erase'; erasedAny = false; this.snapshot(); this.eraseAt(x, y) && (erasedAny = true); return; }
-      const hl = Read.tool === 'hl';
-      const sw = (SIZES[Read.size] || 3.5) * (hl ? 4 : 1.1) / this.view.z;
-      cur = { t: hl ? 'hl' : 'pen', c: hl ? Read.color : Read.pen, w: +sw.toFixed(2), p: [Math.round(x * 10) / 10, Math.round(y * 10) / 10, pressure(e)] }; if (!hl && Read.tool === 'pencil') cur.m = 'pc';
+      const hl = Read.tool === 'hl', kind = hl ? 'hl' : Read.tool === 'pencil' ? 'pencil' : 'pen';
+      const br = CvBrush.get(kind);
+      const sw = br.w / this.view.z;
+      cur = { t: hl ? 'hl' : 'pen', c: hl ? Read.color : Read.pen, w: +sw.toFixed(2), p: [Math.round(x * 10) / 10, Math.round(y * 10) / 10, pressure(e)] }; if (kind === 'pencil') cur.m = 'pc';
+      if (br.o < 1) cur.o = br.o;
+      if (!this.recallMode) cur.l = this.layer;
       curPath = this.pathFor(cur);
       curPath.style.visibility = 'hidden';
-      (this.recallMode ? this.els.recall : this.els.world).append(curPath);
-      LiveInk.begin(e, { color: hl ? (COLORS[cur.c]?.solid || '#ffd633') : Notebook.colorOf(cur.c), width: cur.w * this.view.z, hl, pencil: cur.m === 'pc' && cur.c, grainPx: PENCIL_GRAIN * this.view.z });
+      (this.recallMode ? this.els.recall : this.layerG?.get(this.layer) || this.els.world).append(curPath);
+      LiveInk.begin(e, { color: hl ? (COLORS[cur.c]?.solid || '#ffd633') : Notebook.colorOf(cur.c), width: cur.w * this.view.z, hl, pencil: cur.m === 'pc' && cur.c, grainPx: PENCIL_GRAIN * this.view.z, opacity: (br.o ?? 1) * (this.recallMode ? 1 : this.layerById(this.layer)?.op ?? 1) });
+      hold = { x: e.clientX, y: e.clientY, w: [x, y] }; armShape();
       mode = 'draw';
     });
 
@@ -6400,11 +6641,18 @@ const Canvas = {
           const [a, b] = [...touches.values()], r = stage.getBoundingClientRect();
           const z = Math.max(0.1, Math.min(8, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d));
           const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
-          const wx = (pinch.mx - pinch.v.x) / pinch.v.z, wy = (pinch.my - pinch.v.y) / pinch.v.z;
-          this.setView({ x: mx - wx * z, y: my - wy * z, z });
+          let rot = pinch.r;
+          if (this.rotateOn) {
+            // Turning only starts after a clear twist, so zooming doesn't tilt the canvas;
+            // it settles at straight angles.
+            const da = ((Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI - pinch.a) % 360 + 540) % 360 - 180;
+            if (!pinch.rot && Math.abs(da) > 12) { pinch.rot = true; pinch.off = Math.sign(da) * 12; }
+            if (pinch.rot) { rot = pinch.r + da - pinch.off; const near = Math.round(rot / 90) * 90; if (Math.abs(rot - near) < 5) rot = near; }
+          }
+          this.setView(this.placeAt(pinch.w[0], pinch.w[1], mx, my, z, rot));
         } else if (mode === 'cardDrag' && pan.it) {
-          const dx = (e.clientX - pan.x) / this.view.z, dy = (e.clientY - pan.y) / this.view.z;
-          if (!pan.dragged && Math.hypot(dx, dy) * this.view.z > 6) { pan.dragged = true; this.snapshot(); clearTimeout(this._menuT); }
+          const [dx, dy] = this.dWorld(e.clientX - pan.x, e.clientY - pan.y);
+          if (!pan.dragged && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 6) { pan.dragged = true; this.snapshot(); clearTimeout(this._menuT); }
           if (pan.dragged) { pan.it.x = Math.round(pan.ix + dx); pan.it.y = Math.round(pan.iy + dy); pan.card.style.left = pan.it.x + 'px'; pan.card.style.top = pan.it.y + 'px'; this.drawLinks(); }
         } else if (mode === 'pan') {
           const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
@@ -6415,6 +6663,7 @@ const Canvas = {
       }
       if (startPt && !startPt.far && Math.hypot(e.clientX - startPt.x, e.clientY - startPt.y) > 6) { startPt.far = true; clearTimeout(cardTimer); }
       if (mode === 'draw') {
+        if (shape) { const [x, y] = this.toWorld(e.clientX, e.clientY); followShape(x, y); return; }
         for (const ev of coalesced(e)) {
           const [x, y] = this.toWorld(ev.clientX, ev.clientY);
           const p = cur.p;
@@ -6422,13 +6671,14 @@ const Canvas = {
           p.push(Math.round(x * 10) / 10, Math.round(y * 10) / 10, pressure(ev));
         }
         LiveInk.add(e);
+        if (Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 5) { hold = { x: e.clientX, y: e.clientY, w: this.toWorld(e.clientX, e.clientY) }; armShape(); }
       } else if (mode === 'lasso') {
         const [x, y] = this.toWorld(e.clientX, e.clientY);
         this.lassoPts.push([x, y]);
         this.lassoPath.setAttribute('d', 'M' + this.lassoPts.map((q) => q.join(' ')).join('L') + 'Z');
-      } else if (mode === 'move') {
+      } else if (mode === 'xform') {
         const [x, y] = this.toWorld(e.clientX, e.clientY);
-        this.moveSel(x - this.sel.start[0], y - this.sel.start[1], false);
+        this.previewSel(this.selMatrix(x, y));
       } else if (mode === 'rerase') {
         const [x, y] = this.toWorld(e.clientX, e.clientY);
         this.recallErase(x, y);
@@ -6450,7 +6700,8 @@ const Canvas = {
       }
       if (e.pointerType === 'pen') setTimeout(() => { penActive = false; }, 300);
       const m = mode; mode = null;
-      clearTimeout(cardTimer);
+      clearTimeout(cardTimer); clearTimeout(shapeT);
+      const snapped = !!shape; shape = null;
       if (m === 'draw' && cur) {
         LiveInk.end();
         this.setPath(curPath, cur); curPath.style.visibility = '';
@@ -6469,19 +6720,23 @@ const Canvas = {
         // A Pencil tap on an arrow's label changes it.
         if (!startPt.far && !this.recallMode) { const hit = this.linkAt(e.clientX, e.clientY); if (hit) { curPath.remove(); cur = null; this.labelMenu(hit, e.clientX, e.clientY); return; } }
         if (this.recallMode) { this.recallStrokes.push(cur); cur = null; curPath = null; return; }
+        const ly = this.layerById(cur.l);
+        if (ly?.hidden || ly?.locked) { curPath.remove(); cur = null; curPath = null; toast(ly.hidden ? 'Il livello attivo è nascosto: mostralo o scegline un altro' : 'Il livello attivo è bloccato: sbloccalo o scegline un altro'); return; }
         // Scratch over strokes to erase them, like on the page.
-        if (cur.t === 'pen' && Read.scribble !== false && this.scribbleWorld(cur.p, cur.w, cur)) { curPath.remove(); cur = null; curPath = null; return; }
+        if (!snapped && cur.t === 'pen' && Read.scribble !== false && this.scribbleWorld(cur.p, cur.w, cur)) { curPath.remove(); cur = null; curPath = null; return; }
         this.snapshot();
-        this.strokes.push(cur); cur = null; curPath = null;
-        this.markDirty();
+        this.strokes.push(cur); this.pathOf.set(cur, curPath); cur = null; curPath = null;
+        this.markDirty(); this.refreshLayers?.();
       } else if (m === 'lasso') {
         this.lassoPath?.remove(); this.finishLasso(this.lassoPts); this.lassoPts = null;
-      } else if (m === 'move') {
+      } else if (m === 'xform' && this.sel) {
         const [x, y] = this.toWorld(e.clientX, e.clientY);
-        Read.undo.push({ kind: 'cv', book: this.book.id, s: this.sel.before.s, i: this.sel.before.i, l: JSON.stringify(this.links) });
-        this.moveSel(x - this.sel.start[0], y - this.sel.start[1], true);
+        const M = this.selMatrix(x, y);
+        if (Math.abs(M[0] - 1) + Math.abs(M[1]) + Math.abs(M[2]) + Math.abs(M[3] - 1) < 1e-4 && Math.hypot(M[4], M[5]) * this.view.z < 2) { this.previewSel(null); return; }
+        Read.undo.push({ kind: 'cv', book: this.book.id, ...this.sel.before });
+        this.commitSel(M);
       } else if (m === 'erase') {
-        if (erasedAny) this.markDirty(); else Read.undo.pop();
+        if (erasedAny) { this.markDirty(); this.refreshLayers?.(); } else Read.undo.pop();
       }
     };
     stage.addEventListener('pointerup', end);
@@ -6526,7 +6781,8 @@ const Canvas = {
   /** A zig-zag (world units) over strokes erases them; false when it isn't one or hits nothing. */
   scribbleWorld(p, w, self, minTurns = 6) {
     const z = this.view.z;
-    const victims = scribbleVictims({ unitsPerPx: () => 1 / z, all: () => this.strokes }, p, w, minTurns, self);
+    const ok = this.editableTest();
+    const victims = scribbleVictims({ unitsPerPx: () => 1 / z, all: () => this.strokes.filter(ok) }, p, w, minTurns, self);
     if (!victims?.length) return false;
     this.snapshot();
     const gone = new Set(victims);
@@ -6541,10 +6797,10 @@ const Canvas = {
     return this.scribbleWorld(p, 0, null, 0);
   },
   eraseAt(x, y) {
-    const r = 10 / this.view.z;
-    const res = eraseStrokes(this.strokes, x, y, r, this._lastE);
+    const r = CvBrush.get('eraser').w / 2 / this.view.z, ok = this.editableTest();
+    const res = eraseStrokes(this.strokes.filter(ok), x, y, r, this._lastE);
     this._lastE = [x, y];
-    if (res) { this.strokes = res.strokes; this.redraw(); }
+    if (res) { this.strokes = this.strokes.filter((s) => !ok(s)).concat(res.strokes); this.redraw(); }
     const nl = (this.links || []).length;
     this.links = (this.links || []).filter((l) => { const g = this.linkGeom(l); return !g || segDistPt(x, y, g.x1, g.y1, g.x2, g.y2) > r + 4 / this.view.z; });
     if (this.links.length !== nl) this.drawLinks();
@@ -6580,39 +6836,208 @@ const Canvas = {
     this.items.push({ id: 'c' + uid().slice(0, 8), noteId: n.id, x: Math.round(x), y: Math.round(y) });
     this.renderItems(); this.markDirty();
   },
-  // ---- lasso: select strokes and cards, then drag them ----
+  // ---- lasso: select strokes and cards, then move, scale, turn, duplicate, recolour ----
   finishLasso(pts) {
     if (!pts || pts.length < 3) return;
-    const strokes = this.strokes.filter((s) => { let k = 0, n = 0; for (let i = 0; i < s.p.length; i += 3) { n++; if (inPoly(s.p[i], s.p[i + 1], pts)) k++; } return n && k / n >= 0.6; });
+    const ok = this.editableTest();
+    const strokes = this.strokes.filter((s) => { if (!ok(s)) return false; let k = 0, n = 0; for (let i = 0; i < s.p.length; i += 3) { n++; if (inPoly(s.p[i], s.p[i + 1], pts)) k++; } return n && k / n >= 0.6; });
     const items = this.items.filter((it) => { const c = this.els.items.querySelector(`[data-id="${it.id}"]`); return inPoly(it.x + (c?.offsetWidth || 200) / 2, it.y + (c?.offsetHeight || 60) / 2, pts); });
-    if (!strokes.length && !items.length) return;
+    this.selectSet(strokes, items.map((i) => i.id));
+  },
+  selectSet(strokes, ids) {
+    this.clearSel();
+    if (!strokes.length && !ids.length) return;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const s of strokes) for (let i = 0; i < s.p.length; i += 3) { x0 = Math.min(x0, s.p[i]); x1 = Math.max(x1, s.p[i]); y0 = Math.min(y0, s.p[i + 1]); y1 = Math.max(y1, s.p[i + 1]); }
-    for (const it of items) { const c = this.els.items.querySelector(`[data-id="${it.id}"]`); x0 = Math.min(x0, it.x); y0 = Math.min(y0, it.y); x1 = Math.max(x1, it.x + (c?.offsetWidth || 200)); y1 = Math.max(y1, it.y + (c?.offsetHeight || 60)); }
-    this.sel = { strokes: new Set(strokes), items: new Set(items.map((i) => i.id)), box: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } };
+    for (const id of ids) { const b = this.cardBox(id); if (b) { x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h); } }
+    if (x0 === Infinity) return;
+    this.sel = { strokes: new Set(strokes), items: new Set(ids), box: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } };
     this.drawSel();
   },
-  drawSel(dx = 0, dy = 0) {
-    this.els.svg.querySelector('.cv-selbox')?.remove();
-    if (!this.sel) return;
+  selHandles() {
     const b = this.sel.box, pad = 8 / this.view.z;
-    const r = document.createElementNS(SVGNS, 'rect');
-    r.setAttribute('class', 'cv-selbox');
-    r.setAttribute('x', b.x - pad + dx); r.setAttribute('y', b.y - pad + dy); r.setAttribute('width', b.w + 2 * pad); r.setAttribute('height', b.h + 2 * pad);
-    this.els.world.append(r);
+    return { rot: [b.x + b.w / 2, b.y - pad - 30 / this.view.z], scale: [b.x + b.w + pad, b.y + b.h + pad], c: [b.x + b.w / 2, b.y + b.h / 2], tl: [b.x - pad, b.y - pad] };
   },
-  moveSel(dx, dy, commit) {
-    const paths = this.els.world.querySelectorAll('path:not(.cv-lasso)');
-    this.strokes.forEach((s, i) => { if (this.sel.strokes.has(s) && paths[i]) paths[i].setAttribute('transform', commit ? '' : `translate(${dx} ${dy})`); });
-    for (const it of this.items) if (this.sel.items.has(it.id)) { const c = this.els.items.querySelector(`[data-id="${it.id}"]`); if (c) { c.style.left = it.x + dx + 'px'; c.style.top = it.y + dy + 'px'; } }
-    this.drawSel(dx, dy);
-    if (!commit) { this.drawLinks({ ids: this.sel.items, dx, dy }); return; }
-    this.strokes = this.strokes.map((s) => this.sel.strokes.has(s) ? { ...s, p: s.p.map((v, i) => (i % 3 === 0 ? Math.round((v + dx) * 10) / 10 : i % 3 === 1 ? Math.round((v + dy) * 10) / 10 : v)) } : s);
-    this.items = this.items.map((it) => { if (!this.sel.items.has(it.id)) return it; const { inbox, ...rest } = it; return { ...rest, x: Math.round(it.x + dx), y: Math.round(it.y + dy) }; });
+  selHandleAt(x, y) {
+    const H = this.selHandles(), r = 22 / this.view.z;
+    if (Math.hypot(x - H.rot[0], y - H.rot[1]) < r) return 'rot';
+    if (Math.hypot(x - H.scale[0], y - H.scale[1]) < r) return 'scale';
+    return null;
+  },
+  /** The change from where the Pencil started to (x, y), as an SVG matrix [a b c d e f]. */
+  selMatrix(x, y) {
+    const S = this.sel, [x0, y0] = S.start, H = this.selHandles();
+    if (S.op === 'move') return [1, 0, 0, 1, x - x0, y - y0];
+    if (S.op === 'scale') {
+      const [ax, ay] = H.tl, k = Math.max(0.05, Math.hypot(x - ax, y - ay) / (Math.hypot(x0 - ax, y0 - ay) || 1));
+      return [k, 0, 0, k, ax * (1 - k), ay * (1 - k)];
+    }
+    const [cx, cy] = H.c;
+    let deg = (Math.atan2(y - cy, x - cx) - Math.atan2(y0 - cy, x0 - cx)) * 180 / Math.PI;
+    const near = Math.round(deg / 45) * 45;
+    if (Math.abs(deg - near) < 4) deg = near;
+    const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    return [c, s, -s, c, cx - c * cx + s * cy, cy - s * cx - c * cy];
+  },
+  previewSel(M) {
+    const t = M ? `matrix(${M.join(' ')})` : '';
+    for (const s of this.sel.strokes) { const p = this.pathOf.get(s); if (p) { if (t) p.setAttribute('transform', t); else p.removeAttribute('transform'); } }
+    for (const it of this.items) if (this.sel.items.has(it.id)) {
+      const c = this.els.items.querySelector(`[data-id="${it.id}"]`);
+      const [x, y] = M ? mapPt(M, it.x, it.y) : [it.x, it.y];
+      if (c) { c.style.left = x + 'px'; c.style.top = y + 'px'; }
+    }
+    this.drawSel(M);
+    this.drawLinks(M ? { ids: this.sel.items, M } : undefined);
+  },
+  commitSel(M) {
+    const k = Math.sqrt(Math.abs(M[0] * M[3] - M[1] * M[2])), out = [];
+    this.strokes = this.strokes.map((s) => {
+      if (!this.sel.strokes.has(s)) return s;
+      const p = s.p.slice();
+      for (let i = 0; i < p.length; i += 3) { const [x, y] = mapPt(M, p[i], p[i + 1]); p[i] = Math.round(x * 10) / 10; p[i + 1] = Math.round(y * 10) / 10; }
+      const ns = { ...s, p, w: +(s.w * k).toFixed(2) };
+      out.push(ns);
+      return ns;
+    });
+    this.items = this.items.map((it) => { if (!this.sel.items.has(it.id)) return it; const { inbox, ...rest } = it; const [x, y] = mapPt(M, it.x, it.y); return { ...rest, x: Math.round(x), y: Math.round(y) }; });
+    const ids = [...this.sel.items];
     this.sel = null;
     this.redraw(); this.renderItems(); this.markDirty();
+    this.selectSet(out, ids);
   },
-  clearSel() { if (!this.sel) return; this.sel = null; this.els?.svg.querySelector('.cv-selbox')?.remove(); },
+  drawSel(M) {
+    this.els.world.querySelector('.cv-selg')?.remove();
+    if (!this.sel) return;
+    const b = this.sel.box, z = this.view.z, pad = 8 / z, H = this.selHandles();
+    const g = document.createElementNS(SVGNS, 'g');
+    g.setAttribute('class', 'cv-selg');
+    if (M) g.setAttribute('transform', `matrix(${M.join(' ')})`);
+    g.innerHTML = `<rect class="cv-selbox" x="${b.x - pad}" y="${b.y - pad}" width="${b.w + 2 * pad}" height="${b.h + 2 * pad}"/>`
+      + `<line class="cv-selbox" x1="${H.rot[0]}" y1="${b.y - pad}" x2="${H.rot[0]}" y2="${H.rot[1]}"/>`
+      + `<circle class="cv-handle" cx="${H.rot[0]}" cy="${H.rot[1]}" r="${7 / z}"/><circle class="cv-handle" cx="${H.scale[0]}" cy="${H.scale[1]}" r="${7 / z}"/>`;
+    this.els.world.append(g);
+    this.placeSelMenu(M);
+  },
+  placeSelMenu(M) {
+    if (!this.sel) return;
+    if (!this.selMenu) {
+      this.selMenu = el('div', { class: 'cv-selmenu', role: 'toolbar', 'aria-label': 'Selezione' },
+        ibtn('dup', 'Duplica', () => this.dupSel()),
+        ibtn('palette', 'Cambia colore', () => this.colorSel()),
+        this.layers.length > 1 ? ibtn('layers', 'Sposta su un altro livello', (e) => this.layerSel(e.currentTarget)) : null,
+        ibtn('trash', 'Elimina', () => this.deleteSel()));
+      this.els.stage.append(this.selMenu);
+    }
+    const b = this.sel.box, pad = 8 / this.view.z;
+    const pts = [[b.x - pad, b.y - pad], [b.x + b.w + pad, b.y - pad], [b.x - pad, b.y + b.h + pad], [b.x + b.w + pad, b.y + b.h + pad]]
+      .map(([x, y]) => (M ? mapPt(M, x, y) : [x, y])).map(([x, y]) => this.world2local(x, y));
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), [w, h] = this.stageSize();
+    const mw = this.selMenu.offsetWidth || 180, mh = this.selMenu.offsetHeight || 44;
+    let top = Math.min(...ys) - 44 - mh;
+    if (top < 8) top = Math.max(...ys) + 24;
+    const left = Math.max(8, Math.min(w - mw - 8, (Math.min(...xs) + Math.max(...xs)) / 2 - mw / 2));
+    Object.assign(this.selMenu.style, { left: left + 'px', top: Math.max(8, Math.min(h - mh - 8, top)) + 'px' });
+  },
+  clearSel() {
+    this.selMenu?.remove(); this.selMenu = null;
+    if (!this.sel) return;
+    this.sel = null; this.els?.world.querySelector('.cv-selg')?.remove();
+  },
+  dupSel() {
+    if (!this.sel) return;
+    this.snapshot();
+    const d = 24 / this.view.z;
+    const strokes = [...this.sel.strokes].map((s) => ({ ...s, p: s.p.map((v, i) => (i % 3 === 2 ? v : Math.round((v + d) * 10) / 10)) }));
+    const ids = [];
+    for (const it of this.items.filter((i) => this.sel.items.has(i.id) && i.kind !== 'sheet')) { const id = 'c' + uid().slice(0, 8); ids.push(id); this.items.push({ ...it, id, x: it.x + Math.round(d), y: it.y + Math.round(d) }); }
+    this.strokes.push(...strokes);
+    this.redraw(); this.renderItems(); this.markDirty();
+    this.selectSet(strokes, ids);
+  },
+  colorSel() {
+    if (!this.sel) return;
+    const pens = [...this.sel.strokes].filter((s) => s.t !== 'hl');
+    if (!pens.length) { toast('Nella selezione non ci sono tratti di penna o matita'); return; }
+    colorPicker(Notebook.colorOf(pens[0].c), (c) => {
+      if (!this.sel) return;
+      this.snapshot();
+      const out = [], ids = [...this.sel.items];
+      this.strokes = this.strokes.map((s) => { if (!this.sel.strokes.has(s)) return s; const ns = s.t === 'hl' ? s : { ...s, c }; out.push(ns); return ns; });
+      this.sel = null;
+      this.redraw(); this.markDirty();
+      this.selectSet(out, ids);
+    }, 'Colore della selezione');
+  },
+  layerSel(anchor) {
+    popMenu(anchor, [...this.layers].reverse().map((ly) => ({ label: ly.name, onClick: () => {
+      if (!this.sel) return;
+      this.snapshot();
+      const out = [], ids = [...this.sel.items];
+      this.strokes = this.strokes.map((s) => { if (!this.sel.strokes.has(s)) return s; const ns = { ...s, l: ly.id }; out.push(ns); return ns; });
+      this.sel = null;
+      this.redraw(); this.markDirty();
+      this.selectSet(out, ids);
+    } })));
+  },
+  deleteSel() {
+    if (!this.sel) return;
+    this.snapshot();
+    const gone = this.sel.strokes, ids = this.sel.items;
+    const sheets = this.items.some((i) => ids.has(i.id) && i.kind === 'sheet');
+    this.strokes = this.strokes.filter((s) => !gone.has(s));
+    this.items = this.items.filter((i) => !ids.has(i.id) || i.kind === 'sheet');
+    this.clearSel();
+    this.redraw(); this.renderItems(); this.markDirty();
+    if (sheets) toast('I fogli restano: si eliminano dal loro menu');
+  },
+
+  // ---- layers (like Concepts: a list on the right; the Pencil draws on the active one) ----
+  layersPanel(anchor) {
+    const old = this.root.querySelector('.cv-layers');
+    if (old) { old.remove(); return; }
+    const panel = el('div', { class: 'cv-layers', role: 'dialog', 'aria-label': 'Livelli' });
+    const changed = (redraw = true) => { if (redraw) this.redraw(); this.markDirty(); render(); this.selMenu?.remove(); this.selMenu = null; if (this.sel) this.placeSelMenu(); };
+    const render = () => {
+      const rows = [...this.layers].reverse().map((ly) => {
+        const i = this.layers.indexOf(ly);
+        const n = this.strokes.reduce((k, s) => k + (s.l === ly.id), 0);
+        return el('div', { class: 'cv-layer-row' + (ly.id === this.layer ? ' on' : '') },
+          el('button', { type: 'button', class: 'btn', title: ly.hidden ? 'Mostra' : 'Nascondi', 'aria-label': ly.hidden ? 'Mostra' : 'Nascondi', html: icon(ly.hidden ? 'eyeOff' : 'eye'), onclick: () => { if (ly.hidden) delete ly.hidden; else ly.hidden = true; changed(); } }),
+          el('button', { type: 'button', class: 'cv-layer-name', 'aria-pressed': String(ly.id === this.layer), onclick: () => { this.layer = ly.id; changed(false); } },
+            el('span', { text: ly.name }), el('small', { text: n === 1 ? '1 tratto' : `${n} tratti` })),
+          el('button', { type: 'button', class: 'btn' + (ly.locked ? ' on' : ''), title: ly.locked ? 'Sblocca' : 'Blocca', 'aria-label': ly.locked ? 'Sblocca' : 'Blocca', html: icon(ly.locked ? 'lock' : 'unlock'), onclick: () => { if (ly.locked) delete ly.locked; else ly.locked = true; changed(false); } }),
+          el('button', { type: 'button', class: 'btn', title: 'Altro', 'aria-label': 'Altro', html: icon('more'), onclick: (e) => popMenu(e.currentTarget, [
+            { label: 'Rinomina', onClick: () => { askText('Nome del livello', ly.name, (v) => { if (v) { ly.name = v.slice(0, 30); changed(false); } }); } },
+            i < this.layers.length - 1 ? { label: 'Sposta su', onClick: () => { this.snapshot(); this.layers.splice(i, 1); this.layers.splice(i + 1, 0, ly); changed(); } } : null,
+            i > 0 ? { label: 'Sposta giù', onClick: () => { this.snapshot(); this.layers.splice(i, 1); this.layers.splice(i - 1, 0, ly); changed(); } } : null,
+            { label: 'Duplica', onClick: () => { this.snapshot(); const id = 'l' + uid().slice(0, 6); this.layers.splice(i + 1, 0, { ...ly, id, name: ly.name + ' copia' }); this.strokes.push(...this.strokes.filter((s) => s.l === ly.id).map((s) => ({ ...s, l: id }))); this.layer = id; changed(); } },
+            i > 0 ? { label: 'Unisci con quello sotto', onClick: () => { this.snapshot(); const below = this.layers[i - 1]; this.strokes = this.strokes.map((s) => (s.l === ly.id ? { ...s, l: below.id } : s)); this.layers.splice(i, 1); if (this.layer === ly.id) this.layer = below.id; this.clearSel(); changed(); } } : null,
+            this.layers.length > 1 ? { label: 'Elimina il livello', onClick: () => { this.snapshot(); this.strokes = this.strokes.filter((s) => s.l !== ly.id); this.layers.splice(i, 1); if (this.layer === ly.id) this.layer = this.layers[Math.max(0, i - 1)].id; this.clearSel(); changed(); toast('Livello eliminato (Annulla lo riporta)'); } } : null,
+          ].filter(Boolean)) }));
+      });
+      const act = this.layerById(this.layer);
+      const opv = el('span', { class: 'fly-val', text: Math.round((act.op ?? 1) * 100) + '%' });
+      const op = el('input', { type: 'range', min: '5', max: '100', value: String(Math.round((act.op ?? 1) * 100)), 'aria-label': 'Opacità del livello' });
+      op.addEventListener('input', () => {
+        if (+op.value >= 100) delete act.op; else act.op = +op.value / 100;
+        const g = this.layerG?.get(act.id); if (g) { if (act.op) g.setAttribute('opacity', String(act.op)); else g.removeAttribute('opacity'); }
+        opv.textContent = op.value + '%'; this.markDirty();
+      });
+      panel.replaceChildren(
+        el('div', { class: 'cv-layers-head' }, el('strong', { text: 'Livelli' }),
+          ibtn('plus', 'Nuovo livello', () => { this.snapshot(); const id = 'l' + uid().slice(0, 6); const k = this.layers.indexOf(this.layerById(this.layer)); this.layers.splice(k + 1, 0, { id, name: 'Livello ' + (this.layers.length + 1) }); this.layer = id; changed(); })),
+        el('div', { class: 'cv-layer-list' }, ...rows),
+        el('label', { class: 'cv-layer-op' }, el('span', { text: 'Opacità' }), op, opv));
+    };
+    this.refreshLayers = () => panel.isConnected && render();
+    render();
+    this.root.append(panel);
+    const ar = anchor.getBoundingClientRect();
+    panel.style.top = Math.round(ar.bottom + 6) + 'px';
+    const away = (e) => { if (!panel.isConnected) { window.removeEventListener('pointerdown', away, true); return; } if (!panel.contains(e.target) && !anchor.contains(e.target) && !e.target.closest('.menu, .cv-stage')) { panel.remove(); window.removeEventListener('pointerdown', away, true); } };
+    setTimeout(() => window.addEventListener('pointerdown', away, true));
+  },
 
   // ---- new symbols arrive on the canvas by themselves ----
   inboxItem(items, note) {
@@ -6751,8 +7176,8 @@ const Canvas = {
   cardBox(id, off) {
     const it = this.items.find((i) => i.id === id), c = this.els?.items.querySelector(`[data-id="${id}"]`);
     if (!it || !c) return null;
-    const d = off && off.ids.has(id) ? off : { dx: 0, dy: 0 };
-    return { x: it.x + d.dx, y: it.y + d.dy, w: c.offsetWidth || 200, h: c.offsetHeight || 60 };
+    const [x, y] = off && off.ids.has(id) ? (off.M ? mapPt(off.M, it.x, it.y) : [it.x + off.dx, it.y + off.dy]) : [it.x, it.y];
+    return { x, y, w: c.offsetWidth || 200, h: c.offsetHeight || 60 };
   },
   linkGeom(l, off) {
     const A = this.cardBox(l.a, off), B = this.cardBox(l.b, off);
@@ -6798,7 +7223,7 @@ const Canvas = {
     const anchor = { getBoundingClientRect: () => ({ left: cx, right: cx, top: cy, bottom: cy, width: 0, height: 0 }) };
     popMenu(anchor, [
       ...['causa', 'porta a', 'esempio di', 'parte di', 'contrario di'].map((v) => ({ label: (l.label === v ? '✓ ' : '') + v, onClick: () => set(v) })),
-      { label: 'Scrivi…', onClick: () => { const v = prompt('Etichetta della freccia', l.label || ''); if (v != null) set(v.trim().slice(0, 40)); } },
+      { label: 'Scrivi…', onClick: () => { askText('Etichetta della freccia', l.label || '', (v) => set(v.slice(0, 40))); } },
       'sep',
       { label: l.label ? 'Togli l\'etichetta' : 'Nessuna etichetta', onClick: () => { if (l.label) set(''); } },
       { label: 'Elimina la freccia', onClick: () => { this.snapshot(); this.links = this.links.filter((x) => x !== l); this.drawLinks(); this.markDirty(); } },
@@ -6815,8 +7240,8 @@ const Canvas = {
       rz.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); try { rz.setPointerCapture(e.pointerId); } catch {} const cs = getComputedStyle(card); r0 = { x: e.clientX, y: e.clientY, w: parseFloat(cs.width), h: parseFloat(cs.height), moved: false }; });
       rz.addEventListener('pointermove', (e) => {
         if (!r0) return;
-        const dx = (e.clientX - r0.x) / this.view.z, dy = (e.clientY - r0.y) / this.view.z;
-        if (!r0.moved) { if (Math.hypot(dx, dy) * this.view.z < 4) return; r0.moved = true; this.snapshot(); }
+        const [dx, dy] = this.dWorld(e.clientX - r0.x, e.clientY - r0.y);
+        if (!r0.moved) { if (Math.hypot(e.clientX - r0.x, e.clientY - r0.y) < 4) return; r0.moved = true; this.snapshot(); }
         it.w = Math.round(Math.max(140, Math.min(900, r0.w + dx))); it.h = Math.round(Math.max(48, Math.min(900, r0.h + dy)));
         card.style.width = it.w + 'px'; card.style.minHeight = it.h + 'px'; card.classList.add('sized');
         this.drawLinks();
@@ -6844,8 +7269,8 @@ const Canvas = {
     card.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'touch') { if (this._touch) { this._touch.cx = e.clientX; this._touch.cy = e.clientY; } return; }
       if (!start) return;
-      const dx = (e.clientX - start.x) / this.view.z, dy = (e.clientY - start.y) / this.view.z;
-      if (!start.moved && Math.hypot(dx, dy) * this.view.z < 6) return;
+      const [dx, dy] = this.dWorld(e.clientX - start.x, e.clientY - start.y);
+      if (!start.moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) return;
       if (!start.moved) { start.moved = true; clearTimeout(timer); this.snapshot(); }
       it.x = Math.round(start.ix + dx); it.y = Math.round(start.iy + dy);
       card.style.left = it.x + 'px'; card.style.top = it.y + 'px';
@@ -6899,6 +7324,169 @@ async function clipURL(id) {
   const u = URL.createObjectURL(new Blob([await b.arrayBuffer()], { type: 'image/png' }));
   CLIP_URLS.set(id, u);
   return u;
+}
+
+const mapPt = (M, x, y) => [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]];
+
+// ---- Canvas brushes: each tool keeps its own thickness and opacity (like Concepts) ----
+const CvBrush = {
+  all: null,
+  load() { if (!this.all) { try { this.all = JSON.parse(localStorage.getItem('appunti-cvbrush')) || {}; } catch { this.all = {}; } } return this.all; },
+  get(t) {
+    const base = SIZES[Read.size] || 3.5;
+    const d = { pen: { w: base * 1.1, o: 1 }, pencil: { w: base * 1.1, o: 1 }, hl: { w: base * 4, o: 1 }, eraser: { w: 20, o: 1 } }[t] || { w: 4, o: 1 };
+    return { ...d, ...(this.load()[t] || {}) };
+  },
+  set(t, patch) { const a = this.load(); a[t] = { ...this.get(t), ...patch }; try { localStorage.setItem('appunti-cvbrush', JSON.stringify(a)); } catch {} },
+  dot(t) { return Math.max(4, Math.min(26, this.get(t).w * (t === 'hl' ? 0.9 : 2.2))); },
+};
+/** Thickness and opacity sliders for the canvas tools' flyout. */
+function cvSliders(t, sync) {
+  const b = CvBrush.get(t), min = t === 'eraser' ? 4 : 0.5, max = t === 'eraser' ? 160 : t === 'hl' ? 80 : 40;
+  const toV = (w) => Math.round(100 * Math.log(w / min) / Math.log(max / min)), toW = (v) => +(min * Math.pow(max / min, v / 100)).toFixed(1);
+  const fmt = (w) => (w < 10 ? w.toFixed(1) : Math.round(w)) + ' pt';
+  const row = (label, input, val) => el('label', { class: 'cv-slider' }, el('span', { text: label }), input, val);
+  const wv = el('span', { class: 'fly-val', text: fmt(b.w) });
+  const w = el('input', { type: 'range', min: '0', max: '100', value: String(toV(b.w)), 'aria-label': 'Spessore' });
+  w.addEventListener('input', () => { const x = toW(+w.value); CvBrush.set(t, { w: x }); wv.textContent = fmt(x); sync(); });
+  const kids = [row(t === 'eraser' ? 'Dimensione' : 'Spessore', w, wv)];
+  if (t !== 'eraser') {
+    const ov = el('span', { class: 'fly-val', text: Math.round(b.o * 100) + '%' });
+    const o = el('input', { type: 'range', min: '5', max: '100', value: String(Math.round(b.o * 100)), 'aria-label': 'Opacità' });
+    o.addEventListener('input', () => { CvBrush.set(t, { o: +o.value / 100 }); ov.textContent = o.value + '%'; sync(); });
+    kids.push(row('Opacità', o, ov));
+  }
+  return el('div', { class: 'fly-col cv-sliders' }, ...kids);
+}
+
+// ---- Perfect shapes ----
+/** Recognises a hand-drawn stroke (flat [x, y, pressure…], world units) as a line, polyline,
+ *  triangle, rectangle/quadrilateral, circle or ellipse. upp = world units per screen px,
+ *  rot = the view's rotation (straight lines and rectangles snap upright on screen). */
+function fitShape(p, upp, rot = 0) {
+  const raw = [];
+  for (let i = 0; i < p.length; i += 3) raw.push([p[i], p[i + 1]]);
+  if (raw.length < 4) return null;
+  let L = 0;
+  for (let i = 1; i < raw.length; i++) L += Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]);
+  if (L < 30 * upp) return null;
+  // Resample evenly so slow and fast parts weigh the same.
+  const n = 96, step = L / n, pts = [raw[0]];
+  let acc = 0;
+  for (let i = 1; i < raw.length; i++) {
+    let [ax, ay] = raw[i - 1]; const [bx, by] = raw[i];
+    let d = Math.hypot(bx - ax, by - ay);
+    while (acc + d >= step) { const t = (step - acc) / d; ax += (bx - ax) * t; ay += (by - ay) * t; pts.push([ax, ay]); d = Math.hypot(bx - ax, by - ay); acc = 0; }
+    acc += d;
+  }
+  pts.push(raw[raw.length - 1]);
+  const a = pts[0], b = pts[pts.length - 1], D = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const upright = (deg) => { const s = deg + rot, near = Math.round(s / 90) * 90; return Math.abs(s - near) < 5 ? near - rot : deg; };
+  if (D / L > 0.92) {
+    let deg = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
+    const s2 = deg + rot, n45 = Math.round(s2 / 45) * 45;
+    if (Math.abs(s2 - n45) < 4) deg = n45 - rot;
+    const t = deg * Math.PI / 180;
+    return { type: 'line', closed: false, pts: [a, [a[0] + Math.cos(t) * D, a[1] + Math.sin(t) * D]] };
+  }
+  const closed = D < Math.max(0.2 * L, 18 * upp);
+  const eps = Math.max(0.045 * L, 5 * upp);
+  const devOf = (poly, cl) => { let m = 0; for (const q of pts) { let best = Infinity; const k = cl ? poly.length : poly.length - 1; for (let i = 0; i < k; i++) { const u = poly[i], v = poly[(i + 1) % poly.length]; best = Math.min(best, segDistPt(q[0], q[1], u[0], u[1], v[0], v[1])); } m += best; } return m / pts.length; };
+  if (!closed) {
+    const r = rdp(pts, eps);
+    if (r.length >= 3 && r.length <= 5 && devOf(r, false) < eps * 0.35) return { type: 'poly', closed: false, pts: r, c: centroid(r) };
+    return null;
+  }
+  // Corners of the loop: simplify, then drop the vertices where it hardly turns.
+  let poly = rdp(pts, eps).slice(0, -1);
+  for (let changed = true; changed && poly.length > 2;) {
+    changed = false;
+    for (let i = 0; i < poly.length; i++) {
+      const u = poly[(i + poly.length - 1) % poly.length], v = poly[i], w = poly[(i + 1) % poly.length];
+      const t1 = Math.atan2(v[1] - u[1], v[0] - u[0]), t2 = Math.atan2(w[1] - v[1], w[0] - v[0]);
+      let turn = Math.abs(t2 - t1) * 180 / Math.PI; if (turn > 180) turn = 360 - turn;
+      if (turn < 28) { poly.splice(i, 1); changed = true; break; }
+    }
+  }
+  // Ellipse through the points' spread (principal axes).
+  const [cx, cy] = centroid(pts);
+  let sxx = 0, syy = 0, sxy = 0;
+  for (const [x, y] of pts) { sxx += (x - cx) ** 2; syy += (y - cy) ** 2; sxy += (x - cx) * (y - cy); }
+  sxx /= pts.length; syy /= pts.length; sxy /= pts.length;
+  const th = 0.5 * Math.atan2(2 * sxy, sxx - syy), ct = Math.cos(th), st = Math.sin(th);
+  let ra = 0, rb = 0;
+  for (const [x, y] of pts) { const u = (x - cx) * ct + (y - cy) * st, v = -(x - cx) * st + (y - cy) * ct; ra += u * u; rb += v * v; }
+  ra = Math.sqrt(2 * ra / pts.length); rb = Math.sqrt(2 * rb / pts.length);
+  let eErr = 0;
+  for (const [x, y] of pts) { const u = (x - cx) * ct + (y - cy) * st, v = -(x - cx) * st + (y - cy) * ct; eErr += Math.abs(Math.hypot(u / ra, v / rb) - 1); }
+  eErr /= pts.length;
+  const pErr = poly.length >= 3 && poly.length <= 4 ? devOf(poly, true) / ((ra + rb) / 2) : Infinity;
+  if (pErr < 0.09 && pErr < eErr) {
+    if (poly.length === 4) {
+      // Nearly square corners: a true rectangle, upright on screen when it's close.
+      const ang = (i) => { const u = poly[(i + 3) % 4], v = poly[i], w = poly[(i + 1) % 4]; const d1 = [u[0] - v[0], u[1] - v[1]], d2 = [w[0] - v[0], w[1] - v[1]]; return Math.acos(Math.max(-1, Math.min(1, (d1[0] * d2[0] + d1[1] * d2[1]) / (Math.hypot(...d1) * Math.hypot(...d2) || 1)))) * 180 / Math.PI; };
+      if ([0, 1, 2, 3].every((i) => Math.abs(ang(i) - 90) < 18)) {
+        let best = 0, deg = 0;
+        for (let i = 0; i < 4; i++) { const u = poly[i], v = poly[(i + 1) % 4], len = Math.hypot(v[0] - u[0], v[1] - u[1]); if (len > best) { best = len; deg = Math.atan2(v[1] - u[1], v[0] - u[0]) * 180 / Math.PI; } }
+        deg = upright(deg);
+        const t = deg * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
+        let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+        for (const [x, y] of poly) { const u = x * c + y * s, v = -x * s + y * c; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+        const back = (u, v) => [u * c - v * s, u * s + v * c];
+        const rect = [back(u0, v0), back(u1, v0), back(u1, v1), back(u0, v1)];
+        return { type: 'rect', closed: true, pts: rect, c: centroid(rect) };
+      }
+    }
+    return { type: 'poly', closed: true, pts: poly, c: centroid(poly) };
+  }
+  if (eErr > 0.16) return null;
+  let A = ra, B = rb, T = th;
+  if (Math.min(ra, rb) / Math.max(ra, rb) > 0.86) { A = B = (ra + rb) / 2; T = 0; }
+  else { const deg = upright(th * 180 / Math.PI); T = deg * Math.PI / 180; }
+  const out = [];
+  for (let i = 0; i < 120; i++) { const t = i / 120 * Math.PI * 2, u = Math.cos(t) * A, v = Math.sin(t) * B; out.push([cx + u * Math.cos(T) - v * Math.sin(T), cy + u * Math.sin(T) + v * Math.cos(T)]); }
+  return { type: A === B ? 'circle' : 'ellipse', closed: true, pts: out, c: [cx, cy], smooth: true };
+}
+function centroid(pts) { let x = 0, y = 0; for (const q of pts) { x += q[0]; y += q[1]; } return [x / pts.length, y / pts.length]; }
+function rdp(pts, eps) {
+  if (pts.length < 3) return pts.slice();
+  const [a, b] = [pts[0], pts[pts.length - 1]];
+  let best = -1, idx = 0;
+  for (let i = 1; i < pts.length - 1; i++) { const d = segDistPt(pts[i][0], pts[i][1], a[0], a[1], b[0], b[1]); if (d > best) { best = d; idx = i; } }
+  if (best <= eps) return [a, b];
+  return [...rdp(pts.slice(0, idx + 1), eps).slice(0, -1), ...rdp(pts.slice(idx), eps)];
+}
+/** The corners (or ellipse points) as a dense stroke with even pressure. */
+function shapePoints(corners, closed, pr, step) {
+  // A closed shape starts and ends in the middle of its first side, a little overlapped,
+  // so the pen's thin ends don't leave a notch at a corner.
+  let list = corners;
+  if (closed) {
+    const [a, b] = [corners[0], corners[1]], m = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    list = [m(0.5), ...corners.slice(1), a, m(0.5), m(0.5 + Math.min(0.45, 10 * step / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1)))];
+  }
+  const p = [];
+  const put = (x, y) => p.push(Math.round(x * 10) / 10, Math.round(y * 10) / 10, pr);
+  put(list[0][0], list[0][1]);
+  for (let i = 1; i < list.length; i++) {
+    const [ax, ay] = list[i - 1], [bx, by] = list[i], k = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / Math.max(step, 0.5)));
+    for (let j = 1; j <= k; j++) put(ax + (bx - ax) * j / k, ay + (by - ay) * j / k);
+  }
+  return p;
+}
+
+/** A small text box in a sheet (prompt() is blocked inside claude.ai). */
+function askText(title, value, onOk) {
+  modal((box, close) => {
+    const inp = el('input', { type: 'text', class: 'input', value: value || '', 'aria-label': title, style: { width: '100%', fontSize: '16px' } });
+    const ok = () => { const v = inp.value.trim(); close(); onOk(v); };
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
+    box.append(el('h3', { text: title }), inp,
+      el('div', { class: 'foot' },
+        el('button', { class: 'btn ghost', type: 'button', text: 'Annulla', onclick: close }),
+        el('button', { class: 'btn primary', type: 'button', text: 'OK', onclick: ok })));
+    setTimeout(() => { inp.focus(); inp.select(); }, 50);
+  });
 }
 // ---------- App ----------
 const S = {
@@ -7545,7 +8133,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 106;
+const APP_VERSION = 107;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
