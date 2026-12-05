@@ -1101,6 +1101,12 @@ label.btn { cursor: pointer; }
 [data-style="giardino"] .fc-chip { background: #fff3e4; }
 [data-style="carta"] .fc-text.xl, [data-style="carta"] .fc-big b, [data-style="carta"] .fc-tile b { font-family: var(--font-read); }
 /* ===== Appunti's own keyboard (app in Swift Playgrounds) ===== */
+.kbd[hidden] { display: none !important; }
+/* With the keyboard up the dialog is short: its title and its buttons stay in view. */
+.modal.fc-edit .fc-edit-top { display: grid; gap: 10px; }
+html.kbd-up .modal .fc-edit-top { position: sticky; top: -18px; z-index: 3; background: var(--sheet); margin: -18px -18px 0; padding: 18px 18px 8px; }
+html.kbd-up .modal > .foot { position: sticky; bottom: -18px; z-index: 3; background: var(--sheet); margin: 0 -18px -18px; padding: 10px 18px 18px; }
+.fc-sheet textarea::placeholder { color: var(--muted); opacity: .6; }
 .kbd { position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; padding: 8px max(8px, env(safe-area-inset-left, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--paper) 88%, var(--ink) 12%); box-shadow: 0 -6px 24px rgba(0,0,0,.12); display: flex; flex-direction: column; gap: 7px; touch-action: none; }
 .kbd-row { display: flex; gap: 6px; justify-content: center; }
 .kbd-k { flex: 1 1 0; max-width: 92px; height: 54px; border: 0; border-radius: 9px; background: var(--sheet); color: var(--ink); font: 500 22px var(--font-ui); box-shadow: 0 1px 0 rgba(0,0,0,.18); padding: 0; touch-action: none; }
@@ -1112,7 +1118,7 @@ label.btn { cursor: pointer; }
 .kbd-k.caps { box-shadow: inset 0 -3px 0 var(--accent); }
 .kbd-k.down { filter: brightness(.88); transform: translateY(1px); }
 html.kbd-up .scrim { padding-bottom: calc(var(--kbd-h, 300px) + 12px); }
-html.kbd-up .modal { max-height: calc(100% - var(--kbd-h, 300px) - 32px); }
+html.kbd-up .modal { max-height: 100%; }
 html.kbd-up .qpage-view { bottom: var(--kbd-h, 300px); }
 </style>
 <div class="app" id="app"></div>
@@ -1484,6 +1490,12 @@ const Kbd = {
     if (!this.on) return;
     document.documentElement.classList.add('own-kbd');
     document.addEventListener('focusin', (e) => { if (this.isField(e.target)) this.show(e.target); }, true);
+    // A tap anywhere else (not on a field, not on the keyboard) closes it, like the system one.
+    document.addEventListener('pointerdown', (e) => {
+      if (!this.field || this.el?.hidden || this.el?.contains(e.target) || this.isField(e.target)) return;
+      if (e.target.closest?.('.note-sheet')) return; // the Pencil and the finger on a note sheet keep it
+      const f = this.field; setTimeout(() => { if (document.activeElement === f && !this.isField(e.target)) { f.blur(); this.hide(); } }, 0);
+    }, true);
     document.addEventListener('focusout', () => setTimeout(() => { if (!this.isField(document.activeElement)) this.hide(); }, 60), true);
   },
   isField(t) {
@@ -1499,7 +1511,7 @@ const Kbd = {
     this.el.hidden = false;
     document.documentElement.style.setProperty('--kbd-h', this.el.offsetHeight + 'px');
     document.documentElement.classList.add('kbd-up');
-    requestAnimationFrame(() => field.scrollIntoView?.({ block: 'nearest' }));
+    if (field.tagName === 'INPUT') requestAnimationFrame(() => field.scrollIntoView?.({ block: 'nearest' }));
   },
   hide() {
     if (!this.el || this.el.hidden) return;
@@ -8200,7 +8212,7 @@ function fcEditor(d, card = null) {
     const pads = {}, sheets = {}, tas = {};
     for (const k of ['front', 'back']) {
       const sd = sides[k];
-      const ta = el('textarea', { 'aria-label': k === 'front' ? 'Fronte' : 'Retro' }); ta.value = sd.text || '';
+      const ta = el('textarea', { 'aria-label': k === 'front' ? 'Fronte' : 'Retro', placeholder: k === 'front' ? 'Fronte: la domanda' : 'Retro: la risposta' }); ta.value = sd.text || '';
       const sheet = el('div', { class: 'note-sheet fc-sheet' });
       const fit = (h) => { sheet.style.aspectRatio = `${SKW} / ${h}`; };
       const pad = sketchPad(sd, box, { surface: sheet, onClick: () => ta.focus(), onGrow: fit });
@@ -8244,7 +8256,7 @@ function fcEditor(d, card = null) {
     foot.append(el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Annulla'));
     if (!card) foot.append(el('button', { class: 'btn ghost', type: 'button', onclick: () => save(true) }, 'Salva e un’altra'));
     foot.append(el('button', { class: 'btn primary', type: 'button', onclick: () => save(false) }, 'Salva'));
-    box.append(el('div', { class: 'fc-edit-head' }, el('h3', { text: card ? 'Modifica carta' : 'Nuova carta' }), segs), tools, area, card ? null : rev, foot);
+    box.append(el('div', { class: 'fc-edit-top' }, el('div', { class: 'fc-edit-head' }, el('h3', { text: card ? 'Modifica carta' : 'Nuova carta' }), segs), tools), area, card ? null : rev, foot);
     show('front');
     if (!card) box._focus = tas.front;
   });
@@ -9326,7 +9338,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 111;
+const APP_VERSION = 112;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
