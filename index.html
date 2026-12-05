@@ -7008,7 +7008,7 @@ const Canvas = {
             el('span', { text: ly.name }), el('small', { text: n === 1 ? '1 tratto' : `${n} tratti` })),
           el('button', { type: 'button', class: 'btn' + (ly.locked ? ' on' : ''), title: ly.locked ? 'Sblocca' : 'Blocca', 'aria-label': ly.locked ? 'Sblocca' : 'Blocca', html: icon(ly.locked ? 'lock' : 'unlock'), onclick: () => { if (ly.locked) delete ly.locked; else ly.locked = true; changed(false); } }),
           el('button', { type: 'button', class: 'btn', title: 'Altro', 'aria-label': 'Altro', html: icon('more'), onclick: (e) => popMenu(e.currentTarget, [
-            { label: 'Rinomina', onClick: () => { const v = prompt('Nome del livello', ly.name); if (v?.trim()) { ly.name = v.trim().slice(0, 30); changed(false); } } },
+            { label: 'Rinomina', onClick: () => { askText('Nome del livello', ly.name, (v) => { if (v) { ly.name = v.slice(0, 30); changed(false); } }); } },
             i < this.layers.length - 1 ? { label: 'Sposta su', onClick: () => { this.snapshot(); this.layers.splice(i, 1); this.layers.splice(i + 1, 0, ly); changed(); } } : null,
             i > 0 ? { label: 'Sposta giù', onClick: () => { this.snapshot(); this.layers.splice(i, 1); this.layers.splice(i - 1, 0, ly); changed(); } } : null,
             { label: 'Duplica', onClick: () => { this.snapshot(); const id = 'l' + uid().slice(0, 6); this.layers.splice(i + 1, 0, { ...ly, id, name: ly.name + ' copia' }); this.strokes.push(...this.strokes.filter((s) => s.l === ly.id).map((s) => ({ ...s, l: id }))); this.layer = id; changed(); } },
@@ -7223,7 +7223,7 @@ const Canvas = {
     const anchor = { getBoundingClientRect: () => ({ left: cx, right: cx, top: cy, bottom: cy, width: 0, height: 0 }) };
     popMenu(anchor, [
       ...['causa', 'porta a', 'esempio di', 'parte di', 'contrario di'].map((v) => ({ label: (l.label === v ? '✓ ' : '') + v, onClick: () => set(v) })),
-      { label: 'Scrivi…', onClick: () => { const v = prompt('Etichetta della freccia', l.label || ''); if (v != null) set(v.trim().slice(0, 40)); } },
+      { label: 'Scrivi…', onClick: () => { askText('Etichetta della freccia', l.label || '', (v) => set(v.slice(0, 40))); } },
       'sep',
       { label: l.label ? 'Togli l\'etichetta' : 'Nessuna etichetta', onClick: () => { if (l.label) set(''); } },
       { label: 'Elimina la freccia', onClick: () => { this.snapshot(); this.links = this.links.filter((x) => x !== l); this.drawLinks(); this.markDirty(); } },
@@ -7473,6 +7473,20 @@ function shapePoints(corners, closed, pr, step) {
     for (let j = 1; j <= k; j++) put(ax + (bx - ax) * j / k, ay + (by - ay) * j / k);
   }
   return p;
+}
+
+/** A small text box in a sheet (prompt() is blocked inside claude.ai). */
+function askText(title, value, onOk) {
+  modal((box, close) => {
+    const inp = el('input', { type: 'text', class: 'input', value: value || '', 'aria-label': title, style: { width: '100%', fontSize: '16px' } });
+    const ok = () => { const v = inp.value.trim(); close(); onOk(v); };
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
+    box.append(el('h3', { text: title }), inp,
+      el('div', { class: 'foot' },
+        el('button', { class: 'btn ghost', type: 'button', text: 'Annulla', onclick: close }),
+        el('button', { class: 'btn primary', type: 'button', text: 'OK', onclick: ok })));
+    setTimeout(() => { inp.focus(); inp.select(); }, 50);
+  });
 }
 // ---------- App ----------
 const S = {
