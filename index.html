@@ -570,8 +570,29 @@ input, textarea, [contenteditable] { -webkit-user-select: text !important; user-
 .cv-view .btn.zl { font-size: 13px; font-variant-numeric: tabular-nums; min-width: 56px; }
 .cv-stage {
   position: relative; flex: 1; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none;
-  background-color: var(--sheet); background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 24px 24px;
+  background-color: var(--sheet);
 }
+.cv-grid { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.cv-grid .cv-g { fill: var(--line); }
+.cv-grid .cv-gl { stroke: var(--line); fill: none; }
+.cv-handle { fill: var(--sheet); stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.cv-selmenu { position: absolute; z-index: 5; display: flex; gap: 2px; padding: 4px; background: var(--sheet); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 6px 22px rgba(0,0,0,.16); }
+.cv-selmenu .btn { min-width: 40px; min-height: 40px; }
+.cv-layers { position: absolute; right: 12px; z-index: 6; width: 260px; max-height: calc(100% - 90px); display: flex; flex-direction: column; background: var(--sheet); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 8px; gap: 4px; }
+.cv-layers-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 2px 8px; }
+.cv-layer-list { overflow-y: auto; display: grid; gap: 2px; }
+.cv-layer-row { display: flex; align-items: center; gap: 2px; border-radius: 10px; padding: 2px; }
+.cv-layer-row.on { background: var(--accent-soft); }
+.cv-layer-row .btn { min-width: 36px; min-height: 36px; opacity: .75; }
+.cv-layer-row .btn.on { opacity: 1; color: var(--accent); }
+.cv-layer-name { flex: 1; min-width: 0; display: grid; text-align: left; background: none; border: 0; padding: 6px 4px; color: var(--ink); font: inherit; cursor: pointer; }
+.cv-layer-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 14px; }
+.cv-layer-name small { color: var(--muted); font-size: 11px; }
+.cv-layer-op, .cv-slider { display: grid; grid-template-columns: 74px 1fr 48px; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); padding: 4px 6px; }
+.cv-layer-op { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 10px; }
+.cv-sliders { min-width: 250px; }
+.cv-slider input, .cv-layer-op input { width: 100%; accent-color: var(--accent); }
+.fly-val { font-variant-numeric: tabular-nums; text-align: right; }
 .cv-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .cv-grip { position: absolute; top: 4px; right: 2px; width: 22px; height: 30px; display: grid; place-items: center; color: var(--muted); cursor: grab; touch-action: none; }
 .cv-grip svg { width: 16px; height: 16px; }
@@ -740,7 +761,9 @@ label.btn { cursor: pointer; }
 .rel-chip b { font-size: 11px; font-weight: 600; opacity: .6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rel-chip span { font-size: 13px; line-height: 1.35; }
 @media (prefers-reduced-motion: no-preference) { .rel-chip { animation: relin .25s ease-out both; } .rel-chip:nth-child(2) { animation-delay: .05s; } .rel-chip:nth-child(3) { animation-delay: .1s; } @keyframes relin { from { opacity: 0; transform: translateX(12px); } } }
-.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); z-index: 70; background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 999px; font-size: 14px; max-width: calc(100vw - 32px); }
+.toast { pointer-events: none; position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); z-index: 70; background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 999px; font-size: 14px; max-width: calc(100vw - 32px); }
+/* In a study session the answer buttons sit at the bottom: messages show at the top instead. */
+body:has(.fc-review) .toast { bottom: auto; top: calc(64px + env(safe-area-inset-top, 0px)); }
 @media (prefers-reduced-motion: no-preference) { .toast { animation: rise .2s ease-out; } @keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } } }
 /* questions, notes tabs, canvas inbox and lasso */
 .seg { display: flex; gap: 2px; padding: 3px; margin: 6px 12px; background: var(--line); border-radius: 10px; }
@@ -857,6 +880,254 @@ label.btn { cursor: pointer; }
 .sheet-host .nb-scroll { padding: 16px 72px; }
 .sheet-host .nb-page { max-width: 900px; }
 .sheet-view .read-tools { position: absolute; }
+/* ===== Flashcard (v108) ===== */
+:root { --fc-new: #257de0; --fc-learn: #f47230; --fc-rev: #00b894; --fc-again: #e0564f; --fc-hard: #d79a1e; --fc-good: #1fa37a; --fc-easy: #3a7fe0; }
+[data-style="notte"], html[data-theme="dark"] { --fc-new: #338ced; --fc-learn: #e76624; --fc-rev: #00a888; --fc-again: #eb6263; --fc-hard: #d28e05; --fc-good: #0aac23; --fc-easy: #338ced; }
+.btn.small { min-height: 30px; padding: 0 12px; font-size: 13px; }
+.fc-home { display: flex; flex-direction: column; gap: 20px; }
+.fc-home > * { width: 100%; max-width: 1100px; margin-inline: auto; }
+.fc-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.fc-sec-head { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
+.fc-sec-head h2 { font-size: 18px; margin: 0; }
+.review-due .fc-sec-head { margin-bottom: 10px; }
+.fc-kicker { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+/* The three counts */
+.fc-dots { display: inline-flex; gap: 12px; align-items: center; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 14px; }
+.fc-dot { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); }
+.fc-dot::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.fc-dot.new { --c: var(--fc-new); } .fc-dot.learn { --c: var(--fc-learn); } .fc-dot.rev { --c: var(--fc-rev); }
+.fc-dots.big { font-size: 16px; gap: 16px; }
+.fc-dots.big .fc-dot::after { font-weight: 500; color: var(--muted); font-size: 13px; }
+.fc-dots.big .fc-dot.new::after { content: 'nuove'; } .fc-dots.big .fc-dot.learn::after { content: 'da imparare'; } .fc-dots.big .fc-dot.rev::after { content: 'da ripassare'; }
+/* Hero */
+.fc-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; padding: 24px; background: var(--sheet); border-radius: calc(var(--radius) + 8px); box-shadow: var(--page-shadow); }
+@media (max-width: 760px) { .fc-hero { grid-template-columns: 1fr; } }
+.fc-hero-l { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.fc-big { display: flex; align-items: baseline; gap: 10px; }
+.fc-big b { font-size: 64px; line-height: 1; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.fc-big span { color: var(--muted); font-size: 17px; }
+.fc-hero-acts { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.fc-go { min-height: 46px; padding: 0 26px; font-size: 16px; font-weight: 700; border-radius: 999px; }
+.fc-done { display: inline-flex; align-items: center; gap: 8px; color: var(--fc-good); font-weight: 600; }
+.fc-done svg { width: 22px; height: 22px; }
+.fc-hero-r { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.fc-chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 999px; background: var(--paper); align-self: flex-start; }
+.fc-chip svg { width: 18px; height: 18px; color: var(--fc-learn); }
+.fc-chip b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.fc-chip span { color: var(--muted); font-size: 13px; }
+.fc-mini-h { font-size: 12px; color: var(--muted); font-weight: 600; }
+.fc-week { margin-top: 4px; }
+/* Decks */
+.fc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 20px; }
+.fc-deck { display: flex; flex-direction: column; gap: 10px; background: var(--sheet); border-radius: calc(var(--radius) + 6px); padding: 10px 10px 12px; box-shadow: var(--page-shadow); }
+.fc-deck-open { border: 0; padding: 0; background: none; text-align: left; cursor: pointer; }
+.fc-deck-open:active .fc-art { transform: scale(.985); }
+.cover.fc-art { aspect-ratio: 16 / 9; border-radius: var(--radius); box-shadow: none; transition: transform .12s; }
+.fc-art .gen { justify-content: flex-end; gap: 4px; }
+.fc-art .gen b { font-size: 19px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fc-art .gen small { order: -1; margin-bottom: auto; text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
+.fc-deck-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; }
+.fc-ok svg { width: 20px; height: 20px; color: var(--fc-good); }
+.fc-deck .btn.primary { border-radius: 999px; }
+/* Maturity: one colour, stronger as cards settle */
+.fc-mat { display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; background: var(--line); }
+.fc-mat.thin { height: 5px; margin: 0 4px; gap: 1px; }
+.fc-mat i, .fc-legend i.m-nNew, .fc-legend i.m-learn, .fc-legend i.m-young, .fc-legend i.m-mature { display: block; background: var(--accent); }
+.fc-mat i { min-width: 3px; }
+.m-nNew { opacity: .2; } .m-learn { opacity: .45; } .m-young { opacity: .72; } .m-mature { opacity: 1; }
+.fc-mat-wrap { display: flex; flex-direction: column; gap: 10px; }
+.fc-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); align-items: center; }
+.fc-legend .lg { display: inline-flex; align-items: center; gap: 6px; }
+.fc-legend .lg b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.fc-legend i { width: 10px; height: 10px; border-radius: 3px; }
+/* Card list */
+.fc-list { display: flex; flex-direction: column; gap: 8px; }
+.fc-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-radius: var(--radius); background: var(--sheet); text-align: left; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.05); color: var(--ink); font: inherit; }
+.fc-row-q { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fc-row-t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fc-row-s { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fc-thumb { width: 60px; height: 42px; border-radius: 6px; background: var(--paper); flex: none; }
+.fc-state { flex: none; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--paper); color: var(--muted); }
+.fc-state.new { color: var(--fc-new); } .fc-state.learn { color: var(--fc-learn); } .fc-state.rev { color: var(--fc-rev); }
+.fc-state.mature { color: var(--accent); }
+.fc-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 30px 16px; color: var(--muted); }
+.fc-empty p { max-width: 420px; line-height: 1.5; margin: 0; }
+.fc-empty-art { width: 220px; }
+/* Illustrations */
+.fc-art-svg { width: 100%; height: auto; display: block; }
+.fc-art-svg .a1 { fill: var(--sheet); stroke: var(--ink); stroke-width: 2; }
+.fc-art-svg .a2 { fill: var(--accent-soft); stroke: var(--ink); stroke-width: 2; }
+.fc-art-svg .a3 { fill: var(--accent); stroke: var(--ink); stroke-width: 2; }
+.fc-art-svg .ln { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+.fc-art-svg .dot { fill: var(--accent); }
+.fc-art-svg .tx { font: 800 28px var(--font-ui); fill: var(--ink); text-anchor: middle; }
+.fc-art-svg .tx.s { font-size: 14px; fill: #fff; }
+.fc-art-svg .g1 { fill: var(--fc-again); } .fc-art-svg .g2 { fill: var(--fc-hard); } .fc-art-svg .g3 { fill: var(--fc-good); } .fc-art-svg .g4 { fill: var(--fc-easy); }
+.fc-art-svg .ax { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.fc-art-svg .c { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; }
+.fc-art-svg .c1 { opacity: .4; } .fc-art-svg .c2 { opacity: .7; }
+.fc-art-svg .dash { stroke: var(--muted); stroke-dasharray: 3 4; stroke-width: 1.5; }
+.fc-art-svg .h1, .fc-heat .h1, .fc-legend .h1 { fill: var(--accent); background: var(--accent); opacity: .3; }
+.fc-art-svg .h2, .fc-heat .h2, .fc-legend .h2 { fill: var(--accent); background: var(--accent); opacity: .52; }
+.fc-art-svg .h3, .fc-heat .h3, .fc-legend .h3 { fill: var(--accent); background: var(--accent); opacity: .76; }
+.fc-art-svg .h4, .fc-heat .h4, .fc-legend .h4 { fill: var(--accent); background: var(--accent); }
+.fc-heat .h0, .fc-legend .h0 { fill: var(--line); background: var(--line); }
+/* Guide */
+.modal.fc-guide { width: min(500px, 100%); text-align: center; justify-items: center; gap: 10px; padding: 24px; }
+.fc-guide-art { width: 100%; max-width: 360px; padding: 18px; border-radius: calc(var(--radius) + 6px); background: var(--paper); }
+.fc-guide h3 { font-size: 22px; }
+.fc-guide p { margin: 0; line-height: 1.55; color: var(--ink); max-width: 400px; }
+.fc-guide .foot { width: 100%; justify-content: space-between; margin-top: 8px; }
+.fc-guide-dots { display: flex; gap: 8px; margin-top: 6px; }
+.fc-guide-dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 4px; background: var(--line); transition: width .2s; }
+.fc-guide-dots button.on { width: 22px; background: var(--accent); }
+/* Editor */
+.modal.fc-edit { width: min(640px, 100%); }
+.fc-edit-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fc-tools .row { flex-wrap: wrap; }
+.note-sheet.fc-sheet { container-type: inline-size; background: var(--paper); border-radius: calc(var(--radius) + 2px); box-shadow: var(--page-shadow); border: 0; }
+.modal .note-sheet.fc-sheet textarea { font-size: 3.4cqw; line-height: 5.3cqw; padding: 3cqw 3.4cqw; }
+.fc-check { display: flex !important; align-items: center; gap: 8px; font-weight: 500 !important; color: var(--ink) !important; font-size: 14px !important; }
+.fc-check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.fc-colors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.cover.fc-color { aspect-ratio: 16 / 9; border: 0; padding: 0; border-radius: var(--radius); }
+.cover.fc-color.on { outline: 3px solid var(--ink); outline-offset: 2px; }
+/* Studying */
+.fc-review { position: fixed; inset: 0; z-index: 48; background: var(--paper); display: flex; flex-direction: column; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.fc-rhead { display: flex; align-items: center; gap: 10px; padding: 10px 16px; }
+.fc-rtitle { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.fc-cram { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.fc-left { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.fc-undo[disabled] { opacity: .3; }
+.fc-prog { height: 4px; margin: 0 16px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.fc-prog i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 2px; transition: width .35s ease; }
+.fc-stage { flex: 1; min-height: 0; display: grid; place-items: center; padding: 20px 20px 8px; perspective: 1600px; overflow: hidden; }
+.fc-card-wrap { width: min(680px, 100%); max-height: 100%; display: grid; }
+.fc-card-wrap.enter { animation: fcIn .28s cubic-bezier(.2,.8,.3,1); }
+.fc-card-wrap.leave { animation: fcOut .17s ease-in forwards; }
+.fc-card-wrap.leave.g1 { animation-name: fcOutL; }
+@keyframes fcIn { from { opacity: 0; transform: translateY(18px) scale(.97); } }
+@keyframes fcOut { to { opacity: 0; transform: translateX(60px) rotate(2deg); } }
+@keyframes fcOutL { to { opacity: 0; transform: translateX(-60px) rotate(-2deg); } }
+.fc-card { display: grid; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.3,.7,.2,1); cursor: pointer; min-height: min(380px, 52vh); max-height: 100%; }
+.fc-card.flipped { transform: rotateY(180deg); cursor: default; }
+.fc-face { grid-area: 1 / 1; -webkit-backface-visibility: hidden; backface-visibility: hidden; background: var(--sheet); border-radius: calc(var(--radius) + 10px); box-shadow: var(--page-shadow), 0 18px 40px -18px rgba(0,0,0,.25); overflow: auto; display: flex; }
+.fc-face.back { transform: rotateY(180deg); }
+.fc-face-body { margin: auto; width: 100%; padding: 32px 36px; display: flex; flex-direction: column; gap: 16px; }
+.fc-face.front .fc-face-body { text-align: center; align-items: center; }
+.fc-q, .fc-a { width: 100%; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.fc-text { white-space: pre-wrap; font-size: 19px; line-height: 1.45; text-align: center; overflow-wrap: anywhere; }
+.fc-text.l { font-size: 23px; }
+.fc-text.xl { font-size: 32px; font-weight: 700; letter-spacing: -.01em; line-height: 1.2; }
+.fc-mini { opacity: .55; transform-origin: top center; }
+.fc-mini .fc-text.xl { font-size: 22px; }
+.fc-mini .fc-text.l { font-size: 18px; }
+.fc-mini .fc-view-sheet { max-width: 60%; margin-inline: auto; }
+.fc-face hr { width: 100%; border: 0; border-top: 1px dashed var(--line); margin: 0; }
+.fc-quote { margin: 0; padding: 12px 16px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 8px; font-family: var(--font-read); font-size: 18px; line-height: 1.55; text-align: left; align-self: stretch; }
+.fc-face .cloze { font-family: var(--font-read); font-size: 18px; line-height: 1.7; text-align: left; margin: 0; }
+.fc-inbook { align-self: center; }
+.fc-view-sheet { position: relative; width: 100%; container-type: inline-size; border-radius: 10px; background: var(--paper); overflow: hidden; }
+.fc-view-text { position: absolute; inset: 0; white-space: pre-wrap; text-align: left; font-size: 3.4cqw; line-height: 5.3cqw; padding: 3cqw 3.4cqw; overflow-wrap: anywhere; }
+.fc-view-sheet canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fc-rfoot { padding: 12px 16px 22px; display: flex; justify-content: center; }
+.fc-reveal { min-width: min(360px, 100%); min-height: 54px; font-size: 17px; font-weight: 700; border-radius: 999px; }
+.fc-grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: min(680px, 100%); }
+.fc-grade { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 60px; padding: 8px; border: 0; border-radius: calc(var(--radius) + 4px); font: inherit; color: var(--ink); cursor: pointer; background: color-mix(in srgb, var(--g) 16%, var(--sheet)); box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--g) 45%, transparent); transition: transform .08s; }
+.fc-grade:active { transform: translateY(2px); box-shadow: none; }
+.fc-grade b { font-size: 16px; }
+.fc-grade span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fc-grade.again, .fc-eg.again, .fc-ans-bar i.again { --g: var(--fc-again); }
+.fc-grade.hard, .fc-eg.hard, .fc-ans-bar i.hard { --g: var(--fc-hard); }
+.fc-grade.good, .fc-eg.good, .fc-ans-bar i.good { --g: var(--fc-good); }
+.fc-grade.easy, .fc-eg.easy, .fc-ans-bar i.easy { --g: var(--fc-easy); }
+.fc-end { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; animation: fcIn .35s ease; }
+.fc-end h2 { margin: 6px 0 0; font-size: 26px; }
+.fc-end p { margin: 0; color: var(--muted); max-width: 440px; line-height: 1.5; }
+.fc-ring { position: relative; width: 150px; height: 150px; }
+.fc-ring svg { width: 100%; height: 100%; }
+.fc-ring .trk { fill: none; stroke: var(--line); stroke-width: 11; }
+.fc-ring .val { fill: none; stroke: var(--accent); stroke-width: 11; stroke-linecap: round; animation: fcRing 1s cubic-bezier(.3,.7,.2,1); }
+@keyframes fcRing { from { stroke-dasharray: 0 400; } }
+.fc-ring > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.fc-ring b { font-size: 34px; font-weight: 800; }
+.fc-ring span { font-size: 13px; color: var(--muted); }
+.fc-end-grades { display: flex; gap: 10px; margin: 6px 0; }
+.fc-eg { display: flex; flex-direction: column; align-items: center; min-width: 76px; padding: 10px 8px; border-radius: var(--radius); background: color-mix(in srgb, var(--g) 14%, var(--sheet)); }
+.fc-eg b { font-size: 20px; } .fc-eg span { font-size: 12px; color: var(--muted); }
+.fc-end-acts { display: flex; gap: 10px; }
+.fc-end-acts .btn { min-height: 46px; padding: 0 24px; border-radius: 999px; }
+/* Charts */
+.fc-filter { display: flex; justify-content: flex-start; }
+.fc-select { height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--sheet); color: var(--ink); font: inherit; max-width: 100%; }
+.fc-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+@media (max-width: 760px) { .fc-tiles { grid-template-columns: repeat(2, 1fr); } }
+.fc-tile { display: flex; flex-direction: column; gap: 4px; padding: 16px; background: var(--sheet); border-radius: calc(var(--radius) + 4px); box-shadow: var(--page-shadow); }
+.fc-tile-l { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.fc-tile-l svg { width: 16px; height: 16px; }
+.fc-tile b { font-size: 34px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.fc-tile-s { font-size: 12px; color: var(--muted); }
+.fc-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 760px) { .fc-panels { grid-template-columns: 1fr; } }
+.fc-panel { background: var(--sheet); border-radius: calc(var(--radius) + 4px); box-shadow: var(--page-shadow); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.fc-panel-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.fc-panel-h h3 { margin: 0; font-size: 16px; }
+.fc-chart { position: relative; width: 100%; }
+.fc-hbars { display: flex; align-items: stretch; gap: 2px; padding-top: 16px; }
+.fc-col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; border-radius: 6px; cursor: default; }
+.fc-lane { height: var(--ch, 140px); width: 100%; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--line); }
+.fc-b { position: relative; display: block; width: min(70%, 18px); min-width: 3px; background: var(--accent); border-radius: 4px 4px 0 0; }
+.fc-peak { font-style: normal; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 2px; font-size: 11px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.fc-lab { height: 13px; font-size: 10px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: visible; }
+.fc-col.hot { background: var(--accent-soft); }
+.fc-col.hot .fc-b { filter: brightness(1.1); }
+.fc-heat { width: 100%; height: auto; display: block; max-height: 190px; }
+.fc-heat text { font: 600 9px var(--font-ui); fill: var(--muted); }
+.fc-heat .hot rect { stroke: var(--ink); stroke-width: 1.5; }
+.heat-wrap { overflow-x: auto; }
+.fc-legend.heat { justify-content: flex-end; gap: 4px; margin-top: 6px; font-size: 12px; }
+.fc-legend.heat i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+.fc-tip { position: absolute; z-index: 3; pointer-events: none; padding: 5px 9px; border-radius: 8px; background: var(--ink); color: var(--sheet); font-size: 12px; font-weight: 600; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.fc-answers { display: flex; flex-direction: column; gap: 10px; }
+.fc-ans { display: grid; grid-template-columns: 80px 1fr 44px; align-items: center; gap: 10px; font-size: 14px; }
+.fc-ans b { text-align: right; font-variant-numeric: tabular-nums; }
+.fc-ans-bar { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
+.fc-ans-bar i { display: block; height: 100%; border-radius: 5px; background: var(--g); }
+/* Giardino: the chunky soft look */
+[data-style="giardino"] .fc-hero, [data-style="giardino"] .fc-deck, [data-style="giardino"] .fc-tile, [data-style="giardino"] .fc-panel { box-shadow: 0 6px 0 #f3e3cd; border-radius: 26px; }
+[data-style="giardino"] .fc-face { box-shadow: 0 8px 0 #f0dfc8, 0 24px 40px -20px rgba(120,80,40,.3); border-radius: 30px; }
+[data-style="giardino"] .fc-art .gen b { font-weight: 800; }
+[data-style="giardino"] .fc-row { box-shadow: 0 3px 0 #f3e3cd; border-radius: 16px; }
+[data-style="giardino"] .fc-grade { box-shadow: 0 4px 0 color-mix(in srgb, var(--g) 50%, #f0dfc8); border-radius: 18px; }
+[data-style="giardino"] .fc-go, [data-style="giardino"] .fc-reveal { box-shadow: 0 4px 0 #c9b9a3; }
+[data-style="giardino"] .fc-chip { background: #fff3e4; }
+[data-style="carta"] .fc-text.xl, [data-style="carta"] .fc-big b, [data-style="carta"] .fc-tile b { font-family: var(--font-read); }
+/* ===== Appunti's own keyboard (app in Swift Playgrounds) ===== */
+.kbd[hidden] { display: none !important; }
+/* With the keyboard up the dialog is short: its title and its buttons stay in view. */
+.modal.fc-edit .fc-edit-top { display: grid; gap: 10px; }
+html.kbd-up .modal .fc-edit-top { position: sticky; top: -18px; z-index: 3; background: var(--sheet); margin: -18px -18px 0; padding: 18px 18px 8px; }
+html.kbd-up .modal > .foot { position: sticky; bottom: -18px; z-index: 3; background: var(--sheet); margin: 0 -18px -18px; padding: 10px 18px 18px; }
+.fc-sheet textarea::placeholder { color: var(--muted); opacity: .6; }
+.kbd { position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; padding: 8px max(8px, env(safe-area-inset-left, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--paper) 88%, var(--ink) 12%); box-shadow: 0 -6px 24px rgba(0,0,0,.12); display: flex; flex-direction: column; gap: 7px; touch-action: none; }
+.kbd-row { display: flex; gap: 7px; justify-content: center; }
+.kbd-k { flex: 1 1 0; height: 58px; border: 0; border-radius: 9px; background: var(--sheet); color: var(--ink); font: 400 24px var(--font-ui); box-shadow: 0 1px 0 rgba(0,0,0,.2); padding: 0 6px; touch-action: none; min-width: 0; white-space: nowrap; }
+.kbd-k.sp { background: color-mix(in srgb, var(--sheet) 70%, var(--ink) 14%); font-size: 17px; }
+.kbd-row.r1 { padding-left: 2.6%; }
+.kbd-k.k-BS { flex-grow: 1.45; } .kbd-k.k-ENTER { flex-grow: 1.9; }
+.kbd-k.k-SHIFT { flex-grow: 1.35; }
+.kbd-k.k-NUM, .kbd-k.k-ABC { flex-grow: 1.9; } .kbd-k.k-SYM { flex-grow: 1.35; }
+.kbd-k.k-SPACE { flex-grow: 7.4; } .kbd-k.k-HIDE { flex-grow: 1.4; }
+.kbd-k.on { background: var(--sheet); color: var(--accent); }
+.kbd-k.caps { box-shadow: inset 0 -3px 0 var(--accent); }
+.kbd-k.down { filter: brightness(.86); }
+.kbd { position: fixed; }
+.kbd-pop { position: absolute; display: flex; gap: 2px; padding: 5px; background: var(--sheet); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.25); z-index: 2; }
+.kbd-pop span { min-width: 48px; height: 52px; display: grid; place-items: center; font: 400 24px var(--font-ui); border-radius: 8px; color: var(--ink); }
+.kbd-pop span.on { background: var(--accent); color: var(--sheet); }
+html.kbd-up .scrim { padding-bottom: calc(var(--kbd-h, 300px) + 12px); }
+html.kbd-up .modal { max-height: 100%; }
+html.kbd-up .qpage-view { bottom: var(--kbd-h, 300px); }
 </style>
 <div class="app" id="app"></div>
 <input type="file" id="filePick" class="vh" tabindex="-1" aria-hidden="true" accept=".epub,.pdf,.mobi,.azw,.azw3,.prc,.zip,application/epub+zip,application/pdf,application/x-mobipocket-ebook">
@@ -894,6 +1165,10 @@ const ICON = {
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
   more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  cards: '<rect x="3" y="8" width="13" height="12" rx="2"/><path d="M7.5 4.5h11a2 2 0 012 2v10"/>',
+  flame: '<path d="M12 3c.6 3.4 5 5.6 5 10.5a5 5 0 01-10 0c0-2.4 1.3-3.6 2-5.5 1.4 1 2.2 2.4 2.2 4 1.2-1.8 1.4-5.5.8-9z"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   back: '<path d="M15 18l-6-6 6-6"/>',
   next: '<path d="M9 18l6-6-6-6"/>',
   hl: '<path d="M9 11l-6 6v3h3l6-6"/><path d="M22 6l-8.5 8.5-3-3L19 3z"/>',
@@ -924,6 +1199,15 @@ const ICON = {
   grip: '<circle cx="9" cy="6" r="1" fill="currentColor"/><circle cx="15" cy="6" r="1" fill="currentColor"/><circle cx="9" cy="12" r="1" fill="currentColor"/><circle cx="15" cy="12" r="1" fill="currentColor"/><circle cx="9" cy="18" r="1" fill="currentColor"/><circle cx="15" cy="18" r="1" fill="currentColor"/>',
   marker: '<path d="M6 20h12"/><path d="M8 16l2-6 6-6 4 4-6 6-6 2z"/>',
   eraser: '<path d="M8 20h12"/><path d="M4 15l9-9 6 6-7 7H8z"/>',
+  layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 16.5l9 5 9-5"/>',
+  fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><rect x="8.5" y="8.5" width="7" height="7" rx="1"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0112 5c6.4 0 10 7 10 7a17 17 0 01-3.2 4.1M6.6 6.6A17 17 0 002 12s3.6 7 10 7a9.7 9.7 0 005.4-1.6"/><path d="M9.9 9.9a3 3 0 004.2 4.2"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>',
+  unlock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 017.5-2"/>',
+  dup: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>',
+  palette: '<path d="M12 3a9 9 0 100 18c1.2 0 1.8-.8 1.8-1.7 0-1.3-1.1-1.6-1.1-2.8 0-1 .8-1.7 1.8-1.7H17a4 4 0 004-4c0-4.3-4-7.8-9-7.8z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
   lasso: '<ellipse cx="12" cy="9" rx="8" ry="5" stroke-dasharray="3 3"/><path d="M8 13c-1 3 0 6 3 7"/>',
   reload: '<path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 4v7h-7"/>',
   undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/>',
@@ -1000,6 +1284,17 @@ const Palm = {
 ['pointerdown', 'pointermove', 'pointerup'].forEach((t) => window.addEventListener(t, (e) => { if (e.pointerType === 'pen' && (t !== 'pointermove' || e.buttons)) Palm.penT = performance.now(); }, { capture: true, passive: true }));
 window.addEventListener('touchstart', (e) => { if ([...e.touches].some((t) => t.touchType === 'stylus')) Palm.penT = performance.now(); }, { capture: true, passive: true });
 
+// A field focused without the keyboard (by a timer, or after the keyboard was closed) keeps its
+// focus, and iPadOS then ignores a tap on it: the keyboard never comes. Let that tap focus it anew.
+document.addEventListener('touchstart', (e) => {
+  const t = e.target;
+  if (!t || t !== document.activeElement || !/^(INPUT|TEXTAREA)$/.test(t.tagName)) return;
+  if ([...e.touches].some((x) => x.touchType === 'stylus')) return;
+  const vv = window.visualViewport;
+  if (vv && window.innerHeight - vv.height > 120) return; // the keyboard is already up
+  t.blur();
+}, { capture: true, passive: true });
+
 function modal(build) {
   const scrim = el('div', { class: 'scrim' });
   const box = el('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' });
@@ -1027,10 +1322,15 @@ function modal(build) {
   });
   scrim.addEventListener('pointercancel', () => { downOut = null; });
   // Fallback when the system turned the tap into a click only.
-  scrim.addEventListener('click', (e) => { if (e.target === scrim && performance.now() - Palm.penT > 600) close(); });
+  // Not for the click of the very tap that opened the window (a button that opens it on
+  // pointerdown, like Definisci: its click lands on the scrim and closed it at once).
+  const born = performance.now();
+  scrim.addEventListener('click', (e) => { if (e.target === scrim && performance.now() - Palm.penT > 600 && performance.now() - born > 500) close(); });
   document.addEventListener('keydown', onKey);
   build(box, close);
   if (!closed) document.body.append(scrim);
+  // iPadOS opens the keyboard only for a focus given during the tap itself (not in a timer).
+  if (!closed && box._focus) { try { box._focus.focus({ preventScroll: true }); if (box._focus.tagName === 'INPUT') box._focus.select(); } catch {} }
   return close;
 }
 
@@ -1187,6 +1487,166 @@ const Diag = {
     this.el.classList.toggle('bad', fps < 50 || worst > 50);
   },
 };
+// ---------- Appunti's own keyboard (iPad app inside Swift Playgrounds) ----------
+// On iPadOS 27, apps run from Swift Playgrounds get no system keyboard: a field takes the
+// focus, the caret blinks, nothing comes up (Apple forum thread 857070). In the app (and
+// only there, or when turned on by hand with localStorage 'appunti-kbd' = '1') a keyboard
+// drawn by the page docks at the bottom whenever a text field has the focus.
+const Kbd = {
+  on: false, el: null, field: null, layer: 'abc', shift: false, caps: false,
+  init() {
+    let forced = null;
+    try { forced = localStorage.getItem('appunti-kbd'); } catch {}
+    this.on = forced === '1' || (forced !== '0' && !!window.appuntiNative);
+    if (!this.on) return;
+    document.documentElement.classList.add('own-kbd');
+    document.addEventListener('focusin', (e) => { if (this.isField(e.target)) this.show(e.target); }, true);
+    // A tap anywhere else (not on a field, not on the keyboard) closes it, like the system one.
+    document.addEventListener('pointerdown', (e) => {
+      if (!this.el || this.el.hidden || this.el.contains(e.target) || this.isField(e.target)) return;
+      const f = this.field; this.hide(); f?.blur();
+    }, true);
+    document.addEventListener('focusout', () => setTimeout(() => { if (!this.isField(document.activeElement)) this.hide(); }, 60), true);
+  },
+  isField(t) {
+    if (!t || t.readOnly || t.disabled) return false;
+    if (t.tagName === 'TEXTAREA') return true;
+    return t.tagName === 'INPUT' && /^(text|search|url|email|number|)$/.test(t.type || '');
+  },
+  show(field) {
+    this.field = field;
+    if (!this.el) this.build();
+    this.shift = !field.value; // a capital letter to start, like the system keyboard
+    this.render();
+    this.el.hidden = false;
+    document.documentElement.style.setProperty('--kbd-h', this.el.offsetHeight + 'px');
+    document.documentElement.classList.add('kbd-up');
+    if (field.tagName === 'INPUT') requestAnimationFrame(() => field.scrollIntoView?.({ block: 'nearest' }));
+  },
+  hide() {
+    if (!this.el || this.el.hidden) return;
+    this.el.hidden = true; this.field = null;
+    document.documentElement.classList.remove('kbd-up');
+  },
+  build() {
+    this.el = el('div', { class: 'kbd noselect', role: 'group', 'aria-label': 'Tastiera', hidden: true });
+    // Keys keep the focus in the field: nothing here may take it.
+    this.el.addEventListener('pointerdown', (e) => e.preventDefault());
+    this.el.addEventListener('mousedown', (e) => e.preventDefault());
+    this.el.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+    document.body.append(this.el);
+  },
+  // The usual iPad layout: always four rows, so the keyboard keeps its height in every mode.
+  rows() {
+    if (this.layer === '123') return [
+      ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'BS'],
+      ['-', '/', ':', ';', '(', ')', '€', '&', '@', 'ENTER'],
+      ['SYM', '.', ',', '?', '!', "'", '"', 'SYM'],
+      ['ABC', 'SPACE', 'ABC', 'HIDE'],
+    ];
+    if (this.layer === 'sym') return [
+      ['[', ']', '{', '}', '#', '%', '^', '*', '+', '=', 'BS'],
+      ['_', '\\', '|', '~', '<', '>', '$', '£', '•', 'ENTER'],
+      ['NUM', '.', ',', '?', '!', "'", '"', 'NUM'],
+      ['ABC', 'SPACE', 'ABC', 'HIDE'],
+    ];
+    return [
+      ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', 'BS'],
+      ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', 'ENTER'],
+      ['SHIFT', 'z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', 'SHIFT'],
+      ['NUM', 'SPACE', 'NUM', 'HIDE'],
+    ];
+  },
+  // Hold a key for the accented letters, as on the iPad.
+  ALT: { a: 'àáâäã', e: 'èéêë', i: 'ìíîï', o: 'òóôöõ', u: 'ùúûü', c: 'çć', n: 'ñ', s: 'ß', y: 'ÿ', "'": '’‘`', '"': '“”«»', '-': '–—', '.': '…', '?': '¿', '!': '¡', '€': '$£¥' },
+  render() {
+    const up = this.shift || this.caps;
+    const label = { SHIFT: '⇧', BS: '⌫', SPACE: '', ENTER: this.field?.tagName === 'TEXTAREA' ? 'invio' : 'OK', HIDE: '⌨︎⌄', NUM: '.?123', ABC: 'ABC', SYM: '#+=' };
+    this.el.replaceChildren(...this.rows().map((r, ri) => el('div', { class: 'kbd-row r' + ri }, ...r.map((k) => {
+      const special = k in label;
+      const txt = special ? label[k] : up ? k.toUpperCase() : k;
+      const b = el('button', { type: 'button', tabindex: '-1', class: 'kbd-k' + (special ? ' sp k-' + k : '') + (k === 'SHIFT' && (this.shift || this.caps) ? ' on' : '') + (k === 'SHIFT' && this.caps ? ' caps' : ''), 'aria-label': k === 'SPACE' ? 'Spazio' : k === 'BS' ? 'Cancella' : k === 'HIDE' ? 'Chiudi la tastiera' : txt, text: txt });
+      this.bindKey(b, k);
+      return b;
+    }))));
+  },
+  bindKey(b, k) {
+    let rep = 0, held = 0, pop = null, pick = -1;
+    const alts = !(k in { SHIFT: 1, BS: 1, SPACE: 1, ENTER: 1, HIDE: 1, NUM: 1, ABC: 1, SYM: 1 }) && this.ALT[k.toLowerCase()];
+    const caseOf = (c) => (this.shift || this.caps) ? c.toUpperCase() : c;
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      try { b.setPointerCapture(e.pointerId); } catch {}
+      b.classList.add('down');
+      if (k === 'BS') { this.press(k); held = setTimeout(() => { rep = setInterval(() => this.press(k), 70); }, 420); }
+      else if (k === 'SHIFT') { const t = performance.now(); if (t - (this._shiftT || 0) < 320) { this.caps = true; this.shift = false; } else { this.caps = false; this.shift = !this.shift; } this._shiftT = t; this.render(); }
+      else if (alts) held = setTimeout(() => {
+        const chars = [k, ...alts].map(caseOf);
+        pop = el('div', { class: 'kbd-pop' }, ...chars.map((c) => el('span', { text: c })));
+        this.el.append(pop);
+        const r = b.getBoundingClientRect(), kr = this.el.getBoundingClientRect();
+        pop.style.left = Math.max(4, Math.min(kr.width - pop.offsetWidth - 4, r.left - kr.left)) + 'px';
+        pop.style.top = (r.top - kr.top - pop.offsetHeight - 6) + 'px';
+        pick = 0; pop.children[0].classList.add('on');
+        pop._chars = chars;
+      }, 380);
+    });
+    b.addEventListener('pointermove', (e) => {
+      if (!pop) return;
+      const spans = [...pop.children];
+      let best = 0, bd = 1e9;
+      spans.forEach((sp, i) => { const r = sp.getBoundingClientRect(); const d = Math.abs(e.clientX - (r.left + r.width / 2)); if (d < bd) { bd = d; best = i; } });
+      if (best !== pick) { spans[pick]?.classList.remove('on'); spans[best].classList.add('on'); pick = best; }
+    });
+    const up = (e) => {
+      if (!b.classList.contains('down')) return;
+      b.classList.remove('down'); clearTimeout(held); clearInterval(rep);
+      if (pop) { const c = pop._chars[pick]; pop.remove(); pop = null; if (e.type === 'pointerup' && c) this.typeChar(c); return; }
+      if (e.type === 'pointerup' && k !== 'BS' && k !== 'SHIFT') this.press(k);
+    };
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+  },
+  typeChar(c) {
+    this.insert(c);
+    if (this.shift) { this.shift = false; this.render(); }
+  },
+  press(k) {
+    const f = this.field;
+    if (!f || !document.contains(f)) { this.hide(); return; }
+    if (k === 'HIDE') { f.blur(); this.hide(); return; }
+    if (k === 'NUM' || k === 'ABC' || k === 'SYM') { this.layer = k === 'NUM' ? '123' : k === 'ABC' ? 'abc' : 'sym'; this.render(); return; }
+    if (k === 'ENTER') {
+      if (f.tagName === 'TEXTAREA') { this.insert('\n'); return; }
+      const ev = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true });
+      if (f.dispatchEvent(ev)) { f.form?.requestSubmit?.(); }
+      return;
+    }
+    if (k === 'BS') { this.erase(); return; }
+    // Two spaces in a row: a full stop, as on the iPad.
+    if (k === 'SPACE') { const v = f.value, i = f.selectionStart; if (i > 1 && v[i - 1] === ' ' && /[\p{L}\p{N}]/u.test(v[i - 2]) && performance.now() - (this._spT || 0) < 700) { f.setSelectionRange(i - 1, i); this.insert('. '); this.shift = true; this.render(); this._spT = 0; return; } this._spT = performance.now(); }
+    const ch = k === 'SPACE' ? ' ' : (this.shift || this.caps) ? k.toUpperCase() : k;
+    this.insert(ch);
+    if (this.layer !== 'abc' && k === 'SPACE') { this.layer = 'abc'; this.render(); }
+    if (this.shift && k !== 'SPACE') { this.shift = false; this.render(); }
+    // After ". " the next letter starts with a capital, like the system keyboard.
+    if (k === 'SPACE' && /[.!?]\s$/.test(f.value.slice(0, f.selectionStart))) { this.shift = true; this.render(); }
+  },
+  insert(s) {
+    const f = this.field;
+    const a = f.selectionStart ?? f.value.length, b = f.selectionEnd ?? a;
+    f.setRangeText(s, a, b, 'end');
+    f.dispatchEvent(new InputEvent('input', { bubbles: true, data: s, inputType: 'insertText' }));
+  },
+  erase() {
+    const f = this.field;
+    let a = f.selectionStart ?? f.value.length, b = f.selectionEnd ?? a;
+    if (a === b) { if (!a) return; a -= [...f.value.slice(0, a)].pop().length; }
+    f.setRangeText('', a, b, 'end');
+    f.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }));
+    if (!f.value) { this.shift = true; this.render(); }
+  },
+};
+Kbd.init();
 // ---------- Storage ----------
 // Book files stay on this device (IndexedDB). Records (books' details, notes,
 // notebook pages, handwriting) are kept on this device AND, when the page runs
@@ -1746,7 +2206,13 @@ async function readMetadata(file, format) {
       const cover = await pdfCover(doc).catch(() => null);
       const info = meta?.info || {};
       doc.destroy();
-      return { title: (info.Title || '').trim() || null, author: (info.Author || '').trim() || null, cover };
+      // Many PDFs carry placeholder metadata ("untitled", "anonymous", "Microsoft Word - x.docx"):
+      // then the file name is the better title.
+      const junkT = /^(untitled|senza titolo|sans titre|unknown|document\d*|documento\d*|title|titolo|\.?)$/i;
+      const junkA = /^(anonymous|unknown|user|utente|admin|author|autore|owner|\.?)$/i;
+      let title = (info.Title || '').trim().replace(/^Microsoft (Word|PowerPoint) - /i, '').replace(/\.(docx?|pptx?|odt|pages|tex)$/i, '').trim();
+      const author = (info.Author || '').trim();
+      return { title: title && !junkT.test(title) ? title : null, author: author && !junkA.test(author) ? author : null, cover };
     }
     if (format === 'epub') {
       const b = await openEPUB(file);
@@ -2277,12 +2743,30 @@ async function FlowEngine(book, blob, pane) {
   const pageMask = el('div', { class: 'page-mask', hidden: true }), pageMaskTop = el('div', { class: 'page-mask top', hidden: true });
   // Reading by pages: where you are in the chapter ("3 / 12"), and the chapter's end.
   const pageNo = el('div', { class: 'page-badge epub-pages', hidden: true, 'aria-live': 'polite' });
+  // The page number: a turn moves less than a screen (it starts on a whole line and keeps a
+  // margin top and bottom), so the step is estimated from that, and the turns themselves
+  // are counted exactly (pageAt), so the number never lags behind.
+  let pageAt = null;
+  const pageStep = () => {
+    const lh = parseFloat(getComputedStyle(article.querySelector('p') || article).lineHeight) || 28;
+    return Math.max(1, scroller.clientHeight - 36 - Math.max(36, reserve()) - lh / 2);
+  };
   const syncPageNo = () => {
     if (!scroller.paged) { pageNo.hidden = true; return; }
-    const h = Math.max(1, scroller.clientHeight - 24), total = Math.max(1, Math.ceil((article.scrollHeight + 40) / h));
-    const at = Math.min(total, Math.floor((scroller.scrollTop + 4) / h) + 1);
+    const step = pageStep(), top = scroller.scrollTop;
+    const est = top < 2 ? 1 : Math.round(top / step) + 1;
+    const at = pageAt && Math.abs(pageAt.top - top) < 3 ? pageAt.n : est;
+    const total = pageTotal(step, at);
     const end = article.getBoundingClientRect().bottom <= scroller.getBoundingClientRect().bottom + 2;
     pageNo.hidden = false; pageNo.textContent = end ? `Fine del capitolo · gira pagina per il successivo` : `${at} / ${total}`;
+  };
+  const pageTotal = (step, at = 1) => Math.max(at, 1 + Math.ceil(Math.max(0, article.scrollHeight - scroller.clientHeight + 72) / step));
+  const curPage = () => {
+    const t = scroller.scrollTop, step = pageStep();
+    if (pageAt && Math.abs(pageAt.top - t) < 3) return pageAt.n;
+    // The chapter's end on screen: the last page, whatever the estimate says.
+    if (t >= 2 && article.getBoundingClientRect().bottom <= scroller.getBoundingClientRect().bottom + 2) return pageTotal(step);
+    return t < 2 ? 1 : Math.round(t / step) + 1;
   };
   scroller.addEventListener('scroll', debounce(syncPageNo, 80), { passive: true });
   pane.replaceChildren(scroller, pageMask, pageMaskTop, pageNo, el('nav', { class: 'chapbar' }, prev, gridBtn, select, next));
@@ -2350,6 +2834,7 @@ async function FlowEngine(book, blob, pane) {
   scroller.pageTurn = async (d) => {
     Chrome.hide();
     const sr = scroller.getBoundingClientRect(), top = scroller.scrollTop, h = scroller.clientHeight;
+    const was = curPage(); pageAt = null;
     if (d > 0) {
       const endShown = article.getBoundingClientRect().bottom <= sr.bottom + 2;
       // The chapter changes only with a deliberate hold on the edge (3 seconds), not a tap.
@@ -2384,6 +2869,7 @@ async function FlowEngine(book, blob, pane) {
       if (pageStack.length && pageStack[pageStack.length - 1] < top) scroller.scrollTop = pageStack.pop();
       else { pageStack = []; scroller.scrollTop = Math.max(0, top - h + Math.max(PM, reserve()) + PM + 8); if (scroller.scrollTop > 0) alignTop(); }
     }
+    pageAt = { top: scroller.scrollTop, n: scroller.scrollTop < 2 ? 1 : Math.max(1, was + (d > 0 ? 1 : -1)) };
     fitMask(); flash(); syncPageNo();
   };
   const setPaged = () => {
@@ -3217,7 +3703,7 @@ const Notebook = {
           this.renderItems(); this.markDirty(); close();
         } }));
       box.append(foot);
-      setTimeout(() => ta.focus(), 50);
+      box._focus = ta;
     });
   },
 };
@@ -3488,6 +3974,7 @@ const LiveInk = {
     this.ensure();
     cancelAnimationFrame(this.raf); this.raf = 0;
     this.opt = opt; this.pts = []; this.queue = []; this.pred = []; this.bb = null;
+    this.cv.style.opacity = opt.opacity != null && opt.opacity < 1 ? String(opt.opacity) : '';
     this.cv.getContext('2d').clearRect(0, 0, this.cv.width, this.cv.height);
     this.add(e);
   },
@@ -5485,7 +5972,7 @@ function undoReading() {
   const a = Read.undo.pop();
   if (!a) { toast('Niente da annullare'); return; }
   if (a.kind === 'ink') a.ink.remove(a.s);
-  else if (a.kind === 'cv') { a.after = { s: Canvas.strokes.slice(), i: JSON.stringify(Canvas.items) }; Canvas.restore(a); }
+  else if (a.kind === 'cv') { a.after = Canvas.state(); Canvas.restore(a); }
   else if (a.kind === 'unsym') { a.rec = Store.get(a.id); Store.remove(a.id); a.ink.restore(a.list); }
   else if (a.kind === 'nb') { if (Notebook.els && Notebook.book?.id === a.book) Notebook.doUndo(); }
   else if (a.kind === 'note') { a.rec = Store.get(a.id); S.engine?.removeHighlight(a.id); Store.remove(a.id); }
@@ -5500,7 +5987,7 @@ function redoReading() {
   const a = Read.redo.pop();
   if (!a) { toast('Niente da ripetere'); return; }
   if (a.kind === 'ink') a.ink.restore([a.s]);
-  else if (a.kind === 'cv') Canvas.restore({ ...a, s: a.after.s, i: a.after.i });
+  else if (a.kind === 'cv') Canvas.restore({ ...a, ...a.after });
   else if (a.kind === 'unsym') { a.ink.removeMany(a.list); if (a.rec) Store.put(a.rec); }
   else if (a.kind === 'nb') { if (Notebook.els && Notebook.book?.id === a.book) Notebook.doRedo(); }
   else if (a.kind === 'note') { if (a.rec) Store.put(a.rec); }
@@ -5538,7 +6025,7 @@ function redoReading() {
     const n = g.max;
     reset();
     if (!ok) return;
-    if (document.querySelector('.scrim, .qpage-view')) {
+    if (document.querySelector('.scrim, .qpage-view, .fc-review')) {
       // Inside a note or symbol window the gesture undoes there.
       const mu = Read.modalUndo;
       if (mu && document.body.contains(mu.box)) { if (n === 2) mu.undo(); else if (n === 3) mu.redo(); }
@@ -5820,7 +6307,7 @@ function readerToolbar(opts = {}) {
       if (Read.tool === 'eraser') sw.innerHTML = icon(Read.eraseWhole ? 'eraseWhole' : 'erasePart');
       else {
         const c = toolColor(Read.tool) || Notebook.colorOf(Read.pen);
-        const px = Read.tool === 'pen' || Read.tool === 'pencil' || (opts.canvas && Read.tool === 'hl') ? (SIZES[Read.size] || 3.5) * 2.4 : 16;
+        const px = opts.canvas && ['pen', 'pencil', 'hl'].includes(Read.tool) ? CvBrush.dot(Read.tool) : Read.tool === 'pen' || Read.tool === 'pencil' ? (SIZES[Read.size] || 3.5) * 2.4 : 16;
         sw.append(el('span', { class: 'style-dot', style: { background: c, width: px + 'px', height: px + 'px' } }));
       }
       kids.push(el('span', { class: 'sep' }), sw);
@@ -5837,14 +6324,15 @@ function readerToolbar(opts = {}) {
         const names = { ink: 'Nero', blue: 'Blu', red: 'Rosso', green: 'Verde', orange: 'Arancione' };
         rows.push(el('div', { class: 'fly-row' }, ...Object.keys(PEN_COLORS).map((k) => el('button', { type: 'button', class: 'swatch' + (Read.pen === k ? ' on' : ''), title: names[k] || k, 'aria-label': names[k] || k, style: { background: Notebook.colorOf(k) }, onclick: () => { Read.pen = k; save(); sync(); openFly(); } }))),
           el('div', { class: 'fly-row' }, ...RecentColors.get().slice(0, 4).map((c) => el('button', { type: 'button', class: 'swatch' + (Read.pen === c ? ' on' : ''), 'aria-label': 'Colore ' + c, style: { background: c }, onclick: () => { Read.pen = c; save(); sync(); openFly(); } })),
-            el('button', { type: 'button', class: 'swatch all-colors', title: 'Tutti i colori', 'aria-label': 'Tutti i colori', style: { background: rainbow }, onclick: () => { fly.remove(); colorPicker(Notebook.colorOf(Read.pen), (c) => { Read.pen = c; save(); sync(); }, 'Colore della penna'); } })), sizeRow());
+            el('button', { type: 'button', class: 'swatch all-colors', title: 'Tutti i colori', 'aria-label': 'Tutti i colori', style: { background: rainbow }, onclick: () => { fly.remove(); colorPicker(Notebook.colorOf(Read.pen), (c) => { Read.pen = c; save(); sync(); }, 'Colore della penna'); } })), opts.canvas ? cvSliders(Read.tool, sync) : sizeRow());
       } else if (Read.tool === 'hl' || Read.tool === 'ul') {
         rows.push(el('div', { class: 'fly-row' }, ...hlColors().map(([k, c]) => el('button', { type: 'button', class: 'swatch' + (Read.color === k ? ' on' : ''), title: c.name, 'aria-label': c.name, style: { background: c.solid }, onclick: () => { Read.color = k; save(); sync(); openFly(); } }))));
-        if (opts.canvas && Read.tool === 'hl') rows.push(sizeRow());
+        if (opts.canvas && Read.tool === 'hl') rows.push(cvSliders('hl', sync));
       } else if (Read.tool === 'eraser') {
         const opt = (whole, name, label) => el('button', { type: 'button', class: 'btn' + (!!Read.eraseWhole === whole ? ' on' : ''), title: label, 'aria-label': label, 'aria-pressed': String(!!Read.eraseWhole === whole), onclick: () => { Read.eraseWhole = whole; save(); sync(); openFly(); } }, el('span', { html: icon(name) }), el('span', { class: 'fly-label', text: label }));
         const scr = el('button', { type: 'button', class: 'btn' + (Read.scribble !== false ? ' on' : ''), 'aria-pressed': String(Read.scribble !== false), onclick: () => { Read.scribble = Read.scribble === false; save(); sync(); openFly(); } }, el('span', { html: icon('scribble') }), el('span', { class: 'fly-label', text: 'Scarabocchio cancella' }));
         rows.push(el('div', { class: 'fly-col' }, opt(false, 'erasePart', 'Precisa'), opt(true, 'eraseWhole', 'Tratto intero'), el('hr', { class: 'fly-hr' }), scr));
+        if (opts.canvas) rows.push(cvSliders('eraser', sync));
       } else return;
       rows.push(el('div', { class: 'fly-row fly-foot' }, el('button', { type: 'button', class: 'btn flip', title: 'Sposta la barra sull\'altro lato', 'aria-label': 'Sposta la barra sull\'altro lato', html: icon(Read.side === 'left' ? 'next' : 'back') + `<span class="fly-label">${Read.side === 'left' ? 'Barra a destra' : 'Barra a sinistra'}</span>`,
         onclick: () => { Read.side = Read.side === 'left' ? 'right' : 'left'; save(); Read.barPos = null; try { localStorage.removeItem('appunti-barpos'); } catch {} document.querySelectorAll('.read-tools').forEach((b) => { b.classList.toggle('right', Read.side === 'right'); Object.assign(b.style, { left: '', top: '', right: '', transform: '' }); }); fly.remove(); sync(); } })));
@@ -6189,8 +6677,10 @@ Rispondi solo con un oggetto JSON con queste chiavi:
   window.addEventListener('pointerleave', reset, true);
 })();
 // ---------- Infinite canvas ("Tela") ----------
-// One per book. The Pencil draws, a finger pans, two fingers zoom (mouse: wheel
-// pans, Ctrl/⌘ + wheel zooms). "Collega nota" drops a card linked to a note: tap
+// One per book, made to feel like Concepts: the Pencil draws, a finger pans, two
+// fingers zoom and rotate (mouse: wheel pans, Ctrl/⌘ + wheel zooms). Layers, a grid
+// that follows the view, perfect shapes when the Pencil is held still at the end of a
+// stroke, and a selection that moves, scales, rotates, duplicates and recolours. "Collega nota" drops a card linked to a note: tap
 // it to open the note, hold it for more (go to the place in the book, remove).
 const Canvas = {
   book: null, root: null, rec: null, strokes: [], items: [], view: { x: 0, y: 0, z: 1 },
@@ -6207,17 +6697,25 @@ const Canvas = {
     this.items = JSON.parse(JSON.stringify(this.rec.items || []));
     this.links = JSON.parse(JSON.stringify(this.rec.links || []));
     this.strokes = [];
-    try { this.view = JSON.parse(localStorage.getItem('appunti-cv-' + book.id)) || { x: 0, y: 0, z: 1 }; } catch { this.view = { x: 0, y: 0, z: 1 }; }
+    this.layers = JSON.parse(JSON.stringify(this.rec.layers || [{ id: 'l0', name: 'Livello 1' }]));
+    this.layer = this.layers.some((l) => l.id === this.rec.layer) ? this.rec.layer : this.layers[this.layers.length - 1].id;
+    this.grid = this.rec.grid || 'dots';
+    this.sel = null; this.pathOf = new Map();
+    try { this.view = { x: 0, y: 0, z: 1, r: 0, ...JSON.parse(localStorage.getItem('appunti-cv-' + book.id)) }; } catch { this.view = { x: 0, y: 0, z: 1, r: 0 }; }
+    if (!this.rotateOn) this.view.r = 0;
     this.build();
     this.adoptPages();
     this.renderItems();
     this.strokes = await Store.loadStrokes(id, this.rec.chunks);
+    const ids = new Set(this.layers.map((l) => l.id));
+    for (const st of this.strokes) if (!ids.has(st.l)) st.l = this.layers[0].id;
     this.redraw();
   },
 
   close() {
     if (!this.root) return;
     if (this.recallMode) this.endRecall();
+    this.clearSel();
     this._closeSheet?.(); this._closeSheet = null;
     this.saveNow();
     for (const t of this.thumbs.values()) t.cv.width = t.cv.height = 0;
@@ -6243,13 +6741,19 @@ const Canvas = {
     svg.append(links, world, recall);
     const items = el('div', { class: 'cv-items' });
     // Ink sits above the cards, so you can write over them.
-    const stage = el('div', { class: 'cv-stage', 'aria-label': 'Tela infinita: scrivi con la Pencil, sposta e ingrandisci col dito' }, items, svg);
-    const zl = el('button', { class: 'btn zl', type: 'button', title: 'Zoom: tocca per tornare al 100%', onclick: () => this.setView({ ...this.view, z: 1 }) });
+    // The grid lives in its own SVG under everything; its pattern follows the view.
+    const grid = document.createElementNS(SVGNS, 'svg');
+    grid.setAttribute('class', 'cv-grid');
+    grid.innerHTML = '<defs><pattern id="cv-gp" patternUnits="userSpaceOnUse"></pattern></defs><rect width="100%" height="100%" fill="url(#cv-gp)"/>';
+    const stage = el('div', { class: 'cv-stage', 'aria-label': 'Tela infinita: scrivi con la Pencil, sposta, ingrandisci e ruota col dito' }, grid, items, svg);
+    const zl = el('button', { class: 'btn zl', type: 'button', title: 'Zoom: tocca per tornare al 100% e dritto', onclick: () => this.resetZoom() });
     const bar = el('header', { class: 'bar' },
       ibtn('back', 'Torna al libro', () => this.close()),
       el('div', { class: 'title', text: 'Tela – ' + this.book.title }),
       ibtn('link', 'Richiama simboli e note sulla tela', (e) => this.linkMenu(e.currentTarget)),
       ibtn('newpage', 'Nuovo foglio: una pagina a righe da scrivere, posata sulla tela', () => this.newSheet()),
+      ibtn('layers', 'Livelli', (e) => this.layersPanel(e.currentTarget)),
+      ibtn('grid', 'Sfondo, rotazione, esporta', (e) => this.canvasMenu(e.currentTarget)),
       zl,
       ibtn('recall', 'Richiamo: ridisegna la mappa a memoria, poi confronta', () => this.startRecall()),
       ibtn('tag', 'Evidenzia le note con un tag', (e) => {
@@ -6258,10 +6762,10 @@ const Canvas = {
         popMenu(e.currentTarget, [{ label: (this.tag ? '' : '✓ ') + 'Tutte le note', onClick: () => { this.tag = null; this.renderItems(); } }, 'sep',
           ...tags.map((t) => ({ label: (this.tag === t ? '✓ ' : '') + '#' + t, onClick: () => { this.tag = t; this.renderItems(); } }))]);
       }, { cls: 'cv-tagbtn' }),
-      ibtn('home', 'Torna all\'inizio della tela', () => this.setView({ x: 0, y: 0, z: 1 })));
+      ibtn('fit', 'Mostra tutto', () => this.fit()));
     this.root = el('div', { class: 'cv-view' }, bar, stage, readerToolbar({ canvas: true }));
     document.body.append(this.root);
-    this.els = { svg, world, links, recall, items, stage, zl };
+    this.els = { svg, world, links, recall, items, stage, zl, grid, pat: grid.querySelector('pattern') };
     noTouchDefault(stage);
     this.bind();
     this.applyView();
@@ -6269,24 +6773,140 @@ const Canvas = {
   },
 
   // ---- view ----
+  // Screen = translate(x, y) · rotate(r°) · scale(z) · world.
+  get rotateOn() { try { return localStorage.getItem('appunti-cvrot') !== 'off'; } catch { return true; } },
+  mat() { const { x, y, z, r = 0 } = this.view, a = r * Math.PI / 180, c = Math.cos(a) * z, s = Math.sin(a) * z; return [c, s, -s, c, x, y]; },
   applyView() {
-    const { x, y, z } = this.view;
-    this.els.world.setAttribute('transform', `translate(${x} ${y}) scale(${z})`);
-    this.els.links.setAttribute('transform', `translate(${x} ${y}) scale(${z})`);
-    this.els.recall.setAttribute('transform', `translate(${x} ${y}) scale(${z})`);
-    this.els.items.style.transform = `translate(${x}px, ${y}px) scale(${z})`;
-    this.els.zl.textContent = Math.round(z * 100) + '%';
+    const m = this.mat(), t = `matrix(${m.join(' ')})`;
+    for (const g of [this.els.world, this.els.links, this.els.recall]) g.setAttribute('transform', t);
+    this.els.items.style.transform = `matrix(${m.join(',')})`;
+    const r = Math.round(this.view.r || 0);
+    this.els.zl.textContent = Math.round(this.view.z * 100) + '%' + (r ? ` ${r}°` : '');
+    this.drawGrid();
+    if (this.sel) this.placeSelMenu();
     this.saveView();
   },
   saveView: debounce(function () { try { localStorage.setItem('appunti-cv-' + Canvas.book.id, JSON.stringify(Canvas.view)); } catch {} }, 400),
-  setView(v) { this.view = { x: v.x, y: v.y, z: Math.max(0.1, Math.min(8, v.z)) }; this.applyView(); },
-  zoomAt(z, cx, cy) {
-    const v = this.view;
-    z = Math.max(0.1, Math.min(8, z));
-    const wx = (cx - v.x) / v.z, wy = (cy - v.y) / v.z;
-    this.setView({ x: cx - wx * z, y: cy - wy * z, z });
+  setView(v) {
+    const r = (((v.r ?? this.view.r ?? 0) % 360) + 540) % 360 - 180;
+    this.view = { x: v.x, y: v.y, z: Math.max(0.1, Math.min(8, v.z)), r: Math.abs(r) < 0.01 ? 0 : r };
+    this.applyView();
   },
-  toWorld(cx, cy) { const r = this.els.stage.getBoundingClientRect(), v = this.view; return [(cx - r.left - v.x) / v.z, (cy - r.top - v.y) / v.z]; },
+  /** The view that puts world point (wx, wy) at stage point (sx, sy) with zoom z and rotation r. */
+  placeAt(wx, wy, sx, sy, z, r = 0) {
+    const a = r * Math.PI / 180, c = Math.cos(a) * z, s = Math.sin(a) * z;
+    return { x: sx - (c * wx - s * wy), y: sy - (s * wx + c * wy), z, r };
+  },
+  local2world(sx, sy) {
+    const { x, y, z, r = 0 } = this.view, a = r * Math.PI / 180, dx = sx - x, dy = sy - y;
+    return [(Math.cos(a) * dx + Math.sin(a) * dy) / z, (-Math.sin(a) * dx + Math.cos(a) * dy) / z];
+  },
+  world2local(wx, wy) { const m = this.mat(); return [m[0] * wx + m[2] * wy + m[4], m[1] * wx + m[3] * wy + m[5]]; },
+  /** A movement on screen (px) as a movement in the world. */
+  dWorld(dx, dy) { const { z, r = 0 } = this.view, a = r * Math.PI / 180; return [(Math.cos(a) * dx + Math.sin(a) * dy) / z, (-Math.sin(a) * dx + Math.cos(a) * dy) / z]; },
+  zoomAt(z, cx, cy) {
+    z = Math.max(0.1, Math.min(8, z));
+    const [wx, wy] = this.local2world(cx, cy);
+    this.setView(this.placeAt(wx, wy, cx, cy, z, this.view.r || 0));
+  },
+  toWorld(cx, cy) { const r = this.els.stage.getBoundingClientRect(); return this.local2world(cx - r.left, cy - r.top); },
+  stageSize() { const r = this.els.stage.getBoundingClientRect(); return [r.width, r.height]; },
+  /** Back to 100% and straight, around the middle of the screen. */
+  resetZoom() {
+    const [w, h] = this.stageSize(), [wx, wy] = this.local2world(w / 2, h / 2);
+    this.animateTo(this.placeAt(wx, wy, w / 2, h / 2, 1, 0));
+  },
+  animateTo(to) {
+    cancelAnimationFrame(this._anim);
+    const from = { ...this.view }, t0 = performance.now(), dur = 260;
+    let dr = (to.r || 0) - (from.r || 0); dr = ((dr % 360) + 540) % 360 - 180;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      this.setView({ x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, z: from.z * Math.pow(to.z / from.z, e), r: (from.r || 0) + dr * e });
+      if (k < 1) this._anim = requestAnimationFrame(step); else this.setView(to);
+    };
+    this._anim = requestAnimationFrame(step);
+  },
+  /** Everything that is shown, as a box in world units (null when the canvas is empty). */
+  contentBox(withItems = true) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const hidden = new Set(this.layers.filter((l) => l.hidden).map((l) => l.id));
+    for (const st of this.strokes) {
+      if (hidden.has(st.l)) continue;
+      const m = (st.w || 2) / 2;
+      for (let i = 0; i < st.p.length; i += 3) { x0 = Math.min(x0, st.p[i] - m); x1 = Math.max(x1, st.p[i] + m); y0 = Math.min(y0, st.p[i + 1] - m); y1 = Math.max(y1, st.p[i + 1] + m); }
+    }
+    if (withItems) for (const it of this.items) { const b = this.cardBox(it.id); if (b) { x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h); } }
+    return x0 < Infinity ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+  },
+  fit() {
+    const b = this.contentBox(), [w, h] = this.stageSize();
+    if (!b) { this.animateTo({ x: 0, y: 0, z: 1, r: 0 }); return; }
+    const pad = 48, z = Math.max(0.1, Math.min(2, (w - 2 * pad) / Math.max(b.w, 1), (h - 2 * pad) / Math.max(b.h, 1)));
+    this.animateTo(this.placeAt(b.x + b.w / 2, b.y + b.h / 2, w / 2, h / 2, z, 0));
+  },
+
+  // ---- grid: none, dots, lines, squares or isometric; it thins out as you zoom out ----
+  drawGrid() {
+    const { grid, pat } = this.els;
+    grid.style.display = this.grid === 'none' ? 'none' : '';
+    if (this.grid === 'none') return;
+    const z = this.view.z;
+    let s = 24;
+    while (s * z < 18) s *= 4;
+    while (s * z > 72) s /= 4;
+    pat.setAttribute('patternTransform', `matrix(${this.mat().join(' ')})`);
+    const key = `${this.grid}|${s}|${z.toFixed(4)}`;
+    if (this._gridKey === key) return;
+    this._gridKey = key;
+    const w = 1 / z, f = (v) => +v.toFixed(3);
+    let pw = s, ph = s, body = '';
+    if (this.grid === 'dots') body = `<circle cx="${f(s / 2)}" cy="${f(s / 2)}" r="${f(1.3 * w)}" class="cv-g"/>`;
+    else if (this.grid === 'lines') { pw = ph = s * 1.5; body = `<path d="M0 ${f(ph / 2)}H${f(pw)}" class="cv-gl" stroke-width="${f(w)}"/>`; }
+    else if (this.grid === 'squares') {
+      pw = ph = 4 * s;
+      let minor = '';
+      for (let k = 1; k < 4; k++) minor += `M${f((k + 0.5) * s)} 0V${f(ph)}M0 ${f((k + 0.5) * s)}H${f(pw)}`;
+      body = `<path d="${minor}" class="cv-gl" stroke-width="${f(0.8 * w)}" opacity=".55"/><path d="M${f(s / 2)} 0V${f(ph)}M0 ${f(s / 2)}H${f(pw)}" class="cv-gl" stroke-width="${f(1.1 * w)}"/>`;
+    } else if (this.grid === 'iso') {
+      pw = s * Math.sqrt(3); ph = s;
+      body = `<path d="M0 0L${f(pw)} ${f(ph)}M0 ${f(ph)}L${f(pw)} 0M0 0V${f(ph)}M${f(pw / 2)} 0V${f(ph)}M${f(pw)} 0V${f(ph)}" class="cv-gl" stroke-width="${f(0.9 * w)}"/>`;
+    }
+    pat.setAttribute('width', f(pw)); pat.setAttribute('height', f(ph));
+    pat.innerHTML = body;
+  },
+  canvasMenu(anchor) {
+    const g = (k, label) => ({ label: (this.grid === k ? '✓ ' : '') + label, onClick: () => { this.grid = k; this._gridKey = null; this.drawGrid(); this.markDirty(); } });
+    popMenu(anchor, [g('none', 'Sfondo vuoto'), g('dots', 'Puntini'), g('lines', 'Righe'), g('squares', 'Quadretti'), g('iso', 'Griglia isometrica'), 'sep',
+      { label: (this.rotateOn ? '✓ ' : '') + 'Ruota la tela con due dita', onClick: () => {
+        const on = !this.rotateOn;
+        try { localStorage.setItem('appunti-cvrot', on ? 'on' : 'off'); } catch {}
+        if (!on && this.view.r) this.resetZoom();
+        toast(on ? 'Rotazione attiva: gira due dita per ruotare la tela' : 'Rotazione disattivata');
+      } },
+      { label: 'Esporta come immagine (PNG)', onClick: () => this.exportPNG() }]);
+  },
+  async exportPNG() {
+    const b = this.contentBox(false);
+    if (!b) { toast('Sulla tela non c\'è ancora niente da esportare'); return; }
+    const pad = 24, k = Math.min(3, 4096 / (Math.max(b.w, b.h) + 2 * pad));
+    const cv = el('canvas', { width: String(Math.ceil((b.w + 2 * pad) * k)), height: String(Math.ceil((b.h + 2 * pad) * k)) });
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = getComputedStyle(this.els.stage).backgroundColor || '#fff';
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.setTransform(k, 0, 0, k, (pad - b.x) * k, (pad - b.y) * k);
+    for (const ly of this.layers) {
+      if (ly.hidden) continue;
+      for (const st of this.strokes) {
+        if (st.l !== ly.id) continue;
+        ctx.save(); ctx.globalAlpha = (ly.op ?? 1) * (st.o ?? 1);
+        Notebook.drawStroke(ctx, st);
+        ctx.restore();
+      }
+    }
+    const blob = await new Promise((res) => cv.toBlob(res, 'image/png'));
+    if (blob) saveOut(`${safeName(this.book.title)} - tela.png`, blob, 'image/png', 'Tela esportata come immagine');
+  },
 
   // ---- strokes ----
   pathFor(s) {
@@ -6294,13 +6914,39 @@ const Canvas = {
     this.setPath(path, s);
     return path;
   },
-  setPath(path, s) { paintStroke(path, s); },
-  redraw() { if (this.els) this.els.world.replaceChildren(...this.strokes.map((s) => this.pathFor(s))); },
-  snapshot() { Read.undo.push({ kind: 'cv', book: this.book.id, s: this.strokes.slice(), i: JSON.stringify(this.items), l: JSON.stringify(this.links || []) }); },
+  setPath(path, s) {
+    paintStroke(path, s);
+    if (s.o != null && s.o < 1) path.setAttribute('opacity', String(+((s.t === 'hl' ? 0.35 : 1) * s.o).toFixed(3)));
+    else if (s.t !== 'hl') path.removeAttribute('opacity');
+  },
+  /** One <g> per layer, bottom to top. */
+  redraw() {
+    if (!this.els) return;
+    this.pathOf = new Map();
+    this.layerG = new Map();
+    const groups = this.layers.map((ly) => {
+      const g = document.createElementNS(SVGNS, 'g');
+      g.setAttribute('class', 'cv-layer');
+      if (ly.hidden) g.style.display = 'none';
+      if (ly.op != null && ly.op < 1) g.setAttribute('opacity', String(ly.op));
+      this.layerG.set(ly.id, g);
+      return g;
+    });
+    for (const st of this.strokes) { const path = this.pathFor(st); this.pathOf.set(st, path); (this.layerG.get(st.l) || groups[0]).append(path); }
+    this.els.world.replaceChildren(...groups);
+    if (this.sel) this.drawSel();
+  },
+  layerById(id) { return this.layers.find((l) => l.id === id); },
+  /** Strokes on hidden or locked layers can't be erased, scribbled away or selected. */
+  editableTest() { const ok = new Set(this.layers.filter((l) => !l.hidden && !l.locked).map((l) => l.id)); return (st) => ok.has(st.l); },
+  state() { return { s: this.strokes.slice(), i: JSON.stringify(this.items), l: JSON.stringify(this.links || []), ly: JSON.stringify(this.layers) }; },
+  snapshot() { Read.undo.push({ kind: 'cv', book: this.book.id, ...this.state() }); },
   restore(a) {
     if (!this.root || this.book?.id !== a.book) return;
+    this.clearSel();
     this.strokes = a.s; this.items = JSON.parse(a.i); if (a.l) this.links = JSON.parse(a.l);
-    this.redraw(); this.renderItems(); this.markDirty();
+    if (a.ly) { this.layers = JSON.parse(a.ly); if (!this.layerById(this.layer)) this.layer = this.layers[this.layers.length - 1].id; }
+    this.redraw(); this.renderItems(); this.markDirty(); this.refreshLayers?.();
   },
   markDirty() { this.dirty = true; this.save(); },
   save: debounce(function () { if (Read.penDown) { Canvas.save(); return; } Canvas.saveNow(); }, 800),
@@ -6310,6 +6956,9 @@ const Canvas = {
     this.rec.chunks = Store.saveStrokes(this.rec.id, this.strokes, this.rec.chunks);
     this.rec.items = JSON.parse(JSON.stringify(this.items));
     this.rec.links = JSON.parse(JSON.stringify(this.links || []));
+    this.rec.layers = JSON.parse(JSON.stringify(this.layers));
+    this.rec.layer = this.layer;
+    this.rec.grid = this.grid;
     Store.put(this.rec, { silent: true });
   },
 
@@ -6318,6 +6967,41 @@ const Canvas = {
     const touches = new Map();
     let mode = null, pan = null, pinch = null, cur = null, curPath = null, penActive = false, erasedAny = false;
     let onCard = null, cardTimer = null, startPt = null, fromCard = null;
+    // Perfect shapes: hold the Pencil still at the end of a stroke and it snaps into a
+    // line, circle, ellipse, rectangle, triangle or polyline; keep moving to resize or turn it.
+    let shape = null, shapeT = null, hold = null;
+    const armShape = () => { clearTimeout(shapeT); shapeT = setTimeout(snapShape, 520); };
+    const snapShape = () => {
+      if (mode !== 'draw' || !cur || shape || this.recallMode || !startPt?.far) return;
+      const fit = fitShape(cur.p, 1 / this.view.z, this.view.r || 0);
+      if (!fit) return;
+      const prs = []; for (let i = 2; i < cur.p.length; i += 3) prs.push(cur.p[i]); prs.sort((a, b) => a - b);
+      shape = { ...fit, pr: prs[prs.length >> 1] ?? 0.5, pen: hold.w, anchor: fit.type === 'line' ? fit.pts[0] : fit.c };
+      cur.p = shapePoints(fit.pts, fit.closed, shape.pr, 2 / this.view.z);
+      LiveInk.end();
+      this.setPath(curPath, cur); curPath.style.visibility = '';
+      navigator.vibrate?.(10);
+    };
+    const followShape = (x, y) => {
+      const A = shape.anchor, v0 = [shape.pen[0] - A[0], shape.pen[1] - A[1]], v1 = [x - A[0], y - A[1]];
+      const l0 = Math.hypot(...v0);
+      if (l0 < 1e-6) return;
+      let k = Math.max(0.1, Math.min(10, Math.hypot(...v1) / l0)), ang = Math.atan2(v1[1], v1[0]) - Math.atan2(v0[1], v0[0]);
+      let pts;
+      if (shape.type === 'line') {
+        // The end follows the Pencil; it snaps to level or upright on screen.
+        let e = [x, y];
+        const r = this.view.r || 0, dx = x - A[0], dy = y - A[1], len = Math.hypot(dx, dy);
+        const sa = Math.atan2(dy, dx) * 180 / Math.PI + r, near = Math.round(sa / 45) * 45;
+        if (Math.abs(sa - near) < 4) { const t = (near - r) * Math.PI / 180; e = [A[0] + Math.cos(t) * len, A[1] + Math.sin(t) * len]; }
+        pts = [A, e];
+      } else {
+        const c = Math.cos(ang) * k, s = Math.sin(ang) * k;
+        pts = shape.pts.map(([px, py]) => [A[0] + c * (px - A[0]) - s * (py - A[1]), A[1] + s * (px - A[0]) + c * (py - A[1])]);
+      }
+      cur.p = shapePoints(pts, shape.closed, shape.pr, 2 / this.view.z);
+      this.setPath(curPath, cur);
+    };
 
     stage.addEventListener('wheel', (e) => {
       e.preventDefault();
@@ -6327,6 +7011,7 @@ const Canvas = {
     }, { passive: false });
 
     stage.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.cv-selmenu')) return; // the selection's buttons
       if (e.target.closest('.cv-grip') && e.pointerType !== 'touch') return; // the handle moves the card
       if (e.target.closest('.cv-resize')) return; // the corner resizes the card
       if (e.pointerType === 'touch') {
@@ -6335,9 +7020,12 @@ const Canvas = {
         try { stage.setPointerCapture(e.pointerId); } catch {}
         if (touches.size === 2) {
           const [a, b] = [...touches.values()], r = stage.getBoundingClientRect();
+          const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
+          cancelAnimationFrame(this._anim);
           mode = 'pinch';
-          pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: this.view.z, v: { ...this.view }, mx: (a.x + b.x) / 2 - r.left, my: (a.y + b.y) / 2 - r.top };
+          pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, a: Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI, z: this.view.z, r: this.view.r || 0, w: this.local2world(mx, my), rot: false };
         } else if (touches.size === 1) {
+          cancelAnimationFrame(this._anim);
           mode = 'pan'; pan = { x: e.clientX, y: e.clientY, vx: this.view.x, vy: this.view.y, moved: false, card: e.target.closest('.cv-card') };
           // A finger held still on a card for a moment picks it up: then it follows the finger.
           clearTimeout(this._liftT);
@@ -6354,6 +7042,7 @@ const Canvas = {
         if (mode === 'pan' || mode === 'pinch') { mode = null; touches.clear(); }
       }
       const [x, y] = this.toWorld(e.clientX, e.clientY);
+      shape = null; clearTimeout(shapeT);
       // On a card: a tap opens it, a hold opens its menu, a stroke writes over it.
       onCard = e.target.closest('.cv-card')?.dataset.id || null;
       fromCard = onCard;
@@ -6373,7 +7062,11 @@ const Canvas = {
         if (Read.tool === 'lasso') return;
       }
       if (Read.tool === 'lasso') {
-        if (this.sel && inBox(x, y, this.sel.box, 12 / this.view.z)) { mode = 'move'; this.sel.start = [x, y]; this.sel.before = { s: this.strokes.slice(), i: JSON.stringify(this.items) }; return; }
+        if (this.sel) {
+          // The round handles scale and turn the selection; inside the box moves it.
+          const op = this.selHandleAt(x, y) || (inBox(x, y, this.sel.box, 12 / this.view.z) ? 'move' : null);
+          if (op) { mode = 'xform'; this.sel.op = op; this.sel.start = [x, y]; this.sel.before = this.state(); return; }
+        }
         this.clearSel();
         mode = 'lasso'; this.lassoPts = [[x, y]];
         this.lassoPath = document.createElementNS(SVGNS, 'path'); this.lassoPath.setAttribute('class', 'cv-lasso');
@@ -6382,13 +7075,17 @@ const Canvas = {
       }
       this.clearSel();
       if (Read.tool === 'eraser') { this._lastE = null; mode = 'erase'; erasedAny = false; this.snapshot(); this.eraseAt(x, y) && (erasedAny = true); return; }
-      const hl = Read.tool === 'hl';
-      const sw = (SIZES[Read.size] || 3.5) * (hl ? 4 : 1.1) / this.view.z;
-      cur = { t: hl ? 'hl' : 'pen', c: hl ? Read.color : Read.pen, w: +sw.toFixed(2), p: [Math.round(x * 10) / 10, Math.round(y * 10) / 10, pressure(e)] }; if (!hl && Read.tool === 'pencil') cur.m = 'pc';
+      const hl = Read.tool === 'hl', kind = hl ? 'hl' : Read.tool === 'pencil' ? 'pencil' : 'pen';
+      const br = CvBrush.get(kind);
+      const sw = br.w / this.view.z;
+      cur = { t: hl ? 'hl' : 'pen', c: hl ? Read.color : Read.pen, w: +sw.toFixed(2), p: [Math.round(x * 10) / 10, Math.round(y * 10) / 10, pressure(e)] }; if (kind === 'pencil') cur.m = 'pc';
+      if (br.o < 1) cur.o = br.o;
+      if (!this.recallMode) cur.l = this.layer;
       curPath = this.pathFor(cur);
       curPath.style.visibility = 'hidden';
-      (this.recallMode ? this.els.recall : this.els.world).append(curPath);
-      LiveInk.begin(e, { color: hl ? (COLORS[cur.c]?.solid || '#ffd633') : Notebook.colorOf(cur.c), width: cur.w * this.view.z, hl, pencil: cur.m === 'pc' && cur.c, grainPx: PENCIL_GRAIN * this.view.z });
+      (this.recallMode ? this.els.recall : this.layerG?.get(this.layer) || this.els.world).append(curPath);
+      LiveInk.begin(e, { color: hl ? (COLORS[cur.c]?.solid || '#ffd633') : Notebook.colorOf(cur.c), width: cur.w * this.view.z, hl, pencil: cur.m === 'pc' && cur.c, grainPx: PENCIL_GRAIN * this.view.z, opacity: (br.o ?? 1) * (this.recallMode ? 1 : this.layerById(this.layer)?.op ?? 1) });
+      hold = { x: e.clientX, y: e.clientY, w: [x, y] }; armShape();
       mode = 'draw';
     });
 
@@ -6400,11 +7097,18 @@ const Canvas = {
           const [a, b] = [...touches.values()], r = stage.getBoundingClientRect();
           const z = Math.max(0.1, Math.min(8, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d));
           const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
-          const wx = (pinch.mx - pinch.v.x) / pinch.v.z, wy = (pinch.my - pinch.v.y) / pinch.v.z;
-          this.setView({ x: mx - wx * z, y: my - wy * z, z });
+          let rot = pinch.r;
+          if (this.rotateOn) {
+            // Turning only starts after a clear twist, so zooming doesn't tilt the canvas;
+            // it settles at straight angles.
+            const da = ((Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI - pinch.a) % 360 + 540) % 360 - 180;
+            if (!pinch.rot && Math.abs(da) > 12) { pinch.rot = true; pinch.off = Math.sign(da) * 12; }
+            if (pinch.rot) { rot = pinch.r + da - pinch.off; const near = Math.round(rot / 90) * 90; if (Math.abs(rot - near) < 5) rot = near; }
+          }
+          this.setView(this.placeAt(pinch.w[0], pinch.w[1], mx, my, z, rot));
         } else if (mode === 'cardDrag' && pan.it) {
-          const dx = (e.clientX - pan.x) / this.view.z, dy = (e.clientY - pan.y) / this.view.z;
-          if (!pan.dragged && Math.hypot(dx, dy) * this.view.z > 6) { pan.dragged = true; this.snapshot(); clearTimeout(this._menuT); }
+          const [dx, dy] = this.dWorld(e.clientX - pan.x, e.clientY - pan.y);
+          if (!pan.dragged && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 6) { pan.dragged = true; this.snapshot(); clearTimeout(this._menuT); }
           if (pan.dragged) { pan.it.x = Math.round(pan.ix + dx); pan.it.y = Math.round(pan.iy + dy); pan.card.style.left = pan.it.x + 'px'; pan.card.style.top = pan.it.y + 'px'; this.drawLinks(); }
         } else if (mode === 'pan') {
           const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
@@ -6415,6 +7119,7 @@ const Canvas = {
       }
       if (startPt && !startPt.far && Math.hypot(e.clientX - startPt.x, e.clientY - startPt.y) > 6) { startPt.far = true; clearTimeout(cardTimer); }
       if (mode === 'draw') {
+        if (shape) { const [x, y] = this.toWorld(e.clientX, e.clientY); followShape(x, y); return; }
         for (const ev of coalesced(e)) {
           const [x, y] = this.toWorld(ev.clientX, ev.clientY);
           const p = cur.p;
@@ -6422,13 +7127,14 @@ const Canvas = {
           p.push(Math.round(x * 10) / 10, Math.round(y * 10) / 10, pressure(ev));
         }
         LiveInk.add(e);
+        if (Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 5) { hold = { x: e.clientX, y: e.clientY, w: this.toWorld(e.clientX, e.clientY) }; armShape(); }
       } else if (mode === 'lasso') {
         const [x, y] = this.toWorld(e.clientX, e.clientY);
         this.lassoPts.push([x, y]);
         this.lassoPath.setAttribute('d', 'M' + this.lassoPts.map((q) => q.join(' ')).join('L') + 'Z');
-      } else if (mode === 'move') {
+      } else if (mode === 'xform') {
         const [x, y] = this.toWorld(e.clientX, e.clientY);
-        this.moveSel(x - this.sel.start[0], y - this.sel.start[1], false);
+        this.previewSel(this.selMatrix(x, y));
       } else if (mode === 'rerase') {
         const [x, y] = this.toWorld(e.clientX, e.clientY);
         this.recallErase(x, y);
@@ -6450,7 +7156,8 @@ const Canvas = {
       }
       if (e.pointerType === 'pen') setTimeout(() => { penActive = false; }, 300);
       const m = mode; mode = null;
-      clearTimeout(cardTimer);
+      clearTimeout(cardTimer); clearTimeout(shapeT);
+      const snapped = !!shape; shape = null;
       if (m === 'draw' && cur) {
         LiveInk.end();
         this.setPath(curPath, cur); curPath.style.visibility = '';
@@ -6469,19 +7176,23 @@ const Canvas = {
         // A Pencil tap on an arrow's label changes it.
         if (!startPt.far && !this.recallMode) { const hit = this.linkAt(e.clientX, e.clientY); if (hit) { curPath.remove(); cur = null; this.labelMenu(hit, e.clientX, e.clientY); return; } }
         if (this.recallMode) { this.recallStrokes.push(cur); cur = null; curPath = null; return; }
+        const ly = this.layerById(cur.l);
+        if (ly?.hidden || ly?.locked) { curPath.remove(); cur = null; curPath = null; toast(ly.hidden ? 'Il livello attivo è nascosto: mostralo o scegline un altro' : 'Il livello attivo è bloccato: sbloccalo o scegline un altro'); return; }
         // Scratch over strokes to erase them, like on the page.
-        if (cur.t === 'pen' && Read.scribble !== false && this.scribbleWorld(cur.p, cur.w, cur)) { curPath.remove(); cur = null; curPath = null; return; }
+        if (!snapped && cur.t === 'pen' && Read.scribble !== false && this.scribbleWorld(cur.p, cur.w, cur)) { curPath.remove(); cur = null; curPath = null; return; }
         this.snapshot();
-        this.strokes.push(cur); cur = null; curPath = null;
-        this.markDirty();
+        this.strokes.push(cur); this.pathOf.set(cur, curPath); cur = null; curPath = null;
+        this.markDirty(); this.refreshLayers?.();
       } else if (m === 'lasso') {
         this.lassoPath?.remove(); this.finishLasso(this.lassoPts); this.lassoPts = null;
-      } else if (m === 'move') {
+      } else if (m === 'xform' && this.sel) {
         const [x, y] = this.toWorld(e.clientX, e.clientY);
-        Read.undo.push({ kind: 'cv', book: this.book.id, s: this.sel.before.s, i: this.sel.before.i, l: JSON.stringify(this.links) });
-        this.moveSel(x - this.sel.start[0], y - this.sel.start[1], true);
+        const M = this.selMatrix(x, y);
+        if (Math.abs(M[0] - 1) + Math.abs(M[1]) + Math.abs(M[2]) + Math.abs(M[3] - 1) < 1e-4 && Math.hypot(M[4], M[5]) * this.view.z < 2) { this.previewSel(null); return; }
+        Read.undo.push({ kind: 'cv', book: this.book.id, ...this.sel.before });
+        this.commitSel(M);
       } else if (m === 'erase') {
-        if (erasedAny) this.markDirty(); else Read.undo.pop();
+        if (erasedAny) { this.markDirty(); this.refreshLayers?.(); } else Read.undo.pop();
       }
     };
     stage.addEventListener('pointerup', end);
@@ -6526,7 +7237,8 @@ const Canvas = {
   /** A zig-zag (world units) over strokes erases them; false when it isn't one or hits nothing. */
   scribbleWorld(p, w, self, minTurns = 6) {
     const z = this.view.z;
-    const victims = scribbleVictims({ unitsPerPx: () => 1 / z, all: () => this.strokes }, p, w, minTurns, self);
+    const ok = this.editableTest();
+    const victims = scribbleVictims({ unitsPerPx: () => 1 / z, all: () => this.strokes.filter(ok) }, p, w, minTurns, self);
     if (!victims?.length) return false;
     this.snapshot();
     const gone = new Set(victims);
@@ -6541,10 +7253,10 @@ const Canvas = {
     return this.scribbleWorld(p, 0, null, 0);
   },
   eraseAt(x, y) {
-    const r = 10 / this.view.z;
-    const res = eraseStrokes(this.strokes, x, y, r, this._lastE);
+    const r = CvBrush.get('eraser').w / 2 / this.view.z, ok = this.editableTest();
+    const res = eraseStrokes(this.strokes.filter(ok), x, y, r, this._lastE);
     this._lastE = [x, y];
-    if (res) { this.strokes = res.strokes; this.redraw(); }
+    if (res) { this.strokes = this.strokes.filter((s) => !ok(s)).concat(res.strokes); this.redraw(); }
     const nl = (this.links || []).length;
     this.links = (this.links || []).filter((l) => { const g = this.linkGeom(l); return !g || segDistPt(x, y, g.x1, g.y1, g.x2, g.y2) > r + 4 / this.view.z; });
     if (this.links.length !== nl) this.drawLinks();
@@ -6580,39 +7292,208 @@ const Canvas = {
     this.items.push({ id: 'c' + uid().slice(0, 8), noteId: n.id, x: Math.round(x), y: Math.round(y) });
     this.renderItems(); this.markDirty();
   },
-  // ---- lasso: select strokes and cards, then drag them ----
+  // ---- lasso: select strokes and cards, then move, scale, turn, duplicate, recolour ----
   finishLasso(pts) {
     if (!pts || pts.length < 3) return;
-    const strokes = this.strokes.filter((s) => { let k = 0, n = 0; for (let i = 0; i < s.p.length; i += 3) { n++; if (inPoly(s.p[i], s.p[i + 1], pts)) k++; } return n && k / n >= 0.6; });
+    const ok = this.editableTest();
+    const strokes = this.strokes.filter((s) => { if (!ok(s)) return false; let k = 0, n = 0; for (let i = 0; i < s.p.length; i += 3) { n++; if (inPoly(s.p[i], s.p[i + 1], pts)) k++; } return n && k / n >= 0.6; });
     const items = this.items.filter((it) => { const c = this.els.items.querySelector(`[data-id="${it.id}"]`); return inPoly(it.x + (c?.offsetWidth || 200) / 2, it.y + (c?.offsetHeight || 60) / 2, pts); });
-    if (!strokes.length && !items.length) return;
+    this.selectSet(strokes, items.map((i) => i.id));
+  },
+  selectSet(strokes, ids) {
+    this.clearSel();
+    if (!strokes.length && !ids.length) return;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const s of strokes) for (let i = 0; i < s.p.length; i += 3) { x0 = Math.min(x0, s.p[i]); x1 = Math.max(x1, s.p[i]); y0 = Math.min(y0, s.p[i + 1]); y1 = Math.max(y1, s.p[i + 1]); }
-    for (const it of items) { const c = this.els.items.querySelector(`[data-id="${it.id}"]`); x0 = Math.min(x0, it.x); y0 = Math.min(y0, it.y); x1 = Math.max(x1, it.x + (c?.offsetWidth || 200)); y1 = Math.max(y1, it.y + (c?.offsetHeight || 60)); }
-    this.sel = { strokes: new Set(strokes), items: new Set(items.map((i) => i.id)), box: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } };
+    for (const id of ids) { const b = this.cardBox(id); if (b) { x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h); } }
+    if (x0 === Infinity) return;
+    this.sel = { strokes: new Set(strokes), items: new Set(ids), box: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } };
     this.drawSel();
   },
-  drawSel(dx = 0, dy = 0) {
-    this.els.svg.querySelector('.cv-selbox')?.remove();
-    if (!this.sel) return;
+  selHandles() {
     const b = this.sel.box, pad = 8 / this.view.z;
-    const r = document.createElementNS(SVGNS, 'rect');
-    r.setAttribute('class', 'cv-selbox');
-    r.setAttribute('x', b.x - pad + dx); r.setAttribute('y', b.y - pad + dy); r.setAttribute('width', b.w + 2 * pad); r.setAttribute('height', b.h + 2 * pad);
-    this.els.world.append(r);
+    return { rot: [b.x + b.w / 2, b.y - pad - 30 / this.view.z], scale: [b.x + b.w + pad, b.y + b.h + pad], c: [b.x + b.w / 2, b.y + b.h / 2], tl: [b.x - pad, b.y - pad] };
   },
-  moveSel(dx, dy, commit) {
-    const paths = this.els.world.querySelectorAll('path:not(.cv-lasso)');
-    this.strokes.forEach((s, i) => { if (this.sel.strokes.has(s) && paths[i]) paths[i].setAttribute('transform', commit ? '' : `translate(${dx} ${dy})`); });
-    for (const it of this.items) if (this.sel.items.has(it.id)) { const c = this.els.items.querySelector(`[data-id="${it.id}"]`); if (c) { c.style.left = it.x + dx + 'px'; c.style.top = it.y + dy + 'px'; } }
-    this.drawSel(dx, dy);
-    if (!commit) { this.drawLinks({ ids: this.sel.items, dx, dy }); return; }
-    this.strokes = this.strokes.map((s) => this.sel.strokes.has(s) ? { ...s, p: s.p.map((v, i) => (i % 3 === 0 ? Math.round((v + dx) * 10) / 10 : i % 3 === 1 ? Math.round((v + dy) * 10) / 10 : v)) } : s);
-    this.items = this.items.map((it) => { if (!this.sel.items.has(it.id)) return it; const { inbox, ...rest } = it; return { ...rest, x: Math.round(it.x + dx), y: Math.round(it.y + dy) }; });
+  selHandleAt(x, y) {
+    const H = this.selHandles(), r = 22 / this.view.z;
+    if (Math.hypot(x - H.rot[0], y - H.rot[1]) < r) return 'rot';
+    if (Math.hypot(x - H.scale[0], y - H.scale[1]) < r) return 'scale';
+    return null;
+  },
+  /** The change from where the Pencil started to (x, y), as an SVG matrix [a b c d e f]. */
+  selMatrix(x, y) {
+    const S = this.sel, [x0, y0] = S.start, H = this.selHandles();
+    if (S.op === 'move') return [1, 0, 0, 1, x - x0, y - y0];
+    if (S.op === 'scale') {
+      const [ax, ay] = H.tl, k = Math.max(0.05, Math.hypot(x - ax, y - ay) / (Math.hypot(x0 - ax, y0 - ay) || 1));
+      return [k, 0, 0, k, ax * (1 - k), ay * (1 - k)];
+    }
+    const [cx, cy] = H.c;
+    let deg = (Math.atan2(y - cy, x - cx) - Math.atan2(y0 - cy, x0 - cx)) * 180 / Math.PI;
+    const near = Math.round(deg / 45) * 45;
+    if (Math.abs(deg - near) < 4) deg = near;
+    const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    return [c, s, -s, c, cx - c * cx + s * cy, cy - s * cx - c * cy];
+  },
+  previewSel(M) {
+    const t = M ? `matrix(${M.join(' ')})` : '';
+    for (const s of this.sel.strokes) { const p = this.pathOf.get(s); if (p) { if (t) p.setAttribute('transform', t); else p.removeAttribute('transform'); } }
+    for (const it of this.items) if (this.sel.items.has(it.id)) {
+      const c = this.els.items.querySelector(`[data-id="${it.id}"]`);
+      const [x, y] = M ? mapPt(M, it.x, it.y) : [it.x, it.y];
+      if (c) { c.style.left = x + 'px'; c.style.top = y + 'px'; }
+    }
+    this.drawSel(M);
+    this.drawLinks(M ? { ids: this.sel.items, M } : undefined);
+  },
+  commitSel(M) {
+    const k = Math.sqrt(Math.abs(M[0] * M[3] - M[1] * M[2])), out = [];
+    this.strokes = this.strokes.map((s) => {
+      if (!this.sel.strokes.has(s)) return s;
+      const p = s.p.slice();
+      for (let i = 0; i < p.length; i += 3) { const [x, y] = mapPt(M, p[i], p[i + 1]); p[i] = Math.round(x * 10) / 10; p[i + 1] = Math.round(y * 10) / 10; }
+      const ns = { ...s, p, w: +(s.w * k).toFixed(2) };
+      out.push(ns);
+      return ns;
+    });
+    this.items = this.items.map((it) => { if (!this.sel.items.has(it.id)) return it; const { inbox, ...rest } = it; const [x, y] = mapPt(M, it.x, it.y); return { ...rest, x: Math.round(x), y: Math.round(y) }; });
+    const ids = [...this.sel.items];
     this.sel = null;
     this.redraw(); this.renderItems(); this.markDirty();
+    this.selectSet(out, ids);
   },
-  clearSel() { if (!this.sel) return; this.sel = null; this.els?.svg.querySelector('.cv-selbox')?.remove(); },
+  drawSel(M) {
+    this.els.world.querySelector('.cv-selg')?.remove();
+    if (!this.sel) return;
+    const b = this.sel.box, z = this.view.z, pad = 8 / z, H = this.selHandles();
+    const g = document.createElementNS(SVGNS, 'g');
+    g.setAttribute('class', 'cv-selg');
+    if (M) g.setAttribute('transform', `matrix(${M.join(' ')})`);
+    g.innerHTML = `<rect class="cv-selbox" x="${b.x - pad}" y="${b.y - pad}" width="${b.w + 2 * pad}" height="${b.h + 2 * pad}"/>`
+      + `<line class="cv-selbox" x1="${H.rot[0]}" y1="${b.y - pad}" x2="${H.rot[0]}" y2="${H.rot[1]}"/>`
+      + `<circle class="cv-handle" cx="${H.rot[0]}" cy="${H.rot[1]}" r="${7 / z}"/><circle class="cv-handle" cx="${H.scale[0]}" cy="${H.scale[1]}" r="${7 / z}"/>`;
+    this.els.world.append(g);
+    this.placeSelMenu(M);
+  },
+  placeSelMenu(M) {
+    if (!this.sel) return;
+    if (!this.selMenu) {
+      this.selMenu = el('div', { class: 'cv-selmenu', role: 'toolbar', 'aria-label': 'Selezione' },
+        ibtn('dup', 'Duplica', () => this.dupSel()),
+        ibtn('palette', 'Cambia colore', () => this.colorSel()),
+        this.layers.length > 1 ? ibtn('layers', 'Sposta su un altro livello', (e) => this.layerSel(e.currentTarget)) : null,
+        ibtn('trash', 'Elimina', () => this.deleteSel()));
+      this.els.stage.append(this.selMenu);
+    }
+    const b = this.sel.box, pad = 8 / this.view.z;
+    const pts = [[b.x - pad, b.y - pad], [b.x + b.w + pad, b.y - pad], [b.x - pad, b.y + b.h + pad], [b.x + b.w + pad, b.y + b.h + pad]]
+      .map(([x, y]) => (M ? mapPt(M, x, y) : [x, y])).map(([x, y]) => this.world2local(x, y));
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), [w, h] = this.stageSize();
+    const mw = this.selMenu.offsetWidth || 180, mh = this.selMenu.offsetHeight || 44;
+    let top = Math.min(...ys) - 44 - mh;
+    if (top < 8) top = Math.max(...ys) + 24;
+    const left = Math.max(8, Math.min(w - mw - 8, (Math.min(...xs) + Math.max(...xs)) / 2 - mw / 2));
+    Object.assign(this.selMenu.style, { left: left + 'px', top: Math.max(8, Math.min(h - mh - 8, top)) + 'px' });
+  },
+  clearSel() {
+    this.selMenu?.remove(); this.selMenu = null;
+    if (!this.sel) return;
+    this.sel = null; this.els?.world.querySelector('.cv-selg')?.remove();
+  },
+  dupSel() {
+    if (!this.sel) return;
+    this.snapshot();
+    const d = 24 / this.view.z;
+    const strokes = [...this.sel.strokes].map((s) => ({ ...s, p: s.p.map((v, i) => (i % 3 === 2 ? v : Math.round((v + d) * 10) / 10)) }));
+    const ids = [];
+    for (const it of this.items.filter((i) => this.sel.items.has(i.id) && i.kind !== 'sheet')) { const id = 'c' + uid().slice(0, 8); ids.push(id); this.items.push({ ...it, id, x: it.x + Math.round(d), y: it.y + Math.round(d) }); }
+    this.strokes.push(...strokes);
+    this.redraw(); this.renderItems(); this.markDirty();
+    this.selectSet(strokes, ids);
+  },
+  colorSel() {
+    if (!this.sel) return;
+    const pens = [...this.sel.strokes].filter((s) => s.t !== 'hl');
+    if (!pens.length) { toast('Nella selezione non ci sono tratti di penna o matita'); return; }
+    colorPicker(Notebook.colorOf(pens[0].c), (c) => {
+      if (!this.sel) return;
+      this.snapshot();
+      const out = [], ids = [...this.sel.items];
+      this.strokes = this.strokes.map((s) => { if (!this.sel.strokes.has(s)) return s; const ns = s.t === 'hl' ? s : { ...s, c }; out.push(ns); return ns; });
+      this.sel = null;
+      this.redraw(); this.markDirty();
+      this.selectSet(out, ids);
+    }, 'Colore della selezione');
+  },
+  layerSel(anchor) {
+    popMenu(anchor, [...this.layers].reverse().map((ly) => ({ label: ly.name, onClick: () => {
+      if (!this.sel) return;
+      this.snapshot();
+      const out = [], ids = [...this.sel.items];
+      this.strokes = this.strokes.map((s) => { if (!this.sel.strokes.has(s)) return s; const ns = { ...s, l: ly.id }; out.push(ns); return ns; });
+      this.sel = null;
+      this.redraw(); this.markDirty();
+      this.selectSet(out, ids);
+    } })));
+  },
+  deleteSel() {
+    if (!this.sel) return;
+    this.snapshot();
+    const gone = this.sel.strokes, ids = this.sel.items;
+    const sheets = this.items.some((i) => ids.has(i.id) && i.kind === 'sheet');
+    this.strokes = this.strokes.filter((s) => !gone.has(s));
+    this.items = this.items.filter((i) => !ids.has(i.id) || i.kind === 'sheet');
+    this.clearSel();
+    this.redraw(); this.renderItems(); this.markDirty();
+    if (sheets) toast('I fogli restano: si eliminano dal loro menu');
+  },
+
+  // ---- layers (like Concepts: a list on the right; the Pencil draws on the active one) ----
+  layersPanel(anchor) {
+    const old = this.root.querySelector('.cv-layers');
+    if (old) { old.remove(); return; }
+    const panel = el('div', { class: 'cv-layers', role: 'dialog', 'aria-label': 'Livelli' });
+    const changed = (redraw = true) => { if (redraw) this.redraw(); this.markDirty(); render(); this.selMenu?.remove(); this.selMenu = null; if (this.sel) this.placeSelMenu(); };
+    const render = () => {
+      const rows = [...this.layers].reverse().map((ly) => {
+        const i = this.layers.indexOf(ly);
+        const n = this.strokes.reduce((k, s) => k + (s.l === ly.id), 0);
+        return el('div', { class: 'cv-layer-row' + (ly.id === this.layer ? ' on' : '') },
+          el('button', { type: 'button', class: 'btn', title: ly.hidden ? 'Mostra' : 'Nascondi', 'aria-label': ly.hidden ? 'Mostra' : 'Nascondi', html: icon(ly.hidden ? 'eyeOff' : 'eye'), onclick: () => { if (ly.hidden) delete ly.hidden; else ly.hidden = true; changed(); } }),
+          el('button', { type: 'button', class: 'cv-layer-name', 'aria-pressed': String(ly.id === this.layer), onclick: () => { this.layer = ly.id; changed(false); } },
+            el('span', { text: ly.name }), el('small', { text: n === 1 ? '1 tratto' : `${n} tratti` })),
+          el('button', { type: 'button', class: 'btn' + (ly.locked ? ' on' : ''), title: ly.locked ? 'Sblocca' : 'Blocca', 'aria-label': ly.locked ? 'Sblocca' : 'Blocca', html: icon(ly.locked ? 'lock' : 'unlock'), onclick: () => { if (ly.locked) delete ly.locked; else ly.locked = true; changed(false); } }),
+          el('button', { type: 'button', class: 'btn', title: 'Altro', 'aria-label': 'Altro', html: icon('more'), onclick: (e) => popMenu(e.currentTarget, [
+            { label: 'Rinomina', onClick: () => { askText('Nome del livello', ly.name, (v) => { if (v) { ly.name = v.slice(0, 30); changed(false); } }); } },
+            i < this.layers.length - 1 ? { label: 'Sposta su', onClick: () => { this.snapshot(); this.layers.splice(i, 1); this.layers.splice(i + 1, 0, ly); changed(); } } : null,
+            i > 0 ? { label: 'Sposta giù', onClick: () => { this.snapshot(); this.layers.splice(i, 1); this.layers.splice(i - 1, 0, ly); changed(); } } : null,
+            { label: 'Duplica', onClick: () => { this.snapshot(); const id = 'l' + uid().slice(0, 6); this.layers.splice(i + 1, 0, { ...ly, id, name: ly.name + ' copia' }); this.strokes.push(...this.strokes.filter((s) => s.l === ly.id).map((s) => ({ ...s, l: id }))); this.layer = id; changed(); } },
+            i > 0 ? { label: 'Unisci con quello sotto', onClick: () => { this.snapshot(); const below = this.layers[i - 1]; this.strokes = this.strokes.map((s) => (s.l === ly.id ? { ...s, l: below.id } : s)); this.layers.splice(i, 1); if (this.layer === ly.id) this.layer = below.id; this.clearSel(); changed(); } } : null,
+            this.layers.length > 1 ? { label: 'Elimina il livello', onClick: () => { this.snapshot(); this.strokes = this.strokes.filter((s) => s.l !== ly.id); this.layers.splice(i, 1); if (this.layer === ly.id) this.layer = this.layers[Math.max(0, i - 1)].id; this.clearSel(); changed(); toast('Livello eliminato (Annulla lo riporta)'); } } : null,
+          ].filter(Boolean)) }));
+      });
+      const act = this.layerById(this.layer);
+      const opv = el('span', { class: 'fly-val', text: Math.round((act.op ?? 1) * 100) + '%' });
+      const op = el('input', { type: 'range', min: '5', max: '100', value: String(Math.round((act.op ?? 1) * 100)), 'aria-label': 'Opacità del livello' });
+      op.addEventListener('input', () => {
+        if (+op.value >= 100) delete act.op; else act.op = +op.value / 100;
+        const g = this.layerG?.get(act.id); if (g) { if (act.op) g.setAttribute('opacity', String(act.op)); else g.removeAttribute('opacity'); }
+        opv.textContent = op.value + '%'; this.markDirty();
+      });
+      panel.replaceChildren(
+        el('div', { class: 'cv-layers-head' }, el('strong', { text: 'Livelli' }),
+          ibtn('plus', 'Nuovo livello', () => { this.snapshot(); const id = 'l' + uid().slice(0, 6); const k = this.layers.indexOf(this.layerById(this.layer)); this.layers.splice(k + 1, 0, { id, name: 'Livello ' + (this.layers.length + 1) }); this.layer = id; changed(); })),
+        el('div', { class: 'cv-layer-list' }, ...rows),
+        el('label', { class: 'cv-layer-op' }, el('span', { text: 'Opacità' }), op, opv));
+    };
+    this.refreshLayers = () => panel.isConnected && render();
+    render();
+    this.root.append(panel);
+    const ar = anchor.getBoundingClientRect();
+    panel.style.top = Math.round(ar.bottom + 6) + 'px';
+    const away = (e) => { if (!panel.isConnected) { window.removeEventListener('pointerdown', away, true); return; } if (!panel.contains(e.target) && !anchor.contains(e.target) && !e.target.closest('.menu, .cv-stage')) { panel.remove(); window.removeEventListener('pointerdown', away, true); } };
+    setTimeout(() => window.addEventListener('pointerdown', away, true));
+  },
 
   // ---- new symbols arrive on the canvas by themselves ----
   inboxItem(items, note) {
@@ -6621,7 +7502,21 @@ const Canvas = {
   },
   // New symbols no longer land on the canvas by themselves: they wait in the menu of the
   // link button ("Richiama"), which lists first the ones not on the canvas yet.
-  autoPlace() {},
+  /** A page clip (Ritaglia) goes straight onto the book's canvas, near the middle of its last
+   *  view; other notes wait in the Richiama menu. */
+  autoPlace(note) {
+    if (!note?.clip) return;
+    if (this.root && this.book?.id === note.bookId) { if (!this.items.some((i) => i.noteId === note.id)) { this.addCard(note); this.items[this.items.length - 1].auto = true; } return; }
+    const id = `cv-${note.bookId}`;
+    const rec = Store.get(id) || { id, type: 'canvas', bookId: note.bookId, items: [], chunks: 0 };
+    const items = rec.items || [];
+    if (items.some((i) => i.noteId === note.id)) return;
+    let v; try { v = { x: 0, y: 0, z: 1, ...JSON.parse(localStorage.getItem('appunti-cv-' + note.bookId)) }; } catch { v = { x: 0, y: 0, z: 1 }; }
+    const z = v.z || 1, k = items.filter((i) => !i.kind).length % 6;
+    const x = (innerWidth / 2 - 140 - v.x) / z + k * 28, y = (innerHeight / 2 - 120 - v.y) / z + k * 28;
+    rec.items = [...items, { id: 'c' + uid().slice(0, 8), noteId: note.id, x: Math.round(x), y: Math.round(y), auto: true }];
+    Store.put(rec);
+  },
 
   renderItems() {
     const box = this.els.items;
@@ -6629,8 +7524,8 @@ const Canvas = {
     // Cards of deleted symbols that were never arranged just go away.
     // Cards put there by themselves and never arranged leave the canvas (the menu calls them back).
     if (this.items.some((it) => it.inbox)) { this.items = this.items.filter((it) => !it.inbox); this.markDirty(); }
-    // Sheets whose page was deleted go away too.
-    this.items = this.items.filter((it) => it.kind !== 'sheet' || Store.get(it.pageId));
+    // Sheets whose page was deleted go away too, and so do clips placed by themselves and then undone.
+    this.items = this.items.filter((it) => (it.kind !== 'sheet' || Store.get(it.pageId)) && !(it.auto && !Store.get(it.noteId)));
     for (const it of this.items) {
       if (it.kind === 'sheet') {
         // A notebook page laid on the canvas: a small picture of it, tap to open.
@@ -6751,8 +7646,8 @@ const Canvas = {
   cardBox(id, off) {
     const it = this.items.find((i) => i.id === id), c = this.els?.items.querySelector(`[data-id="${id}"]`);
     if (!it || !c) return null;
-    const d = off && off.ids.has(id) ? off : { dx: 0, dy: 0 };
-    return { x: it.x + d.dx, y: it.y + d.dy, w: c.offsetWidth || 200, h: c.offsetHeight || 60 };
+    const [x, y] = off && off.ids.has(id) ? (off.M ? mapPt(off.M, it.x, it.y) : [it.x + off.dx, it.y + off.dy]) : [it.x, it.y];
+    return { x, y, w: c.offsetWidth || 200, h: c.offsetHeight || 60 };
   },
   linkGeom(l, off) {
     const A = this.cardBox(l.a, off), B = this.cardBox(l.b, off);
@@ -6798,7 +7693,7 @@ const Canvas = {
     const anchor = { getBoundingClientRect: () => ({ left: cx, right: cx, top: cy, bottom: cy, width: 0, height: 0 }) };
     popMenu(anchor, [
       ...['causa', 'porta a', 'esempio di', 'parte di', 'contrario di'].map((v) => ({ label: (l.label === v ? '✓ ' : '') + v, onClick: () => set(v) })),
-      { label: 'Scrivi…', onClick: () => { const v = prompt('Etichetta della freccia', l.label || ''); if (v != null) set(v.trim().slice(0, 40)); } },
+      { label: 'Scrivi…', onClick: () => { askText('Etichetta della freccia', l.label || '', (v) => set(v.slice(0, 40))); } },
       'sep',
       { label: l.label ? 'Togli l\'etichetta' : 'Nessuna etichetta', onClick: () => { if (l.label) set(''); } },
       { label: 'Elimina la freccia', onClick: () => { this.snapshot(); this.links = this.links.filter((x) => x !== l); this.drawLinks(); this.markDirty(); } },
@@ -6815,8 +7710,8 @@ const Canvas = {
       rz.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); try { rz.setPointerCapture(e.pointerId); } catch {} const cs = getComputedStyle(card); r0 = { x: e.clientX, y: e.clientY, w: parseFloat(cs.width), h: parseFloat(cs.height), moved: false }; });
       rz.addEventListener('pointermove', (e) => {
         if (!r0) return;
-        const dx = (e.clientX - r0.x) / this.view.z, dy = (e.clientY - r0.y) / this.view.z;
-        if (!r0.moved) { if (Math.hypot(dx, dy) * this.view.z < 4) return; r0.moved = true; this.snapshot(); }
+        const [dx, dy] = this.dWorld(e.clientX - r0.x, e.clientY - r0.y);
+        if (!r0.moved) { if (Math.hypot(e.clientX - r0.x, e.clientY - r0.y) < 4) return; r0.moved = true; this.snapshot(); }
         it.w = Math.round(Math.max(140, Math.min(900, r0.w + dx))); it.h = Math.round(Math.max(48, Math.min(900, r0.h + dy)));
         card.style.width = it.w + 'px'; card.style.minHeight = it.h + 'px'; card.classList.add('sized');
         this.drawLinks();
@@ -6844,8 +7739,8 @@ const Canvas = {
     card.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'touch') { if (this._touch) { this._touch.cx = e.clientX; this._touch.cy = e.clientY; } return; }
       if (!start) return;
-      const dx = (e.clientX - start.x) / this.view.z, dy = (e.clientY - start.y) / this.view.z;
-      if (!start.moved && Math.hypot(dx, dy) * this.view.z < 6) return;
+      const [dx, dy] = this.dWorld(e.clientX - start.x, e.clientY - start.y);
+      if (!start.moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) return;
       if (!start.moved) { start.moved = true; clearTimeout(timer); this.snapshot(); }
       it.x = Math.round(start.ix + dx); it.y = Math.round(start.iy + dy);
       card.style.left = it.x + 'px'; card.style.top = it.y + 'px';
@@ -6900,6 +7795,981 @@ async function clipURL(id) {
   CLIP_URLS.set(id, u);
   return u;
 }
+
+const mapPt = (M, x, y) => [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]];
+
+// ---- Canvas brushes: each tool keeps its own thickness and opacity (like Concepts) ----
+const CvBrush = {
+  all: null,
+  load() { if (!this.all) { try { this.all = JSON.parse(localStorage.getItem('appunti-cvbrush')) || {}; } catch { this.all = {}; } } return this.all; },
+  get(t) {
+    const base = SIZES[Read.size] || 3.5;
+    const d = { pen: { w: base * 1.1, o: 1 }, pencil: { w: base * 1.1, o: 1 }, hl: { w: base * 4, o: 1 }, eraser: { w: 20, o: 1 } }[t] || { w: 4, o: 1 };
+    return { ...d, ...(this.load()[t] || {}) };
+  },
+  set(t, patch) { const a = this.load(); a[t] = { ...this.get(t), ...patch }; try { localStorage.setItem('appunti-cvbrush', JSON.stringify(a)); } catch {} },
+  dot(t) { return Math.max(4, Math.min(26, this.get(t).w * (t === 'hl' ? 0.9 : 2.2))); },
+};
+/** Thickness and opacity sliders for the canvas tools' flyout. */
+function cvSliders(t, sync) {
+  const b = CvBrush.get(t), min = t === 'eraser' ? 4 : 0.5, max = t === 'eraser' ? 160 : t === 'hl' ? 80 : 40;
+  const toV = (w) => Math.round(100 * Math.log(w / min) / Math.log(max / min)), toW = (v) => +(min * Math.pow(max / min, v / 100)).toFixed(1);
+  const fmt = (w) => (w < 10 ? w.toFixed(1) : Math.round(w)) + ' pt';
+  const row = (label, input, val) => el('label', { class: 'cv-slider' }, el('span', { text: label }), input, val);
+  const wv = el('span', { class: 'fly-val', text: fmt(b.w) });
+  const w = el('input', { type: 'range', min: '0', max: '100', value: String(toV(b.w)), 'aria-label': 'Spessore' });
+  w.addEventListener('input', () => { const x = toW(+w.value); CvBrush.set(t, { w: x }); wv.textContent = fmt(x); sync(); });
+  const kids = [row(t === 'eraser' ? 'Dimensione' : 'Spessore', w, wv)];
+  if (t !== 'eraser') {
+    const ov = el('span', { class: 'fly-val', text: Math.round(b.o * 100) + '%' });
+    const o = el('input', { type: 'range', min: '5', max: '100', value: String(Math.round(b.o * 100)), 'aria-label': 'Opacità' });
+    o.addEventListener('input', () => { CvBrush.set(t, { o: +o.value / 100 }); ov.textContent = o.value + '%'; sync(); });
+    kids.push(row('Opacità', o, ov));
+  }
+  return el('div', { class: 'fly-col cv-sliders' }, ...kids);
+}
+
+// ---- Perfect shapes ----
+/** Recognises a hand-drawn stroke (flat [x, y, pressure…], world units) as a line, polyline,
+ *  triangle, rectangle/quadrilateral, circle or ellipse. upp = world units per screen px,
+ *  rot = the view's rotation (straight lines and rectangles snap upright on screen). */
+function fitShape(p, upp, rot = 0) {
+  const raw = [];
+  for (let i = 0; i < p.length; i += 3) raw.push([p[i], p[i + 1]]);
+  if (raw.length < 4) return null;
+  let L = 0;
+  for (let i = 1; i < raw.length; i++) L += Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]);
+  if (L < 30 * upp) return null;
+  // Resample evenly so slow and fast parts weigh the same.
+  const n = 96, step = L / n, pts = [raw[0]];
+  let acc = 0;
+  for (let i = 1; i < raw.length; i++) {
+    let [ax, ay] = raw[i - 1]; const [bx, by] = raw[i];
+    let d = Math.hypot(bx - ax, by - ay);
+    while (acc + d >= step) { const t = (step - acc) / d; ax += (bx - ax) * t; ay += (by - ay) * t; pts.push([ax, ay]); d = Math.hypot(bx - ax, by - ay); acc = 0; }
+    acc += d;
+  }
+  pts.push(raw[raw.length - 1]);
+  const a = pts[0], b = pts[pts.length - 1], D = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const upright = (deg) => { const s = deg + rot, near = Math.round(s / 90) * 90; return Math.abs(s - near) < 5 ? near - rot : deg; };
+  if (D / L > 0.92) {
+    let deg = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
+    const s2 = deg + rot, n45 = Math.round(s2 / 45) * 45;
+    if (Math.abs(s2 - n45) < 4) deg = n45 - rot;
+    const t = deg * Math.PI / 180;
+    return { type: 'line', closed: false, pts: [a, [a[0] + Math.cos(t) * D, a[1] + Math.sin(t) * D]] };
+  }
+  const closed = D < Math.max(0.2 * L, 18 * upp);
+  const eps = Math.max(0.045 * L, 5 * upp);
+  const devOf = (poly, cl) => { let m = 0; for (const q of pts) { let best = Infinity; const k = cl ? poly.length : poly.length - 1; for (let i = 0; i < k; i++) { const u = poly[i], v = poly[(i + 1) % poly.length]; best = Math.min(best, segDistPt(q[0], q[1], u[0], u[1], v[0], v[1])); } m += best; } return m / pts.length; };
+  if (!closed) {
+    const r = rdp(pts, eps);
+    if (r.length >= 3 && r.length <= 5 && devOf(r, false) < eps * 0.35) return { type: 'poly', closed: false, pts: r, c: centroid(r) };
+    return null;
+  }
+  // Corners of the loop: simplify, then drop the vertices where it hardly turns.
+  let poly = rdp(pts, eps).slice(0, -1);
+  for (let changed = true; changed && poly.length > 2;) {
+    changed = false;
+    for (let i = 0; i < poly.length; i++) {
+      const u = poly[(i + poly.length - 1) % poly.length], v = poly[i], w = poly[(i + 1) % poly.length];
+      const t1 = Math.atan2(v[1] - u[1], v[0] - u[0]), t2 = Math.atan2(w[1] - v[1], w[0] - v[0]);
+      let turn = Math.abs(t2 - t1) * 180 / Math.PI; if (turn > 180) turn = 360 - turn;
+      if (turn < 28) { poly.splice(i, 1); changed = true; break; }
+    }
+  }
+  // Ellipse through the points' spread (principal axes).
+  const [cx, cy] = centroid(pts);
+  let sxx = 0, syy = 0, sxy = 0;
+  for (const [x, y] of pts) { sxx += (x - cx) ** 2; syy += (y - cy) ** 2; sxy += (x - cx) * (y - cy); }
+  sxx /= pts.length; syy /= pts.length; sxy /= pts.length;
+  const th = 0.5 * Math.atan2(2 * sxy, sxx - syy), ct = Math.cos(th), st = Math.sin(th);
+  let ra = 0, rb = 0;
+  for (const [x, y] of pts) { const u = (x - cx) * ct + (y - cy) * st, v = -(x - cx) * st + (y - cy) * ct; ra += u * u; rb += v * v; }
+  ra = Math.sqrt(2 * ra / pts.length); rb = Math.sqrt(2 * rb / pts.length);
+  let eErr = 0;
+  for (const [x, y] of pts) { const u = (x - cx) * ct + (y - cy) * st, v = -(x - cx) * st + (y - cy) * ct; eErr += Math.abs(Math.hypot(u / ra, v / rb) - 1); }
+  eErr /= pts.length;
+  const pErr = poly.length >= 3 && poly.length <= 4 ? devOf(poly, true) / ((ra + rb) / 2) : Infinity;
+  if (pErr < 0.09 && pErr < eErr) {
+    if (poly.length === 4) {
+      // Nearly square corners: a true rectangle, upright on screen when it's close.
+      const ang = (i) => { const u = poly[(i + 3) % 4], v = poly[i], w = poly[(i + 1) % 4]; const d1 = [u[0] - v[0], u[1] - v[1]], d2 = [w[0] - v[0], w[1] - v[1]]; return Math.acos(Math.max(-1, Math.min(1, (d1[0] * d2[0] + d1[1] * d2[1]) / (Math.hypot(...d1) * Math.hypot(...d2) || 1)))) * 180 / Math.PI; };
+      if ([0, 1, 2, 3].every((i) => Math.abs(ang(i) - 90) < 18)) {
+        let best = 0, deg = 0;
+        for (let i = 0; i < 4; i++) { const u = poly[i], v = poly[(i + 1) % 4], len = Math.hypot(v[0] - u[0], v[1] - u[1]); if (len > best) { best = len; deg = Math.atan2(v[1] - u[1], v[0] - u[0]) * 180 / Math.PI; } }
+        deg = upright(deg);
+        const t = deg * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
+        let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+        for (const [x, y] of poly) { const u = x * c + y * s, v = -x * s + y * c; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+        const back = (u, v) => [u * c - v * s, u * s + v * c];
+        const rect = [back(u0, v0), back(u1, v0), back(u1, v1), back(u0, v1)];
+        return { type: 'rect', closed: true, pts: rect, c: centroid(rect) };
+      }
+    }
+    return { type: 'poly', closed: true, pts: poly, c: centroid(poly) };
+  }
+  if (eErr > 0.16) return null;
+  let A = ra, B = rb, T = th;
+  if (Math.min(ra, rb) / Math.max(ra, rb) > 0.86) { A = B = (ra + rb) / 2; T = 0; }
+  else { const deg = upright(th * 180 / Math.PI); T = deg * Math.PI / 180; }
+  const out = [];
+  for (let i = 0; i < 120; i++) { const t = i / 120 * Math.PI * 2, u = Math.cos(t) * A, v = Math.sin(t) * B; out.push([cx + u * Math.cos(T) - v * Math.sin(T), cy + u * Math.sin(T) + v * Math.cos(T)]); }
+  return { type: A === B ? 'circle' : 'ellipse', closed: true, pts: out, c: [cx, cy], smooth: true };
+}
+function centroid(pts) { let x = 0, y = 0; for (const q of pts) { x += q[0]; y += q[1]; } return [x / pts.length, y / pts.length]; }
+function rdp(pts, eps) {
+  if (pts.length < 3) return pts.slice();
+  const [a, b] = [pts[0], pts[pts.length - 1]];
+  let best = -1, idx = 0;
+  for (let i = 1; i < pts.length - 1; i++) { const d = segDistPt(pts[i][0], pts[i][1], a[0], a[1], b[0], b[1]); if (d > best) { best = d; idx = i; } }
+  if (best <= eps) return [a, b];
+  return [...rdp(pts.slice(0, idx + 1), eps).slice(0, -1), ...rdp(pts.slice(idx), eps)];
+}
+/** The corners (or ellipse points) as a dense stroke with even pressure. */
+function shapePoints(corners, closed, pr, step) {
+  // A closed shape starts and ends in the middle of its first side, a little overlapped,
+  // so the pen's thin ends don't leave a notch at a corner.
+  let list = corners;
+  if (closed) {
+    const [a, b] = [corners[0], corners[1]], m = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    list = [m(0.5), ...corners.slice(1), a, m(0.5), m(0.5 + Math.min(0.45, 10 * step / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1)))];
+  }
+  const p = [];
+  const put = (x, y) => p.push(Math.round(x * 10) / 10, Math.round(y * 10) / 10, pr);
+  put(list[0][0], list[0][1]);
+  for (let i = 1; i < list.length; i++) {
+    const [ax, ay] = list[i - 1], [bx, by] = list[i], k = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / Math.max(step, 0.5)));
+    for (let j = 1; j <= k; j++) put(ax + (bx - ax) * j / k, ay + (by - ay) * j / k);
+  }
+  return p;
+}
+
+/** A small text box in a sheet (prompt() is blocked inside claude.ai). */
+function askText(title, value, onOk) {
+  modal((box, close) => {
+    const inp = el('input', { type: 'text', class: 'input', value: value || '', 'aria-label': title, style: { width: '100%', fontSize: '16px' } });
+    const ok = () => { const v = inp.value.trim(); close(); onOk(v); };
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
+    box.append(el('h3', { text: title }), inp,
+      el('div', { class: 'foot' },
+        el('button', { class: 'btn ghost', type: 'button', text: 'Annulla', onclick: close }),
+        el('button', { class: 'btn primary', type: 'button', text: 'OK', onclick: ok })));
+    box._focus = inp;
+  });
+}
+// ---------- Flashcard: an Anki inside Appunti ----------
+// Decks of cards with two faces. A deck is either one you make (cards written with the
+// keyboard or the Pencil) or a book's deck, which holds the book's questions (notes with the
+// tag "domande", schede a buchi…) plus any card you add to it.
+// Scheduling follows Anki's classic algorithm (SM-2): new cards go through short learning
+// steps (1 and 10 minutes), then come back after days that grow with each good answer.
+// Every card is a record of type 'card': 'sr-<noteId>' for a book question, 'fc-…' for the
+// others. One 'fcday' record per day keeps the numbers for the charts.
+const DAY = 86400000, MIN = 60000;
+const FC = { LEARN: [1, 10], RELEARN: [10], GRAD: 1, EASY: 4, EASE: 2.5, NEW_PER_DAY: 20, AHEAD: 20 * MIN };
+const SRS_OLD = [1, 3, 7, 20, 45, 90]; // the review before v108: its steps become intervals
+const cardId = (noteId) => 'sr-' + noteId;
+const bookDeckId = (bookId) => 'book:' + bookId;
+/** A study day starts at 4 in the morning, like Anki: studying past midnight still counts for that evening. */
+const dayStart = (t = now()) => { const d = new Date(t - 4 * 3600e3); d.setHours(0, 0, 0, 0); return d.getTime() + 4 * 3600e3; };
+const dayKey = (t = now()) => { const d = new Date(t - 4 * 3600e3); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const endOfToday = () => dayStart() + DAY;
+
+function questionsOf(bookId) { return Store.all('note', (n) => n.q && (!bookId || n.bookId === bookId) && Store.get(n.bookId)); }
+/** A card's schedule, in the current shape (older records are brought up to date, not saved). */
+function fcNorm(c) {
+  if (c.state) return c;
+  if (c.last) return Object.assign(c, { state: 'review', ivl: c.step > 0 ? SRS_OLD[c.step - 1] : 1, ease: FC.EASE, reps: Math.max(1, c.step || 0) });
+  return Object.assign(c, { state: 'new', ivl: 0, ease: FC.EASE, reps: 0 });
+}
+function cardOf(n) { return fcNorm(Store.get(cardId(n.id)) || { id: cardId(n.id), type: 'card', noteId: n.id, bookId: n.bookId, state: 'new', ivl: 0, ease: FC.EASE, reps: 0, lapses: 0, created: n.created || 0 }); }
+
+// ---------- Decks ----------
+function fcDecks() {
+  const out = [];
+  for (const d of Store.all('deck', (d) => !d.bookId)) out.push({ id: d.id, name: d.name || 'Mazzo', p: d.p ?? 0, rec: d });
+  const books = new Set(questionsOf().map((n) => n.bookId));
+  for (const c of Store.all('card', (c) => c.deckId?.startsWith('book:'))) books.add(c.deckId.slice(5));
+  for (const id of books) {
+    const b = Store.get(id);
+    if (!b) continue;
+    out.push({ id: bookDeckId(id), name: b.title, p: (parseInt(id.slice(1, 4), 16) % 360) % 6, book: b, rec: Store.get('dk-' + bookDeckId(id)) });
+  }
+  return out.sort((a, b) => (b.rec?.used || 0) - (a.rec?.used || 0) || a.name.localeCompare(b.name));
+}
+function fcDeck(id) { return fcDecks().find((d) => d.id === id) || null; }
+/** Every card of a deck: { card, note?, deckId }. */
+function fcItems(deckId) {
+  const out = [];
+  if (deckId.startsWith('book:')) for (const n of questionsOf(deckId.slice(5))) out.push({ card: cardOf(n), note: n, deckId });
+  for (const c of Store.all('card', (c) => c.deckId === deckId)) out.push({ card: fcNorm(c), deckId });
+  return out;
+}
+const fcNewLimit = (deck) => deck?.rec?.newPerDay ?? FC.NEW_PER_DAY;
+function fcToday() { return Store.get('fcd-' + dayKey()) || null; }
+/** What a deck has for today: new cards (within the daily limit), cards being learnt, reviews. */
+function fcCounts(deck, items = fcItems(deck.id)) {
+  const end = endOfToday();
+  let nNew = 0, learn = 0, rev = 0;
+  for (const { card: c } of items) {
+    if (c.state === 'new') nNew++;
+    else if (c.state === 'learn' || c.state === 'relearn') { if (c.due < end) learn++; }
+    else if ((c.due || 0) < end) rev++;
+  }
+  const seen = fcToday()?.decks?.[deck.id]?.newN || 0;
+  return { nNew: Math.max(0, Math.min(nNew, fcNewLimit(deck) - seen)), learn, rev, total: items.length };
+}
+const fcDue = (k) => k.nNew + k.learn + k.rev;
+
+// ---------- Scheduling ----------
+/** The same small change for the same card and answer: previews and the real answer agree. */
+function fcFuzz(ivl, seed) {
+  if (ivl < 3) return ivl;
+  let h = 0; for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  const r = ((h >>> 0) % 1000) / 1000 - 0.5; // -0.5…0.5
+  return Math.max(2, Math.round(ivl * (1 + r * 0.1)));
+}
+/** The card after an answer: g = 1 di nuovo, 2 difficile, 3 bene, 4 facile. */
+function fcNext(c, g, t = now()) {
+  const n = { ...c, reps: (c.reps || 0) + 1, last: t };
+  const toReview = (ivl) => { n.state = 'review'; n.ivl = Math.min(36500, Math.max(1, ivl)); n.due = dayStart(t) + n.ivl * DAY; n.lstep = 0; };
+  const seed = c.id + ':' + n.reps + ':' + g;
+  if (c.state === 'new' || c.state === 'learn') {
+    const st = FC.LEARN, s = c.state === 'new' ? 0 : (c.lstep || 0);
+    if (c.state === 'new') n.ease = FC.EASE;
+    if (g === 1) { n.state = 'learn'; n.lstep = 0; n.due = t + st[0] * MIN; }
+    else if (g === 2) { n.state = 'learn'; n.lstep = s; n.due = t + (s === 0 && st.length > 1 ? (st[0] + st[1]) / 2 : st[s]) * MIN; }
+    else if (g === 3) { if (s + 1 >= st.length) toReview(FC.GRAD); else { n.state = 'learn'; n.lstep = s + 1; n.due = t + st[s + 1] * MIN; } }
+    else toReview(FC.EASY);
+    return n;
+  }
+  if (c.state === 'relearn') {
+    const st = FC.RELEARN, s = c.lstep || 0;
+    if (g === 1) { n.lstep = 0; n.due = t + st[0] * MIN; }
+    else if (g === 2) n.due = t + st[s] * 1.5 * MIN;
+    else if (g === 3) { if (s + 1 >= st.length) toReview(c.ivl || 1); else { n.lstep = s + 1; n.due = t + st[s + 1] * MIN; } }
+    else toReview((c.ivl || 1) + 1);
+    return n;
+  }
+  const ivl = Math.max(1, c.ivl || 1), ease = c.ease || FC.EASE;
+  const late = Math.max(0, Math.round((dayStart(t) - dayStart(c.due || t)) / DAY));
+  if (g === 1) { n.state = 'relearn'; n.lstep = 0; n.lapses = (c.lapses || 0) + 1; n.ease = Math.max(1.3, ease - 0.2); n.ivl = 1; n.due = t + FC.RELEARN[0] * MIN; return n; }
+  const hard = Math.max(ivl + 1, Math.round(ivl * 1.2));
+  const good = Math.max(hard + 1, Math.round((ivl + late / 2) * ease));
+  const easy = Math.max(good + 1, Math.round((ivl + late) * ease * 1.3));
+  if (g === 2) { n.ease = Math.max(1.3, ease - 0.15); toReview(fcFuzz(hard, seed)); }
+  else if (g === 3) toReview(fcFuzz(good, seed));
+  else { n.ease = ease + 0.15; toReview(fcFuzz(easy, seed)); }
+  return n;
+}
+/** "10 min", "3 g", "2 mesi", "1,5 anni". */
+function fcIvl(n, t = now()) {
+  if (n.state !== 'review') { const m = Math.max(1, Math.round((n.due - t) / MIN)); return m < 60 ? `${m} min` : `${Math.round(m / 60)} h`; }
+  return fcDays(n.ivl);
+}
+function fcDays(d) {
+  if (d < 30) return `${d} g`;
+  if (d < 365) { const m = d / 30; return `${m < 10 ? m.toFixed(1).replace('.0', '').replace('.', ',') : Math.round(m)} ${m < 1.05 ? 'mese' : 'mesi'}`; }
+  const y = d / 365; return `${y.toFixed(1).replace('.0', '').replace('.', ',')} ${y < 1.05 ? 'anno' : 'anni'}`;
+}
+function fcLog(deckId, c, g, ms, t = now()) {
+  const id = 'fcd-' + dayKey(t);
+  const r = Store.get(id) || { id, type: 'fcday', day: dayKey(t), n: 0, g: [0, 0, 0, 0], newN: 0, rev: 0, revOk: 0, ms: 0, decks: {} };
+  const d = (r.decks[deckId] ||= { n: 0, newN: 0, rev: 0, revOk: 0, ms: 0 });
+  for (const x of [r, d]) {
+    x.n++; x.ms += ms;
+    if (c.state === 'new') x.newN++;
+    if (c.state === 'review') { x.rev++; if (g > 1) x.revOk++; }
+  }
+  r.g[g - 1]++;
+  Store.put(r, { silent: true });
+}
+
+// ---------- Old entry points (notes panel, library) ----------
+function dueCards(bookId) { const d = fcDeck(bookDeckId(bookId)); return d ? new Array(fcDue(fcCounts(d))).fill(0) : []; }
+function reviewSession(bookId, all = false) {
+  const id = bookDeckId(bookId);
+  if (all) fcStudy({ deckIds: [id], cram: true });
+  else fcStudy({ deckIds: [id] });
+}
+/** Library: the decks with cards for today, one tap to start. */
+function reviewSection() {
+  const due = fcDecks().map((d) => ({ d, k: fcCounts(d) })).filter((x) => fcDue(x.k));
+  if (!due.length) return null;
+  const list = el('div', { class: 'review-list' });
+  for (const { d, k } of due) {
+    list.append(el('button', { class: 'review-item', type: 'button', onclick: () => fcStudy({ deckIds: [d.id] }) },
+      el('span', { class: 't', text: d.name }),
+      el('span', { class: 'a' }, fcDots(k))));
+  }
+  const head = el('div', { class: 'fc-sec-head' }, el('h2', { text: 'Da ripassare' }), el('button', { class: 'btn ghost small', type: 'button', onclick: () => renderStudy() }, 'Flashcard'));
+  return el('section', { class: 'review-due', 'aria-label': 'Da ripassare' }, head, list);
+}
+/** The three numbers of a deck, each with its colour: new, learning, review. */
+function fcDots(k, big) {
+  return el('span', { class: 'fc-dots' + (big ? ' big' : '') },
+    el('span', { class: 'fc-dot new', title: 'Nuove', text: String(k.nNew) }),
+    el('span', { class: 'fc-dot learn', title: 'Da imparare', text: String(k.learn) }),
+    el('span', { class: 'fc-dot rev', title: 'Da ripassare', text: String(k.rev) }));
+}
+
+// ---------- Studio: the decks and the charts ----------
+function renderStudy(tab = S.studyTab || 'decks') {
+  Back.hide();
+  S.view = 'study'; S.studyTab = tab; S.studyDeck = null;
+  document.body.classList.remove('reading', 'immersive');
+  const segBtn = (k, label) => el('button', { class: 'seg' + (k === tab ? ' on' : ''), type: 'button', onclick: () => renderStudy(k) }, label);
+  const bar = el('header', { class: 'bar lib-bar' },
+    ibtn('back', 'Libreria', () => renderLibrary()),
+    el('h1', { text: 'Flashcard' }),
+    el('div', { class: 'spacer' }),
+    el('div', { class: 'segs' }, segBtn('decks', 'Mazzi'), segBtn('stats', 'Statistiche')),
+    ibtn('question', 'Come funziona', () => fcGuide()),
+    ibtn('plus', 'Nuovo mazzo', () => fcNewDeck(), { cls: 'add' }));
+  const main = el('main', { class: 'library fc-home' });
+  root.replaceChildren(bar, main);
+  if (tab === 'stats') fcStatsView(main);
+  else fcDecksView(main);
+  try { if (!localStorage.getItem('appunti-fc-guide')) { localStorage.setItem('appunti-fc-guide', '1'); setTimeout(() => fcGuide(), 300); } } catch {}
+}
+function fcDecksView(main) {
+  const decks = fcDecks().map((d) => { const items = fcItems(d.id); return { d, items, k: fcCounts(d, items) }; });
+  const tot = decks.reduce((a, x) => ({ nNew: a.nNew + x.k.nNew, learn: a.learn + x.k.learn, rev: a.rev + x.k.rev }), { nNew: 0, learn: 0, rev: 0 });
+  const due = fcDue(tot);
+  const days = fcDayMap();
+  const streak = fcStreak(days);
+  const today = days.get(dayKey());
+  // Today: what is waiting, the streak, the last seven days.
+  const hero = el('section', { class: 'fc-hero' });
+  const left = el('div', { class: 'fc-hero-l' },
+    el('span', { class: 'fc-kicker', text: 'Oggi' }),
+    el('div', { class: 'fc-big' }, el('b', { text: String(due) }), el('span', { text: due === 1 ? 'carta da studiare' : 'carte da studiare' })),
+    fcDots(tot, true),
+    el('div', { class: 'fc-hero-acts' },
+      due ? el('button', { class: 'btn primary fc-go', type: 'button', onclick: () => fcStudy({ deckIds: decks.map((x) => x.d.id) }) }, 'Studia tutto')
+        : el('span', { class: 'fc-done', html: icon('check') + '<span>' + (decks.length ? 'Per oggi hai finito' : 'Crea il primo mazzo') + '</span>' })));
+  const right = el('div', { class: 'fc-hero-r' },
+    el('div', { class: 'fc-chip', html: icon('flame') + `<b>${streak}</b><span>${streak === 1 ? 'giorno di fila' : 'giorni di fila'}</span>` }),
+    el('div', { class: 'fc-chip', html: icon('clock') + `<b>${today ? Math.round(today.ms / MIN) : 0}</b><span>min oggi · ${today?.n || 0} carte</span>` }),
+    fcWeek(days));
+  hero.append(left, right);
+  main.append(hero);
+  if (!decks.length) {
+    main.append(el('section', { class: 'fc-empty' },
+      el('div', { class: 'fc-empty-art', html: fcArt('cards') }),
+      el('p', { text: 'Crea un mazzo e scrivi le carte, oppure metti il tag «domande» a una nota di un libro.' }),
+      el('div', { class: 'row' },
+        el('button', { class: 'btn primary', type: 'button', onclick: () => fcNewDeck() }, 'Nuovo mazzo'),
+        el('button', { class: 'btn ghost', type: 'button', onclick: () => fcGuide() }, 'Come funziona'))));
+    return;
+  }
+  main.append(el('div', { class: 'fc-sec-head' }, el('h2', { text: 'Mazzi' })));
+  const grid = el('div', { class: 'fc-grid' });
+  for (const { d, items, k } of decks) {
+    const m = fcMaturity(items);
+    const art = el('div', { class: 'cover fc-art' }, el('div', { class: 'gen', 'data-p': String(d.p) },
+      el('small', { text: d.book ? 'Libro' : `${items.length} ${items.length === 1 ? 'carta' : 'carte'}` }), el('b', { text: d.name })));
+    const tile = el('div', { class: 'fc-deck' },
+      el('button', { class: 'fc-deck-open', type: 'button', 'aria-label': 'Apri ' + d.name, onclick: () => renderDeck(d.id) }, art),
+      el('div', { class: 'fc-deck-foot' },
+        fcDots(k),
+        fcDue(k) ? el('button', { class: 'btn primary small', type: 'button', onclick: () => fcStudy({ deckIds: [d.id] }) }, 'Studia') : el('span', { class: 'fc-ok', html: icon('check') })),
+      fcMatBar(m, true));
+    grid.append(tile);
+  }
+  main.append(grid);
+}
+
+// ---------- One deck ----------
+function renderDeck(deckId) {
+  const d = fcDeck(deckId);
+  if (!d) { renderStudy(); return; }
+  S.view = 'study'; S.studyDeck = deckId;
+  const items = fcItems(deckId);
+  const k = fcCounts(d, items);
+  const menu = (e) => popMenu(e.currentTarget, [
+    ...(d.book ? [{ label: 'Apri il libro', onClick: () => openBook(d.book.id) }] : [
+      { label: 'Rinomina', onClick: () => askText('Nome del mazzo', d.name, (v) => { if (v) Store.put({ ...d.rec, name: v }); }) },
+      { label: 'Colore', onClick: () => fcColorPick(d) }]),
+    { label: 'Nuove carte al giorno', sub: `Adesso ${fcNewLimit(d)}`, onClick: () => askText('Nuove carte al giorno', String(fcNewLimit(d)), (v) => { const x = parseInt(v, 10); if (x >= 0) fcDeckRec(d, { newPerDay: Math.min(999, x) }); }) },
+    { label: 'Importa da testo', sub: 'Righe “domanda ⇥ risposta”, anche da Anki o Quizlet', onClick: () => fcImport(d) },
+    { label: 'Ripassa tutto', sub: 'Senza cambiare le date', onClick: () => fcStudy({ deckIds: [d.id], cram: true }) },
+    ...(d.book ? [] : ['sep', { label: 'Elimina il mazzo', onClick: () => fcDeleteDeck(d, items) }]),
+  ]);
+  const bar = el('header', { class: 'bar lib-bar' },
+    ibtn('back', 'Flashcard', () => renderStudy('decks')),
+    el('h1', { class: 'fc-title', text: d.name }),
+    el('div', { class: 'spacer' }),
+    ibtn('more', 'Altro', menu),
+    ibtn('plus', 'Aggiungi carta', () => fcEditor(d), { cls: 'add' }));
+  const main = el('main', { class: 'library fc-home' });
+  const hero = el('section', { class: 'fc-hero' },
+    el('div', { class: 'fc-hero-l' },
+      el('span', { class: 'fc-kicker', text: d.book ? 'Mazzo del libro' : 'Mazzo' }),
+      el('div', { class: 'fc-big' }, el('b', { text: String(fcDue(k)) }), el('span', { text: 'da studiare oggi' })),
+      fcDots(k, true),
+      el('div', { class: 'fc-hero-acts' },
+        fcDue(k) ? el('button', { class: 'btn primary fc-go', type: 'button', onclick: () => fcStudy({ deckIds: [d.id] }) }, 'Studia ora') : el('span', { class: 'fc-done', html: icon('check') + '<span>Per oggi hai finito</span>' }),
+        el('button', { class: 'btn ghost', type: 'button', onclick: () => fcEditor(d) }, 'Aggiungi carta'))),
+    el('div', { class: 'fc-hero-r' },
+      el('div', { class: 'fc-mini-h', text: 'Prossimi 14 giorni' }),
+      fcBars(fcForecast(items, 14), { h: 110, tip: (v, i) => `${fcDayName(i)}: ${v} ${v === 1 ? 'carta' : 'carte'}`, label: (i) => i === 0 ? 'oggi' : i % 7 === 0 ? `+${i}` : '' }),
+      fcMatBar(fcMaturity(items))));
+  main.append(hero);
+  main.append(el('div', { class: 'fc-sec-head' }, el('h2', { text: `${items.length} ${items.length === 1 ? 'carta' : 'carte'}` })));
+  const list = el('div', { class: 'fc-list' });
+  const order = { learn: 0, relearn: 0, review: 1, new: 2 };
+  items.sort((a, b) => order[a.card.state] - order[b.card.state] || (a.card.due || 0) - (b.card.due || 0) || (a.card.created || 0) - (b.card.created || 0));
+  for (const it of items) list.append(fcRow(it, d));
+  if (!items.length) list.append(el('div', { class: 'fc-empty small-empty' }, el('div', { class: 'fc-empty-art', html: fcArt('cards') }), el('button', { class: 'btn primary', type: 'button', onclick: () => fcEditor(d) }, 'Scrivi la prima carta')));
+  main.append(list);
+  root.replaceChildren(bar, main);
+}
+function fcRow(it, d) {
+  const c = it.card;
+  const st = c.state === 'new' ? ['Nuova', 'new'] : c.state !== 'review' ? ['Da imparare', 'learn'] : (c.due || 0) < endOfToday() ? ['Oggi', 'rev'] : [`tra ${fcDays(Math.max(1, Math.round((c.due - dayStart()) / DAY)))}`, c.ivl >= 21 ? 'mature' : 'young'];
+  const prev = el('div', { class: 'fc-row-q' });
+  if (it.note) {
+    const n = it.note;
+    prev.append(el('span', { class: 'fc-row-t', text: n.comment || (n.cloze?.length ? quoteShown(n) : n.quote || 'Domanda disegnata') }), el('span', { class: 'fc-row-s', text: n.label || '' }));
+  } else {
+    prev.append(el('span', { class: 'fc-row-t', text: c.front?.text || (c.front?.sketch?.length ? 'Carta disegnata' : '') }), el('span', { class: 'fc-row-s', text: c.back?.text || '' }));
+  }
+  const open = () => {
+    if (it.note) popMenu(row, [
+      { label: 'Apri nel libro', onClick: async () => { await openBook(it.note.bookId, () => S.engine?.goTo(it.note.pos, it.note)); } },
+      { label: 'Ricomincia da capo', sub: 'Torna una carta nuova', onClick: () => { Store.remove(c.id); } }]);
+    else fcEditor(d, c);
+  };
+  const row = el('button', { class: 'fc-row', type: 'button', onclick: open },
+    (c.front?.sketch?.length || it.note?.sketch?.length) ? fcInkThumb(it.note || c.front) : null,
+    prev, el('span', { class: 'fc-state ' + st[1], text: st[0] }));
+  return row;
+}
+function fcInkThumb(side) {
+  const c = el('canvas', { class: 'fc-thumb', width: '120', height: '84' });
+  const ctx = c.getContext('2d'); ctx.setTransform(120 / SKW, 0, 0, 120 / SKW, 0, 0);
+  for (const s of side.sketch || []) Notebook.drawStroke(ctx, s);
+  return c;
+}
+function fcDeckRec(d, patch) {
+  if (!d.book) { Store.put({ ...d.rec, ...patch }); return; }
+  const id = 'dk-' + d.id;
+  Store.put({ ...(Store.get(id) || { id, type: 'deck', bookId: d.book.id, created: now() }), ...patch });
+}
+function fcNewDeck() {
+  askText('Nome del nuovo mazzo', '', (v) => {
+    if (!v) return;
+    const id = 'dk-' + uid().replace(/-/g, '').slice(0, 14);
+    Store.put({ id, type: 'deck', name: v, p: Store.all('deck').length % 6, created: now(), used: now() }, { silent: true });
+    renderDeck(id);
+  });
+}
+function fcColorPick(d) {
+  modal((box, close) => {
+    box.append(el('h3', { text: 'Colore del mazzo' }),
+      el('div', { class: 'fc-colors' }, ...[0, 1, 2, 3, 4, 5].map((p) => el('button', { class: 'cover fc-color' + (p === d.p ? ' on' : ''), type: 'button', 'aria-label': 'Colore ' + (p + 1), onclick: () => { close(); Store.put({ ...d.rec, p }); } }, el('div', { class: 'gen', 'data-p': String(p) })))));
+  });
+}
+function fcDeleteDeck(d, items) {
+  modal((box, close) => {
+    box.append(el('h3', { text: `Eliminare “${d.name}”?` }),
+      el('p', { text: items.length ? `Elimini anche le sue ${items.length} carte.` : 'Il mazzo è vuoto.' }),
+      el('div', { class: 'foot' },
+        el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Annulla'),
+        el('button', { class: 'btn danger', type: 'button', onclick: () => { close(); S.studyDeck = null; for (const it of items) Store.remove(it.card.id); Store.remove(d.id); renderStudy('decks'); toast('Mazzo eliminato'); } }, 'Elimina')));
+  });
+}
+
+// ---------- Writing a card: two sheets, Pencil and keyboard ----------
+function fcEditor(d, card = null) {
+  const sides = { front: JSON.parse(JSON.stringify(card?.front || { text: '', sketch: [] })), back: JSON.parse(JSON.stringify(card?.back || { text: '', sketch: [] })) };
+  let reverse = false;
+  modal((box, close) => {
+    box.classList.add('fc-edit');
+    const pads = {}, sheets = {}, tas = {};
+    for (const k of ['front', 'back']) {
+      const sd = sides[k];
+      const ta = el('textarea', { 'aria-label': k === 'front' ? 'Fronte' : 'Retro', placeholder: k === 'front' ? 'Fronte: la domanda' : 'Retro: la risposta' }); ta.value = sd.text || '';
+      const sheet = el('div', { class: 'note-sheet fc-sheet' });
+      const fit = (h) => { sheet.style.aspectRatio = `${SKW} / ${h}`; };
+      const pad = sketchPad(sd, box, { surface: sheet, onClick: () => ta.focus(), onGrow: fit });
+      fit(pad.H());
+      ta.addEventListener('input', () => { for (let i = 0; i < 40 && ta.scrollHeight > ta.clientHeight + 1; i++) pad.grow(); });
+      sheet.append(ta, pad.canvas);
+      pads[k] = pad; sheets[k] = sheet; tas[k] = ta;
+    }
+    let cur = 'front';
+    const tools = el('div', { class: 'fc-tools' });
+    const area = el('div', { class: 'fc-sheet-wrap' });
+    const segs = el('div', { class: 'segs fc-side-segs' });
+    const show = (k) => {
+      cur = k;
+      segs.replaceChildren(...[['front', 'Fronte'], ['back', 'Retro']].map(([v, l]) => el('button', { type: 'button', class: 'seg' + (v === k ? ' on' : ''), onclick: () => show(v) }, l)));
+      tools.replaceChildren(pads[k].tools);
+      area.replaceChildren(sheets[k]);
+      requestAnimationFrame(() => pads[k].redraw());
+    };
+    const rev = el('label', { class: 'fc-check' }, el('input', { type: 'checkbox', onchange: (e) => { reverse = e.target.checked; } }), 'Crea anche la carta al contrario');
+    const save = (again) => {
+      for (const k of ['front', 'back']) sides[k].text = tas[k].value.trim();
+      const empty = (s) => !s.text && !s.sketch?.length;
+      if (empty(sides.front)) { toast('Scrivi il fronte della carta.'); show('front'); return; }
+      if (empty(sides.back)) { toast('Scrivi il retro della carta.'); show('back'); return; }
+      const clean = (s) => { const o = { text: s.text }; if (s.sketch?.length) o.sketch = s.sketch; if (s.sheetH > SKH) o.sheetH = s.sheetH; return o; };
+      if (card) Store.put({ ...card, front: clean(sides.front), back: clean(sides.back) });
+      else {
+        const mk = (f, b) => ({ id: 'fc-' + uid().replace(/-/g, '').slice(0, 16), type: 'card', deckId: d.id, front: f, back: b, state: 'new', ivl: 0, ease: FC.EASE, reps: 0, lapses: 0, created: now() });
+        const a = mk(clean(sides.front), clean(sides.back));
+        Store.put(a, { silent: true });
+        if (reverse) Store.put({ ...mk(clean(sides.back), clean(sides.front)), pair: a.id }, { silent: true });
+        if (d.rec && !d.book) Store.put({ ...d.rec, used: now() }, { silent: true });
+        Store.emit();
+      }
+      close();
+      if (again) fcEditor(d); else toast(card ? 'Carta salvata' : 'Carta aggiunta');
+    };
+    const foot = el('div', { class: 'foot' });
+    if (card) foot.append(el('button', { class: 'btn danger', type: 'button', onclick: () => { close(); Store.remove(card.id); toast('Carta eliminata'); } }, 'Elimina'), el('div', { class: 'spacer' }));
+    foot.append(el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Annulla'));
+    if (!card) foot.append(el('button', { class: 'btn ghost', type: 'button', onclick: () => save(true) }, 'Salva e un’altra'));
+    foot.append(el('button', { class: 'btn primary', type: 'button', onclick: () => save(false) }, 'Salva'));
+    box.append(el('div', { class: 'fc-edit-top' }, el('div', { class: 'fc-edit-head' }, el('h3', { text: card ? 'Modifica carta' : 'Nuova carta' }), segs), tools), area, card ? null : rev, foot);
+    show('front');
+    if (!card) box._focus = tas.front;
+  });
+}
+/** Lines "question <tab> answer" (or ";"), as Anki and Quizlet export them. */
+function fcImport(d) {
+  modal((box, close) => {
+    const ta = el('textarea', { 'aria-label': 'Righe da importare', placeholder: 'capitale della Francia\tParigi' });
+    const go = () => {
+      const strip = (s) => { const t = s.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ''); const x = document.createElement('textarea'); x.innerHTML = t; return x.value.trim(); };
+      let k = 0;
+      for (const line of ta.value.split(/\r?\n/)) {
+        if (!line.trim() || line.startsWith('#')) continue;
+        const parts = line.includes('\t') ? line.split('\t') : line.split(';');
+        if (parts.length < 2) continue;
+        const f = strip(parts[0]), b = strip(parts.slice(1).join(line.includes('\t') ? ' ' : ';'));
+        if (!f || !b) continue;
+        Store.put({ id: 'fc-' + uid().replace(/-/g, '').slice(0, 16), type: 'card', deckId: d.id, front: { text: f }, back: { text: b }, state: 'new', ivl: 0, ease: FC.EASE, reps: 0, lapses: 0, created: now() + k++ }, { silent: true });
+      }
+      close();
+      if (k) { Store.emit(); toast(`${k} ${k === 1 ? 'carta importata' : 'carte importate'}`); } else toast('Nessuna riga con domanda e risposta');
+    };
+    box.append(el('h3', { text: 'Importa da testo' }),
+      el('p', { class: 'small', text: 'Una carta per riga: domanda, poi un tab o un punto e virgola, poi la risposta. Va bene anche un file di testo esportato da Anki.' }),
+      ta,
+      el('div', { class: 'foot' }, el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Annulla'), el('button', { class: 'btn primary', type: 'button', onclick: go }, 'Importa')));
+  });
+}
+
+// ---------- Studying ----------
+/** A card face: big text, or the sheet as it was written (ink over text). */
+function fcSide(sd) {
+  if (!sd?.sketch?.length) {
+    const t = sd?.text || '';
+    return el('div', { class: 'fc-text' + (t.length < 60 ? ' xl' : t.length < 180 ? ' l' : ''), text: t });
+  }
+  let maxY = 0; for (const s of sd.sketch) for (let i = 1; i < (s.p?.length || 0); i += 3) maxY = Math.max(maxY, s.p[i]);
+  const lines = (sd.text || '').split('\n').reduce((a, l) => a + Math.max(1, Math.ceil(l.length / 52)), 0);
+  const h = Math.min(sd.sheetH || SKH, Math.max(260, maxY + 50, sd.text ? lines * 53 + 60 : 0));
+  const sheet = el('div', { class: 'fc-view-sheet', style: { aspectRatio: `${SKW} / ${h}` } });
+  const cv = el('canvas');
+  sheet.append(el('div', { class: 'fc-view-text', text: sd.text || '' }), cv);
+  const draw = () => {
+    const w = sheet.clientWidth; if (!w) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(w * dpr * h / SKW);
+    const ctx = cv.getContext('2d'); const k = cv.width / SKW;
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    for (const s of sd.sketch) Notebook.drawStroke(ctx, s);
+  };
+  new ResizeObserver(draw).observe(sheet);
+  return sheet;
+}
+/** The two faces of a card (a book question shows its passage on the back). */
+function fcFaces(it) {
+  const front = el('div', { class: 'fc-face-body' }), back = el('div', { class: 'fc-face-body' });
+  if (it.note) {
+    const n = it.note, recap = !!n.recap;
+    const q = () => {
+      const f = el('div', { class: 'fc-q' });
+      if (n.cloze?.length) f.append(el('div', { class: 'fc-text l', text: 'Completa la citazione' }), clozeView(n, false));
+      else if (recap) f.append(el('div', { class: 'fc-text l', text: 'Cosa succede in questo paragrafo?' }));
+      else if (n.comment) f.append(el('div', { class: 'fc-text' + (n.comment.length < 60 ? ' xl' : ' l'), text: n.comment }));
+      else if (n.mark || n.sketch?.length) f.append(sketchThumb(n));
+      else f.append(el('div', { class: 'fc-text l', text: 'Ricordi questo passo?' }));
+      return f;
+    };
+    front.append(q());
+    const ans = el('div', { class: 'fc-a' });
+    if (n.cloze?.length) ans.append(clozeView(n, true));
+    else if (n.quote) ans.append(el('blockquote', { class: 'fc-quote', text: n.quote }));
+    if (recap && (n.sketch?.length || n.comment)) { ans.append(sketchThumb(n)); if (n.comment) ans.append(el('p', { text: n.comment })); }
+    if (!n.comment && n.sketch?.length && !recap) { /* a drawn question: the drawing was the front */ }
+    back.append(el('div', { class: 'fc-mini' }, q()), el('hr'), ans);
+  } else {
+    front.append(el('div', { class: 'fc-q' }, fcSide(it.card.front)));
+    back.append(el('div', { class: 'fc-mini' }, fcSide(it.card.front)), el('hr'), el('div', { class: 'fc-a' }, fcSide(it.card.back)));
+  }
+  return { front, back };
+}
+const fcShuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+/** A study session over some decks. cram: every card once, the dates stay as they are. */
+function fcStudy({ deckIds, cram = false }) {
+  const decks = deckIds.map(fcDeck).filter(Boolean);
+  const end = endOfToday(), t0 = now();
+  let main = [], learn = [];
+  for (const d of decks) {
+    const items = fcItems(d.id);
+    if (cram) { main.push(...items); continue; }
+    const k = fcCounts(d, items);
+    const nw = items.filter((x) => x.card.state === 'new').sort((a, b) => (a.card.created || 0) - (b.card.created || 0)).slice(0, k.nNew);
+    const rv = fcShuffle(items.filter((x) => x.card.state === 'review' && (x.card.due || 0) < end));
+    learn.push(...items.filter((x) => (x.card.state === 'learn' || x.card.state === 'relearn') && x.card.due < end));
+    // New cards spread among the reviews, like Anki.
+    const mix = [], step = nw.length ? Math.max(1, Math.floor((rv.length + nw.length) / nw.length)) : 0;
+    let ni = 0;
+    for (let i = 0; i < rv.length; i++) { if (step && i % step === step - 1 && ni < nw.length) mix.push(nw[ni++]); mix.push(rv[i]); }
+    mix.push(...nw.slice(ni));
+    main.push(...mix);
+  }
+  if (cram) fcShuffle(main);
+  if (!main.length && !learn.length) { toast(cram ? 'Il mazzo è vuoto' : 'Per oggi non ci sono carte'); return; }
+  for (const d of decks) if (d.rec && !d.book) Store.put({ ...d.rec, used: t0 }, { silent: true });
+  const stats = { n: 0, ok: 0, g: [0, 0, 0, 0], start: t0 };
+  const total0 = main.length + learn.length;
+  const undo = [];
+  let item = null, shownAt = 0, flipped = false;
+
+  const view = el('div', { class: 'fc-review', role: 'dialog', 'aria-label': 'Studio' });
+  const counts = el('div', { class: 'fc-counts' });
+  const prog = el('div', { class: 'fc-prog' }, el('i'));
+  const undoBtn = ibtn('undo', 'Annulla l’ultima risposta', () => doUndo(), { cls: 'fc-undo' });
+  const head = el('header', { class: 'fc-rhead' },
+    ibtn('close', 'Chiudi', () => finish(true)),
+    el('div', { class: 'fc-rtitle', text: decks.length === 1 ? decks[0].name : 'Tutti i mazzi' + (cram ? '' : '') }),
+    cram ? el('span', { class: 'fc-cram', text: 'Ripasso libero' }) : null,
+    el('div', { class: 'spacer' }), counts, undoBtn);
+  const stage = el('div', { class: 'fc-stage' });
+  const foot = el('footer', { class: 'fc-rfoot' });
+  view.append(head, prog, stage, foot);
+  document.body.append(view);
+
+  const pick = () => {
+    const t = now();
+    learn.sort((a, b) => a.card.due - b.card.due);
+    if (learn[0] && learn[0].card.due <= t) return learn.shift();
+    if (main.length) return main.shift();
+    if (learn[0] && learn[0].card.due <= t + FC.AHEAD) return learn.shift();
+    return null;
+  };
+  const syncCounts = () => {
+    if (cram) { counts.replaceChildren(el('span', { class: 'fc-left', text: `${main.length + (item ? 1 : 0)} rimaste` })); }
+    else {
+      const all = [...main, ...learn, ...(item ? [item] : [])];
+      const k = { nNew: all.filter((x) => x.card.state === 'new').length, learn: all.filter((x) => x.card.state === 'learn' || x.card.state === 'relearn').length, rev: all.filter((x) => x.card.state === 'review').length };
+      counts.replaceChildren(fcDots(k));
+    }
+    const left = main.length + learn.length + (item ? 1 : 0);
+    prog.firstChild.style.width = `${Math.max(0, Math.min(100, 100 * (1 - left / Math.max(total0, stats.n + left))))}%`;
+    undoBtn.disabled = !undo.length;
+  };
+  const showCard = () => {
+    item = pick(); flipped = false;
+    syncCounts();
+    if (!item) { finish(false); return; }
+    const { front, back } = fcFaces(item);
+    const card = el('div', { class: 'fc-card' },
+      el('div', { class: 'fc-face front' }, front),
+      el('div', { class: 'fc-face back', 'aria-hidden': 'true' }, back));
+    card.addEventListener('click', (e) => { if (!flipped && !e.target.closest('button, a')) flip(); });
+    const extra = item.note ? el('button', { class: 'btn ghost small fc-inbook', type: 'button', onclick: async (e) => { e.stopPropagation(); finish(true); await openBook(item.note.bookId, () => S.engine?.goTo(item.note.pos, item.note)); } }, 'Apri nel libro') : null;
+    if (extra) card.querySelector('.fc-face.back .fc-face-body').append(extra);
+    stage.replaceChildren(el('div', { class: 'fc-card-wrap enter' }, card));
+    foot.replaceChildren(el('button', { class: 'btn primary fc-reveal', type: 'button', onclick: flip }, 'Mostra la risposta'));
+    shownAt = now();
+  };
+  const flip = () => {
+    if (flipped || !item) return;
+    flipped = true;
+    const card = stage.querySelector('.fc-card');
+    card.classList.add('flipped');
+    card.querySelector('.front').setAttribute('aria-hidden', 'true'); card.querySelector('.back').removeAttribute('aria-hidden');
+    const c = item.card, t = now();
+    const btn = (g, label, cls) => el('button', { class: 'fc-grade ' + cls, type: 'button', onclick: () => answer(g) },
+      el('b', { text: label }), cram ? null : el('span', { text: fcIvl(fcNext(c, g, t), t) }));
+    foot.replaceChildren(el('div', { class: 'fc-grades' },
+      btn(1, 'Di nuovo', 'again'), btn(2, 'Difficile', 'hard'), btn(3, 'Bene', 'good'), btn(4, 'Facile', 'easy')));
+  };
+  const answer = (g) => {
+    if (!item || !flipped) return;
+    const t = now(), c = item.card, ms = Math.min(60000, t - shownAt);
+    const dayId = 'fcd-' + dayKey(t);
+    undo.push({ item, main: [...main], learn: [...learn], cardRec: Store.get(c.id) ? JSON.stringify(Store.get(c.id)) : null, day: Store.get(dayId) ? JSON.stringify(Store.get(dayId)) : null, dayId, stats: JSON.stringify(stats) });
+    if (undo.length > 30) undo.shift();
+    stats.n++; stats.g[g - 1]++; if (g > 1) stats.ok++;
+    fcLog(item.deckId, c, g, ms, t);
+    if (cram) { if (g === 1) main.push(item); }
+    else {
+      const n = fcNext(c, g, t);
+      Store.put(n, { silent: true });
+      if ((n.state === 'learn' || n.state === 'relearn') && n.due < endOfToday()) learn.push({ ...item, card: n });
+    }
+    const wrap = stage.querySelector('.fc-card-wrap');
+    if (wrap) { wrap.classList.remove('enter'); wrap.classList.add('leave', 'g' + g); }
+    item = null;
+    setTimeout(showCard, 170);
+  };
+  const doUndo = () => {
+    const u = undo.pop();
+    if (!u) return;
+    const c = u.item.card;
+    if (u.cardRec) Store.put(JSON.parse(u.cardRec), { silent: true }); else if (Store.get(c.id)) Store.remove(c.id);
+    if (u.day) Store.put(JSON.parse(u.day), { silent: true }); else if (Store.get(u.dayId)) Store.remove(u.dayId);
+    main = u.main; learn = u.learn; Object.assign(stats, JSON.parse(u.stats));
+    main.unshift(u.item);
+    showCard();
+  };
+  const onKey = (e) => {
+    if (document.querySelector('.scrim')) return;
+    if (e.key === 'Escape') { finish(true); return; }
+    if ((e.key === ' ' || e.key === 'Enter') && !flipped) { e.preventDefault(); flip(); return; }
+    if (flipped && /^[1-4]$/.test(e.key)) { answer(+e.key); return; }
+    if (e.key === 'z' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); doUndo(); }
+  };
+  document.addEventListener('keydown', onKey);
+  let done = false;
+  function finish(early) {
+    if (done) return;
+    if (early || !stats.n) { done = true; close(); return; }
+    done = true;
+    const mins = Math.max(1, Math.round((now() - stats.start) / MIN));
+    const pct = stats.n ? Math.round(100 * stats.ok / stats.n) : 0;
+    const days = fcDayMap(), streak = fcStreak(days);
+    const items = decks.flatMap((d) => fcItems(d.id));
+    const tomorrow = fcForecast(items, 2)[1];
+    const later = learn.length;
+    counts.replaceChildren(); undoBtn.style.display = 'none'; prog.firstChild.style.width = '100%';
+    stage.replaceChildren(el('div', { class: 'fc-end' },
+      fcRing(pct),
+      el('h2', { text: pct >= 85 ? 'Ottimo lavoro' : pct >= 60 ? 'Bel ripasso' : 'Hai fatto la parte difficile' }),
+      el('p', { text: `${stats.n} ${stats.n === 1 ? 'risposta' : 'risposte'} in ${mins} min. ` + (later ? `${later} ${later === 1 ? 'carta torna' : 'carte tornano'} più tardi oggi.` : cram ? '' : `Domani: ${tomorrow} ${tomorrow === 1 ? 'carta' : 'carte'}.`) }),
+      el('div', { class: 'fc-end-grades' }, ...[['Di nuovo', 'again'], ['Difficile', 'hard'], ['Bene', 'good'], ['Facile', 'easy']].map(([l, c], i) => el('div', { class: 'fc-eg ' + c }, el('b', { text: String(stats.g[i]) }), el('span', { text: l })))),
+      el('div', { class: 'fc-chip', html: icon('flame') + `<b>${streak}</b><span>${streak === 1 ? 'giorno di fila' : 'giorni di fila'}</span>` })));
+    foot.replaceChildren(el('div', { class: 'fc-end-acts' },
+      el('button', { class: 'btn ghost', type: 'button', onclick: () => { close(); renderStudy('stats'); } }, 'Statistiche'),
+      el('button', { class: 'btn primary', type: 'button', onclick: () => close() }, 'Fatto')));
+  }
+  function close() {
+    document.removeEventListener('keydown', onKey);
+    view.remove();
+    Store.emit();
+  }
+  showCard();
+}
+
+// ---------- Numbers and charts ----------
+function fcDayMap() { return new Map(Store.all('fcday').map((r) => [r.day, r])); }
+function fcStreak(days) {
+  let t = now(), k = 0;
+  if (!days.get(dayKey(t))?.n) t -= DAY; // today isn't over yet
+  while (days.get(dayKey(t))?.n) { k++; t -= DAY; }
+  return k;
+}
+const fcDayName = (i) => { if (i === 0) return 'Oggi'; if (i === 1) return 'Domani'; const d = new Date(dayStart() + i * DAY); return d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' }); };
+/** Cards due on each of the next days (late ones count for today). */
+function fcForecast(items, n) {
+  const out = new Array(n).fill(0), s = dayStart();
+  for (const { card: c } of items) {
+    if (c.state === 'new') continue;
+    const i = Math.max(0, Math.floor(((c.due || 0) - s) / DAY));
+    if (i < n) out[i]++;
+  }
+  return out;
+}
+function fcMaturity(items) {
+  const m = { nNew: 0, learn: 0, young: 0, mature: 0 };
+  for (const { card: c } of items) {
+    if (c.state === 'new') m.nNew++;
+    else if (c.state !== 'review') m.learn++;
+    else if ((c.ivl || 0) >= 21) m.mature++;
+    else m.young++;
+  }
+  return m;
+}
+/** How far along a deck is: new → learning → young → mature, one colour getting stronger. */
+function fcMatBar(m, thin) {
+  const tot = m.nNew + m.learn + m.young + m.mature;
+  const parts = [['nNew', 'Nuove'], ['learn', 'Da imparare'], ['young', 'Giovani'], ['mature', 'Mature']];
+  const bar = el('div', { class: 'fc-mat' + (thin ? ' thin' : '') });
+  if (!tot) return thin ? null : bar;
+  for (const [k, l] of parts) if (m[k]) bar.append(el('i', { class: 'm-' + k, style: { flexGrow: String(m[k]) }, 'data-tip': `${l}: ${m[k]}` }));
+  if (thin) return bar;
+  return el('div', { class: 'fc-mat-wrap' }, bar, el('div', { class: 'fc-legend' }, ...parts.map(([k, l]) => el('span', { class: 'lg' }, el('i', { class: 'm-' + k }), `${l} `, el('b', { text: String(m[k]) })))));
+}
+/** Bars, one per day, for one series. opts: h, tip(v, i), label(i). */
+function fcBars(vals, opts = {}) {
+  const max = Math.max(1, ...vals), peak = vals.indexOf(max);
+  const box = el('div', { class: 'fc-chart fc-hbars', style: { '--ch': (opts.h || 140) + 'px' } });
+  vals.forEach((v, i) => {
+    const col = el('div', { class: 'fc-col', 'data-tip': opts.tip ? opts.tip(v, i) : String(v) });
+    const lane = el('div', { class: 'fc-lane' });
+    if (v) lane.append(el('i', { class: 'fc-b', style: { height: `${Math.max(3, 100 * v / max)}%` } }, i === peak ? el('span', { class: 'fc-peak', text: String(v) }) : null));
+    col.append(lane, el('span', { class: 'fc-lab', text: opts.label?.(i) || '' }));
+    box.append(col);
+  });
+  return fcTipped(box);
+}
+/** Tap or hover a mark: its number in a small label. */
+function fcTipped(box) {
+  const tip = el('div', { class: 'fc-tip', hidden: true });
+  box.append(tip);
+  const at = (e) => {
+    const g = e.target.closest?.('[data-tip]');
+    if (!g || !box.contains(g)) { tip.hidden = true; box.querySelectorAll('.hot').forEach((x) => x.classList.remove('hot')); return; }
+    box.querySelectorAll('.hot').forEach((x) => x.classList.remove('hot')); g.classList.add('hot');
+    tip.textContent = g.getAttribute('data-tip'); tip.hidden = false;
+    const r = box.getBoundingClientRect(), gr = g.getBoundingClientRect();
+    tip.style.left = Math.max(0, Math.min(r.width - tip.offsetWidth, gr.left - r.left + gr.width / 2 - tip.offsetWidth / 2)) + 'px';
+    tip.style.top = Math.max(-28, gr.top - r.top - tip.offsetHeight - 6) + 'px';
+  };
+  box.addEventListener('pointermove', at); box.addEventListener('pointerdown', at);
+  box.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { tip.hidden = true; box.querySelectorAll('.hot').forEach((x) => x.classList.remove('hot')); } });
+  return box;
+}
+/** The last seven days, small, in the hero. */
+function fcWeek(days) {
+  const vals = [], names = [];
+  for (let i = 6; i >= 0; i--) { const t = now() - i * DAY; vals.push(days.get(dayKey(t))?.n || 0); names.push(new Date(t - 4 * 3600e3).toLocaleDateString('it-IT', { weekday: 'narrow' })); }
+  return el('div', { class: 'fc-week' }, el('div', { class: 'fc-mini-h', text: 'Ultimi 7 giorni' }),
+    fcBars(vals, { h: 60, tip: (v, i) => `${i === 6 ? 'Oggi' : names[i]}: ${v} ${v === 1 ? 'carta' : 'carte'}`, label: (i) => names[i].toUpperCase() }));
+}
+/** A ring with the share of cards remembered. */
+function fcRing(pct) {
+  const r = 52, c = 2 * Math.PI * r;
+  return el('div', { class: 'fc-ring', html: `<svg viewBox="0 0 128 128" aria-hidden="true"><circle cx="64" cy="64" r="${r}" class="trk"/><circle cx="64" cy="64" r="${r}" class="val" stroke-dasharray="${c * pct / 100} ${c}" transform="rotate(-90 64 64)"/></svg><div><b>${pct}%</b><span>ricordate</span></div>` });
+}
+function fcStatsView(main) {
+  const decks = fcDecks();
+  const pick = S.statsDeck && decks.some((d) => d.id === S.statsDeck) ? S.statsDeck : '';
+  const items = pick ? fcItems(pick) : decks.flatMap((d) => fcItems(d.id));
+  const days = fcDayMap();
+  const dval = (r) => (pick ? r?.decks?.[pick] : r) || null;
+  const sel = el('select', { class: 'fc-select', 'aria-label': 'Mazzo', onchange: (e) => { S.statsDeck = e.target.value; renderStudy('stats'); } },
+    el('option', { value: '', text: 'Tutti i mazzi' }), ...decks.map((d) => el('option', { value: d.id, text: d.name })));
+  sel.value = pick;
+  main.append(el('div', { class: 'fc-filter' }, sel));
+  // Tiles
+  let n30 = 0, rev30 = 0, ok30 = 0, ms30 = 0, all = 0;
+  for (let i = 0; i < 30; i++) { const r = dval(days.get(dayKey(now() - i * DAY))); if (r) { n30 += r.n; rev30 += r.rev; ok30 += r.revOk; ms30 += r.ms; } }
+  for (const r of days.values()) all += dval(r)?.n || 0;
+  const today = dval(days.get(dayKey()));
+  const streak = fcStreak(days);
+  const tile = (label, value, sub, ic) => el('div', { class: 'fc-tile' }, el('span', { class: 'fc-tile-l', html: (ic ? icon(ic) : '') + esc(label) }), el('b', { text: value }), el('span', { class: 'fc-tile-s', text: sub }));
+  main.append(el('div', { class: 'fc-tiles' },
+    tile('Oggi', String(today?.n || 0), `${today ? Math.round(today.ms / MIN) : 0} min di studio`, 'clock'),
+    tile('Serie', String(streak), streak === 1 ? 'giorno di fila' : 'giorni di fila', 'flame'),
+    tile('Ritenzione', rev30 ? Math.round(100 * ok30 / rev30) + '%' : '–', 'ripassi ricordati, 30 giorni', 'check'),
+    tile('Carte', String(items.length), `${all} risposte in tutto`, 'cards')));
+  const card = (title, sub, body) => el('section', { class: 'fc-panel' }, el('div', { class: 'fc-panel-h' }, el('h3', { text: title }), sub ? el('span', { class: 'small', text: sub }) : null), body);
+  // Calendar
+  main.append(card('Calendario', 'Le carte studiate ogni giorno, ultimo anno', fcHeat(days, dval)));
+  const grid = el('div', { class: 'fc-panels' });
+  // Last 30 days
+  const v30 = [], lab30 = [];
+  for (let i = 29; i >= 0; i--) { const t = now() - i * DAY; v30.push(dval(days.get(dayKey(t)))?.n || 0); lab30.push(new Date(t - 4 * 3600e3)); }
+  grid.append(card('Ultimi 30 giorni', `${n30} carte · ${Math.round(ms30 / MIN)} min`, fcBars(v30, { h: 150, tip: (v, i) => `${lab30[i].toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}: ${v} ${v === 1 ? 'carta' : 'carte'}`, label: (i) => (i % 7 === 1 || i === 29) ? (i === 29 ? 'oggi' : lab30[i].toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })) : '' })));
+  // Forecast
+  const fc = fcForecast(items, 30);
+  grid.append(card('Prossimi 30 giorni', `${fc.reduce((a, b) => a + b, 0)} ripassi in arrivo`, fcBars(fc, { h: 150, tip: (v, i) => `${fcDayName(i)}: ${v} ${v === 1 ? 'carta' : 'carte'}`, label: (i) => i === 0 ? 'oggi' : i % 7 === 0 ? `+${i} g` : '' })));
+  main.append(grid);
+  // Maturity and answers
+  const g = [0, 0, 0, 0];
+  for (const r of days.values()) { if (!pick) r.g?.forEach((x, i) => { g[i] += x; }); }
+  const grid2 = el('div', { class: 'fc-panels' });
+  grid2.append(card('A che punto sei', 'Mature: tornano dopo 3 settimane o più', fcMatBar(fcMaturity(items))));
+  if (!pick) {
+    const tot = g.reduce((a, b) => a + b, 0) || 1;
+    grid2.append(card('Come rispondi', 'Tutte le risposte date', el('div', { class: 'fc-answers' }, ...[['Di nuovo', 'again'], ['Difficile', 'hard'], ['Bene', 'good'], ['Facile', 'easy']].map(([l, c], i) =>
+      el('div', { class: 'fc-ans' }, el('span', { class: 'fc-ans-l', text: l }), el('div', { class: 'fc-ans-bar' }, el('i', { class: c, style: { width: `${100 * g[i] / tot}%` } })), el('b', { text: `${Math.round(100 * g[i] / tot)}%` }))))));
+  }
+  main.append(grid2);
+  if (!all) main.append(el('p', { class: 'hint', text: 'I grafici si riempiono man mano che studi.' }));
+}
+/** A calendar of squares, darker on the days with more cards. */
+function fcHeat(days, dval) {
+  const weeks = 53, cell = 13, gap = 3;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  const W = weeks * (cell + gap) + 22, H = 7 * (cell + gap) + 16;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('class', 'fc-heat');
+  const mk = (tag, a) => { const n = document.createElementNS(ns, tag); for (const k in a) n.setAttribute(k, a[k]); return n; };
+  const today = new Date(now() - 4 * 3600e3); today.setHours(12, 0, 0, 0);
+  const dow = (today.getDay() + 6) % 7; // Monday = 0
+  const startT = today.getTime() - ((weeks - 1) * 7 + dow) * DAY;
+  const vals = [];
+  for (let i = 0; i < weeks * 7; i++) { const t = startT + i * DAY; if (t > today.getTime() + 1) break; vals.push([t, dval(days.get(dayKey(t + 4 * 3600e3)))?.n || 0]); }
+  const nz = vals.map((v) => v[1]).filter(Boolean).sort((a, b) => a - b);
+  const q = (p) => nz[Math.min(nz.length - 1, Math.floor(p * nz.length))] || 1;
+  const cuts = [q(0.25), q(0.5), q(0.75)];
+  ['L', '', 'M', '', 'V', '', 'D'].forEach((l, i) => { if (!l) return; const t = mk('text', { x: 0, y: 16 + i * (cell + gap) + cell - 3, class: 'lab' }); t.textContent = l; svg.append(t); });
+  let lastM = -1;
+  vals.forEach(([t, v], i) => {
+    const w = Math.floor(i / 7), d = i % 7, x = 22 + w * (cell + gap), y = 16 + d * (cell + gap);
+    const dt = new Date(t);
+    if (d === 0 && dt.getMonth() !== lastM) { lastM = dt.getMonth(); const tx = mk('text', { x, y: 10, class: 'lab' }); tx.textContent = dt.toLocaleDateString('it-IT', { month: 'short' }); svg.append(tx); }
+    const lv = !v ? 0 : v <= cuts[0] ? 1 : v <= cuts[1] ? 2 : v <= cuts[2] ? 3 : 4;
+    const g = mk('g', { 'data-tip': `${dt.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' })}: ${v} ${v === 1 ? 'carta' : 'carte'}` });
+    g.append(mk('rect', { x, y, width: cell, height: cell, rx: 3, class: 'h' + lv }));
+    svg.append(g);
+  });
+  const legend = el('div', { class: 'fc-legend heat' }, 'meno', ...[0, 1, 2, 3, 4].map((k) => el('i', { class: 'hh h' + k })), 'più');
+  return el('div', {}, fcTipped(el('div', { class: 'fc-chart heat-wrap' }, svg)), legend);
+}
+
+// ---------- Guide ----------
+function fcArt(kind) {
+  const A = {
+    cards: '<rect x="40" y="26" width="110" height="74" rx="12" class="a2" transform="rotate(-8 95 63)"/><rect x="52" y="34" width="110" height="74" rx="12" class="a1"/><path d="M72 62h50M72 76h34" class="ln"/><circle cx="146" cy="50" r="7" class="dot"/>',
+    flip: '<rect x="18" y="30" width="72" height="56" rx="10" class="a1"/><text x="54" y="66" class="tx">?</text><path d="M98 58c10-12 24-12 34 0" class="ln arrow"/><path d="M128 52l5 6-7 3" class="ln"/><rect x="142" y="30" width="72" height="56" rx="10" class="a3"/><path d="M156 52h44M156 64h30" class="ln"/>',
+    think: '<circle cx="78" cy="64" r="28" class="a1"/><path d="M68 58a10 10 0 1120 0c0 7-10 7-10 14" class="ln"/><circle cx="78" cy="80" r="1.8" class="dot"/><circle cx="122" cy="40" r="6" class="a2"/><circle cx="138" cy="28" r="9" class="a2"/><path d="M150 70h40M150 84h28" class="ln"/>',
+    grades: '<rect x="14" y="44" width="46" height="40" rx="10" class="g1"/><rect x="66" y="44" width="46" height="40" rx="10" class="g2"/><rect x="118" y="44" width="46" height="40" rx="10" class="g3"/><rect x="170" y="44" width="46" height="40" rx="10" class="g4"/><text x="37" y="69" class="tx s">1m</text><text x="89" y="69" class="tx s">6m</text><text x="141" y="69" class="tx s">1g</text><text x="193" y="69" class="tx s">4g</text>',
+    curve: '<path d="M14 100H220M14 100V20" class="ax"/><path d="M16 26C30 70 40 84 56 92" class="c c1"/><path d="M56 26C76 64 92 78 116 86" class="c c2"/><path d="M116 26C142 52 170 66 216 74" class="c c3"/><path d="M56 92V26M116 86V26" class="dash"/><circle cx="56" cy="26" r="4" class="dot"/><circle cx="116" cy="26" r="4" class="dot"/>',
+    book: '<path d="M30 30h56a12 12 0 0112 12v60a10 10 0 00-10-10H30z" class="a1"/><path d="M166 30h-56a12 12 0 00-12 12v60a10 10 0 0110-10h58z" class="a1"/><path d="M42 50h40M42 62h34" class="ln"/><rect x="118" y="46" width="36" height="14" rx="7" class="a3"/><path d="M178 58l20-10M178 58l20 10" class="ln"/><rect x="196" y="40" width="28" height="38" rx="6" class="a2"/>',
+    daily: '<g class="cal"><rect x="20" y="30" width="190" height="70" rx="12" class="a1"/>' + [0, 1, 2, 3, 4, 5, 6].map((i) => `<rect x="${34 + i * 25}" y="54" width="18" height="18" rx="4" class="${['h2', 'h3', 'h1', 'h4', 'h3', 'h2', 'h4'][i]}"/>`).join('') + '</g>',
+  };
+  return `<svg viewBox="0 0 232 120" class="fc-art-svg" aria-hidden="true">${A[kind]}</svg>`;
+}
+function fcGuide() {
+  const pages = [
+    ['cards', 'Una carta, due facce', 'Davanti una domanda, dietro la risposta. Scrivi con la tastiera o con la Pencil: le carte disegnate restano come le hai scritte.'],
+    ['think', 'Rispondi prima di girarla', 'Prova a ricordare la risposta, a mente o su un foglio, prima di toccare “Mostra la risposta”. È lo sforzo di ricordare che fissa la memoria, non la rilettura.'],
+    ['grades', 'Quattro tasti, sii onesto', '“Di nuovo” se non la sapevi: torna tra un minuto. “Difficile” se l’hai ricordata a fatica, “Bene” se l’hai ricordata, “Facile” se era troppo facile. Sotto ogni tasto vedi quando la rivedrai.'],
+    ['curve', 'Le carte si allontanano', 'Ogni volta che ricordi una carta, la rivedi più tardi: un giorno, tre, una settimana, un mese. La ripassi proprio quando stai per dimenticarla, e così resta.'],
+    ['book', 'Le domande dei libri', 'Metti il tag «domande» a una nota, o usa la scheda a buchi: la domanda diventa una carta nel mazzo del libro. Dietro trovi il passo, e puoi riaprirlo nel libro.'],
+    ['daily', 'Un po’ ogni giorno', 'Dieci minuti al giorno valgono più di due ore la sera prima. Nelle Statistiche trovi i giorni di fila, quante ne ricordi e le carte dei prossimi giorni.'],
+  ];
+  let i = 0;
+  modal((box, close) => {
+    box.classList.add('fc-guide');
+    const render = () => {
+      const [art, title, text] = pages[i];
+      box.replaceChildren(
+        el('div', { class: 'fc-guide-art', html: fcArt(art) }),
+        el('span', { class: 'fc-kicker', text: `${i + 1} di ${pages.length}` }),
+        el('h3', { text: title }),
+        el('p', { text }),
+        el('div', { class: 'fc-guide-dots' }, ...pages.map((_, k) => el('button', { type: 'button', class: k === i ? 'on' : '', 'aria-label': `Pagina ${k + 1}`, onclick: () => { i = k; render(); } }))),
+        el('div', { class: 'foot' },
+          i ? el('button', { class: 'btn ghost', type: 'button', onclick: () => { i--; render(); } }, 'Indietro') : el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Salta'),
+          el('button', { class: 'btn primary', type: 'button', onclick: () => { if (i < pages.length - 1) { i++; render(); } else close(); } }, i < pages.length - 1 ? 'Avanti' : 'Inizia')));
+    };
+    render();
+  });
+}
 // ---------- App ----------
 const S = {
   view: 'library',
@@ -6935,6 +8805,7 @@ async function boot() {
   renderLibrary();
   Store.on(() => {
     if (S.view === 'words') { renderWords(); return; }
+    if (S.view === 'study') { if (S.studyDeck) renderDeck(S.studyDeck); else renderStudy(); return; }
     if (S.view === 'library') renderLibrary();
     else { if (S.panel === 'notes') renderSide(); S.engine?.refreshHighlights?.(); for (const k of PageInks) k.renderSyms(); if (Canvas.root) Canvas.renderItems(); }
   });
@@ -6969,6 +8840,7 @@ function renderLibrary() {
     books.length ? search : null,
     books.length ? searchBtn : null,
     books.length ? ibtn('words', 'Parole', () => renderWords()) : null,
+    ibtn('cards', 'Flashcard', () => renderStudy()),
     ibtn('reload', 'Ricarica app', reloadApp),
     more,
     add,
@@ -7545,7 +9417,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 106;
+const APP_VERSION = 114;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
@@ -7681,9 +9553,12 @@ document.addEventListener('selectionchange', () => {
   const range = sel.getRangeAt(0);
   if (!S.engine.contains(range.commonAncestorContainer)) return;
   S.engine.cacheSelection(range);
+  // Kept for Definisci: the selection can be gone by the time its button is tapped.
+  selWord = { w: range.toString().trim(), ctx: contextOf(range) };
   showSelPill(range.getBoundingClientRect());
 });
 
+let selWord = null;
 function showSelPill(r) {
   hideSelPill();
   selPill = el('div', { class: 'selpill', role: 'toolbar', 'aria-label': 'Evidenzia selezione' });
@@ -7702,11 +9577,10 @@ function showSelPill(r) {
   db.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     const sel = window.getSelection();
-    if (!sel || !sel.rangeCount) return;
-    const range = sel.getRangeAt(0);
-    const w = sel.toString().trim(), ctx = contextOf(range);
+    const live = sel && sel.rangeCount && !sel.isCollapsed && sel.toString().trim();
+    const w = live ? sel.toString().trim() : selWord?.w, ctx = live ? contextOf(sel.getRangeAt(0)) : selWord?.ctx || '';
     hideSelPill();
-    lookUp(w, ctx);
+    if (w) lookUp(w, ctx);
   });
   selPill.append(ub, qb, nb, db);
   document.body.append(selPill);
@@ -8165,7 +10039,7 @@ function noteEditor(d) {
       } }),
     );
     box.append(foot);
-    setTimeout(() => { if (!d.quote || d.id) ta.focus(); }, 50);
+    if (!d.quote || d.id) box._focus = ta;
   });
 }
 
@@ -8300,80 +10174,6 @@ function exportNotes(e) {
     { label: 'Esporta Markdown', sub: 'Citazioni, note, tag e simboli (Obsidian, Notion, Note)', onClick: () => exportMd(b) },
     { label: 'Esporta CSV', sub: 'Una tabella con tutte le note', onClick: () => exportCsv([b], `${safeName(b.title)} - note.csv`) },
   ]);
-}
-
-// ---------- Ripasso: active recall with spaced repetition ----------
-// Every question (a note with the tag "domande", a scheda a buchi, a question from a selection)
-// is a card with its own schedule. You see the question, answer in your head or on paper, then
-// the passage from the book. Remembered: it comes back later and later (1, 3, 7, 20 days, then
-// more). Forgotten: tomorrow again, and once more at the end of today's session.
-const SRS_DAYS = [1, 3, 7, 20, 45, 90];
-const DAY = 86400000;
-const cardId = (noteId) => 'sr-' + noteId;
-function questionsOf(bookId) { return Store.all('note', (n) => n.q && (!bookId || n.bookId === bookId) && Store.get(n.bookId)); }
-function cardOf(n) { return Store.get(cardId(n.id)) || { id: cardId(n.id), type: 'card', noteId: n.id, bookId: n.bookId, step: 0, due: (n.created || now()) + DAY, lapses: 0 }; }
-function dueCards(bookId) { const t = now(); return questionsOf(bookId).filter((n) => cardOf(n).due <= t); }
-function reviewSection() {
-  const byBook = new Map();
-  for (const n of dueCards()) byBook.set(n.bookId, (byBook.get(n.bookId) || 0) + 1);
-  if (!byBook.size) return null;
-  const list = el('div', { class: 'review-list' });
-  for (const [bookId, k] of byBook) {
-    const b = Store.get(bookId);
-    list.append(el('button', { class: 'review-item', type: 'button', onclick: () => reviewSession(bookId) },
-      el('span', { class: 't', text: b?.title || '' }),
-      el('span', { class: 'a', text: `${k} ${k === 1 ? 'domanda' : 'domande'}` })));
-  }
-  return el('section', { class: 'review-due', 'aria-label': 'Da ripassare' }, el('h2', { text: 'Da ripassare' }), list);
-}
-/** A session over the due cards of a book (or, with all, every question of the book). */
-function reviewSession(bookId, all = false, only = null) {
-  const pool = only ? [...only] : all ? questionsOf(bookId) : dueCards(bookId);
-  if (!pool.length) { toast('Nessuna domanda da ripassare'); return; }
-  const queue = pool.sort(() => Math.random() - 0.5).map((n) => ({ n, again: false }));
-  let i = 0, ok = 0, seen = 0;
-  modal((box, close) => {
-    box.classList.add('review-modal');
-    const grade = (item, good) => {
-      seen += item.again ? 0 : 1;
-      if (!item.again) {
-        const c = cardOf(item.n);
-        if (good) { ok++; c.step = Math.min(c.step + 1, SRS_DAYS.length); c.due = now() + SRS_DAYS[c.step - 1] * DAY; }
-        else { c.step = 0; c.lapses = (c.lapses || 0) + 1; c.due = now() + DAY; }
-        c.last = now(); Store.put(c, { silent: true });
-      }
-      // A forgotten card comes back once at the end of this session.
-      if (!good && !item.again) queue.push({ n: item.n, again: true });
-      i++; show();
-    };
-    const show = () => {
-      box.replaceChildren();
-      if (i >= queue.length) {
-        const total = queue.filter((q) => !q.again).length;
-        box.append(el('h3', { text: 'Ripasso finito' }),
-          el('p', { text: `Ricordavi ${ok} su ${total}. ` + (ok < total ? 'Quelle che non ricordavi tornano domani.' : 'Le rivedi più avanti, sempre più di rado.') }),
-          el('div', { class: 'foot' }, el('button', { class: 'btn primary', type: 'button', onclick: () => { close(); if (S.view === 'library') renderLibrary(); else renderSide?.(); } }, 'Chiudi')));
-        return;
-      }
-      const item = queue[i], n = item.n;
-      const recap = !!n.recap;
-      const front = el('div', { class: 'review-front' });
-      front.append(el('h3', { class: 'review-q', text: recap ? 'Cosa succede in questo paragrafo?' : n.comment || (n.cloze?.length ? 'Completa la citazione' : 'Ricordi questo passo?') }));
-      if (n.cloze?.length) front.append(clozeView(n, false));
-      else if (!recap && !n.comment && (n.mark || n.sketch?.length)) front.append(sketchThumb(n));
-      const answer = el('div', { class: 'review-answer', hidden: true });
-      if (n.cloze?.length) answer.append(clozeView(n, true));
-      else if (n.quote) answer.append(el('blockquote', { text: n.quote }));
-      if (recap && (n.sketch?.length || n.comment)) { answer.append(sketchThumb(n)); if (n.comment) answer.append(el('p', { text: n.comment })); }
-      answer.append(el('button', { class: 'btn ghost small', type: 'button', onclick: async () => { close(); Back.mark(); await openBook(n.bookId, () => S.engine?.goTo(n.pos, n)); } }, 'Apri nel libro'));
-      const reveal = el('button', { class: 'btn primary review-reveal', type: 'button', onclick: () => { answer.hidden = false; reveal.hidden = true; marks.hidden = false; } }, 'Mostra la risposta');
-      const marks = el('div', { class: 'foot', hidden: true },
-        el('button', { class: 'btn', type: 'button', onclick: () => grade(item, false) }, 'Non ricordavo'),
-        el('button', { class: 'btn primary', type: 'button', onclick: () => grade(item, true) }, 'Ricordavo'));
-      box.append(el('p', { class: 'small', text: `${n.label || ''} · ${Math.min(i + 1, queue.length)} di ${queue.length}` }), front, reveal, answer, marks);
-    };
-    show();
-  });
 }
 
 // ---------- Domande: one place per chapter to write only questions ----------
