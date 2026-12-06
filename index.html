@@ -4239,6 +4239,7 @@ function makeMargin(opts) {
     // A Pencil stroke ended by the system (pointercancel) is still a whole stroke: keep it.
     if (e.type === 'pointercancel' && !(e.pointerType === 'pen' && s2.p.length >= 15)) { PenHold.end(); ink.remove(s2); return; }
     if (e.type !== 'pointercancel' && isTap(s2.p, ink.unitsPerPx())) { const sq = sideQuoteAt(e.clientX, e.clientY); if (sq) { PenHold.end(); ink.remove(s2); noteEditor({ ...sq }); return; } }
+    if (Read.tool === 'quote' && e.type !== 'pointercancel' && isTap(s2.p, ink.unitsPerPx() * 4)) { const sq = sideQuoteAt(e.clientX, e.clientY); if (sq) { PenHold.end(); ink.remove(s2); noteEditor({ ...sq }); return; } }
     if (Read.tool === 'quote') { PenHold.end(); quoteStroke(ink, s2); return; }
     if (Read.scribble !== false && scribbleErase(ink, s2)) { PenHold.end(); return; }
     const loops = symbolLoops(ink.all(), s2, ink.unitsPerPx());
@@ -5293,6 +5294,12 @@ function sideNoteFrom(kind, ink, s, onPage) {
   S.engine.cacheSelection(range);
   const cap = S.engine.capture();
   if (!cap) return;
+  // The same lines are already quoted: open that note (with its Elimina) instead of a new one.
+  const nq = (t) => (t || '').replace(/\s+/g, ' ').trim();
+  const q0 = nq(cap.quote);
+  const dup = q0 && Store.all('note', (n) => n.bookId === S.book.id && n.style === 'side' && (n.pos == null || cap.pos == null || String(n.pos) === String(cap.pos)))
+    .find((n) => { const q1 = nq(n.quote); return q1 && (q1 === q0 || (q1.length > 20 && q0.includes(q1)) || (q0.length > 20 && q1.includes(q0))); });
+  if (dup) { const q = Read.pendingQuoteInk; Read.pendingQuoteInk = null; if (q) dropQuoteInk(q); noteEditor({ ...dup }); return; }
   noteEditor({ bookId: S.book.id, quote: cap.quote, comment: '', color: 'yellow', style: 'side', short: long || cap.quote.length > 400 || undefined, pos: cap.pos, label: cap.label, rects: cap.rects || null, occ: cap.occ ?? null });
 }
 
@@ -5942,6 +5949,11 @@ function bindReaderPen(scroller, api) {
         if (mk?.quote) { PenHold.end(); curInk.remove(cur); cur = null; curInk = null; curPath = null; Read.suppressClick = Date.now() + 400; openMark(mk); return; }
       }
       // The quote tool: any line beside the text quotes the lines it spans; the line itself goes.
+      // With the Citazione tool a Pencil tap often moves a little: a short mark beside a quote opens it.
+      if (Read.tool === 'quote' && !cancel && isTap(cur.p, curInk.unitsPerPx() * 4)) {
+        const sq = sideQuoteAt(e.clientX, e.clientY);
+        if (sq) { PenHold.end(); curInk.remove(cur); cur = null; curInk = null; curPath = null; noteEditor({ ...sq }); return; }
+      }
       if (Read.tool === 'quote') { PenHold.end(); if (!cancel || cur.p.length > 6) quoteStroke(curInk, cur); else curInk.remove(cur); cur = null; curInk = null; curPath = null; return; }
       // A circle around marks on the page turns them into a symbol, like in the margins.
       // A line then the pause underlines first: a wavy line must not read as a scribble.
@@ -9663,7 +9675,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 119;
+const APP_VERSION = 120;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
