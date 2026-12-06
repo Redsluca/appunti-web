@@ -832,6 +832,13 @@ body:has(.fc-review) .toast { bottom: auto; top: calc(64px + env(safe-area-inset
 .hover-dict { position: fixed; z-index: 75; max-width: min(360px, calc(100vw - 16px)); background: var(--sheet); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 24px rgba(20, 25, 40, .16); padding: 10px 14px; font-size: 14px; line-height: 1.4; }
 .hover-dict .hd-word { display: block; font-size: 15px; margin-bottom: 2px; }
 .hover-dict p { margin: 3px 0; }
+.lib-hover { width: min(320px, calc(100vw - 16px)); }
+.lib-hover .lh-author { color: var(--muted); }
+.lib-hover .lh-facts, .lib-hover .lh-stats { font-size: 12.5px; color: var(--muted); }
+.lib-hover .lh-stats { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 8px; }
+.lib-hover .lh-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.lib-hover .lh-tag { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent, #4a6) 14%, transparent); }
+.lib-hover .lh-desc { font-size: 13px; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 .hover-dict em { color: var(--muted); font-style: normal; }
 @media (prefers-reduced-motion: no-preference) { .hover-dict { animation: hdIn .12s ease-out; } @keyframes hdIn { from { opacity: 0; } } }
 .dict-head { margin: 8px 0 0; }
@@ -1926,6 +1933,10 @@ async function openEPUB(blob) {
   const opfDir = dirOf(opfPath);
   const title = xmlLocal(opf, 'title')[0]?.textContent.trim() || null;
   const author = xmlLocal(opf, 'creator')[0]?.textContent.trim() || null;
+  // Facts about the book for its card in the library (genre, publisher, year...).
+  const dc = (n) => xmlLocal(opf, n).map((e) => e.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const info = { subjects: [...new Set(dc('subject'))].slice(0, 8), publisher: dc('publisher')[0] || null, date: dc('date')[0] || null, language: dc('language')[0] || null,
+    description: (dc('description')[0] || '').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 600) || null, authors: dc('creator') };
 
   const manifest = new Map();
   for (const it of xmlLocal(opf, 'item')) {
@@ -1992,7 +2003,7 @@ async function openEPUB(blob) {
   groupChapters(chapters);
   if (!chapters.length) throw new Error('Il libro non contiene capitoli leggibili.');
   return {
-    title, author, chapters,
+    title, author, chapters, info,
     cover: async () => { const f = coverPath && zip.file(coverPath); return f ? new Blob([await f.async('uint8array')]) : null; },
     chapterHTML: async (i) => {
       const ch = chapters[i];
@@ -2095,6 +2106,7 @@ function parseMOBI(buf, includeContent) {
   const r0 = rec(0);
   const compression = be16(r0, 0), textLength = be32(r0, 4), textRecords = be16(r0, 8), encryption = be16(r0, 12);
   let utf8 = false, extraFlags = 0, firstImage = -1, coverOffset = null, title = null, author = null;
+  const mi = { subjects: [], publisher: null, date: null, language: null, description: null };
   const decode = (bytes) => new TextDecoder(utf8 ? 'utf-8' : 'windows-1252').decode(bytes);
   if (r0.length >= 132 && ascii(r0, 16, 20) === 'MOBI') {
     const headerLen = be32(r0, 20);
@@ -2114,6 +2126,11 @@ function parseMOBI(buf, includeContent) {
           if (len < 8 || q + len > r0.length) break;
           const v = r0.subarray(q + 8, q + len);
           if (t === 100) author = decode(v).trim() || author;
+          else if (t === 101) mi.publisher = decode(v).trim() || null;
+          else if (t === 103) mi.description = decode(v).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 600) || null;
+          else if (t === 105) { const x = decode(v).trim(); if (x && !mi.subjects.includes(x)) mi.subjects.push(x); }
+          else if (t === 106) mi.date = decode(v).trim() || null;
+          else if (t === 524) mi.language = decode(v).trim() || null;
           else if (t === 503) title = decode(v).trim() || title;
           else if (t === 201 && v.length >= 4) coverOffset = be32(v, 0);
           q += len;
@@ -2128,7 +2145,7 @@ function parseMOBI(buf, includeContent) {
   const imgType = (a) => (a[0] === 0xff ? 'image/jpeg' : a[0] === 0x89 ? 'image/png' : a[0] === 0x47 ? 'image/gif' : 'image/bmp');
   let cover = null;
   if (coverOffset != null && firstImage >= 0) { const c = rec(firstImage + coverOffset); if (isImage(c)) cover = new Blob([c], { type: imgType(c) }); }
-  const result = { title, author, cover };
+  const result = { title, author, cover, info: mi };
   if (!includeContent) return result;
   if (compression !== 1 && compression !== 2) throw new Error('Compressione MOBI non supportata. Converti il libro in EPUB, per esempio con Calibre.');
 
@@ -2221,22 +2238,26 @@ async function readMetadata(file, format) {
       const meta = await doc.getMetadata().catch(() => null);
       const cover = await pdfCover(doc).catch(() => null);
       const info = meta?.info || {};
+      const pages = doc.numPages;
       doc.destroy();
+      const pdfDate = (d) => { const m = /^D?:?(\d{4})(\d{2})?/.exec(d || ''); return m ? m[1] : null; };
+      const facts = { subjects: [...(info.Subject ? [info.Subject] : []), ...String(info.Keywords || '').split(/[,;]/)].map((x) => String(x).trim()).filter((x) => x && x.length < 60 && !/^(unspecified|unknown|none|n\/a|null|untitled|subject|keywords?)$/i.test(x)).slice(0, 8),
+        publisher: null, date: pdfDate(info.CreationDate), language: info.Language || null, description: null, pages };
       // Many PDFs carry placeholder metadata ("untitled", "anonymous", "Microsoft Word - x.docx"):
       // then the file name is the better title.
       const junkT = /^(untitled|senza titolo|sans titre|unknown|document\d*|documento\d*|title|titolo|\.?)$/i;
       const junkA = /^(anonymous|unknown|user|utente|admin|author|autore|owner|\.?)$/i;
       let title = (info.Title || '').trim().replace(/^Microsoft (Word|PowerPoint) - /i, '').replace(/\.(docx?|pptx?|odt|pages|tex)$/i, '').trim();
       const author = (info.Author || '').trim();
-      return { title: title && !junkT.test(title) ? title : null, author: author && !junkA.test(author) ? author : null, cover };
+      return { title: title && !junkT.test(title) ? title : null, author: author && !junkA.test(author) ? author : null, cover, info: facts };
     }
     if (format === 'epub') {
       const b = await openEPUB(file);
-      return { title: b.title, author: b.author, cover: await b.cover().catch(() => null) };
+      return { title: b.title, author: b.author, cover: await b.cover().catch(() => null), info: { ...b.info, chapters: b.chapters.length } };
     }
     if (format === 'mobi') {
       const m = parseMOBI(await file.arrayBuffer(), false);
-      return { title: m.title, author: m.author, cover: m.cover };
+      return { title: m.title, author: m.author, cover: m.cover, info: m.info };
     }
   } catch (e) {
     return { error: e.message };
@@ -8952,7 +8973,6 @@ function renderLibrary() {
   add.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#filePick').click(); } });
   const more = ibtn('more', 'Altro', (e) => popMenu(e.currentTarget, [
     { label: 'Incolla un libro', onClick: pasteDialog },
-    { label: 'Impostazioni', onClick: settingsSheet },
     'sep',
     { label: 'Esporta tutto', onClick: exportAll },
     { label: 'Esporta Markdown', sub: 'Le note di tutti i libri, un file per libro', onClick: exportAllMd },
@@ -8967,6 +8987,7 @@ function renderLibrary() {
     books.length ? ibtn('words', 'Parole', () => renderWords()) : null,
     ibtn('cards', 'Flashcard', () => renderStudy()),
     ibtn('reload', 'Ricarica app', reloadApp),
+    ibtn('settings', 'Impostazioni', settingsSheet),
     more,
     add,
   );
@@ -9033,8 +9054,94 @@ function bookCard(b, notes) {
   });
   card.addEventListener('contextmenu', (e) => { e.preventDefault(); held = 1; menu(); });
   card.addEventListener('click', () => { if (held) { held = 0; return; } openBook(b.id); });
+  card._book = b; card._notes = notes;
   return card;
 }
+
+/** Pencil hovering on a book in the library: a small card with what's known about it. */
+const LibHover = (() => {
+  let card = null, timer = null, at = null, shown = null, hideT = null, seq = 0;
+  const computing = new Map();
+  const hide = () => { clearTimeout(hideT); hideT = null; seq++; card?.remove(); card = null; shown = null; };
+  const langName = (c) => { if (!c) return null; try { return new Intl.DisplayNames(['it'], { type: 'language' }).of(String(c).slice(0, 8).replace('_', '-')) || c; } catch { return c; } };
+  const year = (d) => (/\b(1[5-9]|20)\d\d\b/.exec(d || '') || [])[0] || null;
+  const mb = (n) => n ? (n >= 1048576 ? (n / 1048576).toFixed(n >= 10485760 ? 0 : 1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB') : null;
+  /** Books imported before v119 have no facts saved: read them from the file once. */
+  const infoOf = (b) => {
+    if (b.info) return Promise.resolve(b.info);
+    if (!S.localFiles.has(b.id)) return Promise.resolve(null);
+    if (!computing.has(b.id)) {
+      computing.set(b.id, (async () => {
+        const f = await Store.getFile(b.id);
+        if (!f) return null;
+        const m = await readMetadata(f, b.format);
+        const info = m?.info || {};
+        const cur = Store.get(b.id);
+        if (cur) { cur.info = info; Store.put(cur, { silent: true }); }
+        return info;
+      })().catch(() => null));
+    }
+    return computing.get(b.id);
+  };
+  const body = (b, notes, info) => {
+    const kids = [];
+    const authors = info?.authors?.length > 1 ? info.authors.join(', ') : b.author;
+    if (authors) kids.push(el('p', { class: 'lh-author', text: authors }));
+    const facts = [String(b.format || '').toUpperCase(), year(info?.date), langName(info?.language),
+      info?.pages ? `${info.pages} pagine` : info?.chapters ? `${info.chapters} capitoli` : null].filter(Boolean);
+    kids.push(el('p', { class: 'lh-facts', text: facts.join(' · ') }));
+    if (info?.subjects?.length) kids.push(el('div', { class: 'lh-tags' }, ...info.subjects.slice(0, 6).map((t) => el('span', { class: 'lh-tag', text: t }))));
+    if (info?.publisher) kids.push(el('p', { class: 'small', text: info.publisher }));
+    if (info?.description) kids.push(el('p', { class: 'lh-desc', text: info.description }));
+    const nU = Store.all('note', (n) => n.bookId === b.id && n.style === 'u').length;
+    const stats = [notes ? `${notes} ${notes === 1 ? 'nota' : 'note'}` : 'Nessuna nota', nU ? `${nU} sottolineat${nU === 1 ? 'ura' : 'ure'}` : null,
+      b.lastOpened ? 'aperto il ' + fmtDate(b.lastOpened) : 'mai aperto', mb(b.size)].filter(Boolean);
+    kids.push(el('p', { class: 'lh-stats', text: stats.join(' · ') }));
+    return kids;
+  };
+  const place = (box) => {
+    const cw = card.offsetWidth, ch = card.offsetHeight;
+    let left = box.right + 10;
+    if (left + cw > innerWidth - 8) left = box.left - cw - 10;
+    if (left < 8) left = Math.max(8, Math.min(innerWidth - cw - 8, box.left + box.width / 2 - cw / 2));
+    const top = Math.max(8, Math.min(innerHeight - ch - 8, box.top));
+    Object.assign(card.style, { left: left + 'px', top: top + 'px' });
+  };
+  const show = async (cardEl) => {
+    hide();
+    const my = ++seq;
+    const b = Store.get(cardEl._book.id) || cardEl._book;
+    const box = cardEl.querySelector('.cover')?.getBoundingClientRect() || cardEl.getBoundingClientRect();
+    shown = { el: cardEl, box };
+    const inner = el('div', { class: 'lh-body' }, ...body(b, cardEl._notes, b.info));
+    card = el('div', { class: 'hover-dict lib-hover', role: 'tooltip' }, el('strong', { class: 'hd-word', text: b.title }), inner);
+    card.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); hide(); openBook(b.id); });
+    document.body.append(card); place(box);
+    if (!b.info) {
+      const info = await infoOf(b);
+      if (my !== seq || !card || !info) return;
+      inner.replaceChildren(...body(b, cardEl._notes, info));
+      place(box);
+    }
+  };
+  document.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'pen' || S.view !== 'library') return;
+    if (e.buttons) { clearTimeout(timer); at = null; return; }
+    if (card && e.target?.closest?.('.lib-hover')) { clearTimeout(hideT); hideT = null; return; }
+    const over = document.querySelector('.scrim, .menu') ? null : e.target?.closest?.('.library .card');
+    if (shown && over !== shown.el) { if (!hideT) hideT = setTimeout(hide, 300); } else if (shown) { clearTimeout(hideT); hideT = null; }
+    if (!over?._book) { clearTimeout(timer); at = null; return; }
+    if (over === shown?.el) return;
+    if (at && Math.hypot(e.clientX - at[0], e.clientY - at[1]) < 6) return;
+    at = [e.clientX, e.clientY];
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (over.isConnected && S.view === 'library') show(over); }, 550);
+  }, { passive: true });
+  document.addEventListener('pointerdown', (e) => { clearTimeout(timer); at = null; if (card && !e.target?.closest?.('.lib-hover')) hide(); }, true);
+  document.addEventListener('pointerout', (e) => { if (e.pointerType === 'pen' && !e.relatedTarget) { clearTimeout(timer); at = null; if (card && !hideT) hideT = setTimeout(hide, 800); } }, true);
+  document.addEventListener('scroll', () => { if (card) hide(); }, true);
+  return { hide };
+})();
 
 function confirmDeleteBook(b) {
   modal((box, close) => {
@@ -9059,28 +9166,42 @@ function confirmDeleteBook(b) {
 }
 
 // ---------- Words to review and underlines, from every book ----------
+/** 'w' for a single underlined word (or an old word-to-review), 'u' for a longer underline. */
+function wordTab(n) {
+  if (n.style === 'w') return 'w';
+  if (n.style !== 'u') return null;
+  const q = (n.quote || '').trim().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+  return q && !/[\s\u00a0]/.test(q) ? 'w' : 'u';
+}
 function renderWords(tab = S.wordsTab || 'w') {
   S.view = 'words'; S.wordsTab = tab;
   document.body.classList.remove('reading', 'immersive');
   const titleOf = (id) => Store.get(id)?.title || '';
-  const all = Store.all('note', (n) => n.style === tab).sort((x, y) => y.created - x.created);
+  const all = Store.all('note', (n) => wordTab(n) === tab).sort((x, y) => y.created - x.created);
   const tabBtn = (k, label, count) => el('button', { class: 'seg' + (k === tab ? ' on' : ''), type: 'button', onclick: () => renderWords(k) }, label, el('span', { class: 'n', text: count ? String(count) : '' }));
   const bar = el('header', { class: 'bar lib-bar' },
     ibtn('back', 'Libreria', () => renderLibrary()),
     el('h1', { text: 'Parole' }),
     el('div', { class: 'spacer' }),
     el('div', { class: 'segs' },
-      tabBtn('w', 'Parole', Store.all('note', (n) => n.style === 'w').length),
-      tabBtn('u', 'Sottolineature', Store.all('note', (n) => n.style === 'u').length)));
+      tabBtn('w', 'Parole', Store.all('note', (n) => wordTab(n) === 'w').length),
+      tabBtn('u', 'Sottolineature', Store.all('note', (n) => wordTab(n) === 'u').length)));
   const list = el('main', { class: 'library words' });
   if (!all.length) {
-    list.append(el('div', { class: 'empty' }, el('p', { text: tab === 'w' ? 'Sottolinea una parola con la penna: la trovi qui.' : 'Sottolinea una frase con la penna: la trovi qui.' })));
+    list.append(el('div', { class: 'empty' }, el('p', { text: tab === 'w' ? 'Sottolinea una sola parola con la penna: la trovi qui.' : 'Sottolinea una frase con la penna: la trovi qui.' })));
   }
   const ul = el('div', { class: 'word-list' });
   for (const n of all) {
     if (tab === 'w') {
       const w = n.quote.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
       const def = dictCache[w.toLowerCase()]?.definizioni?.[0];
+      const defEl = el('span', { class: 'def', text: def ? String(def) : '' });
+      if (!def && OfflineDict.installed()) {
+        OfflineDict.find(w, OfflineDict.langOf(n.ctx || '', w)).then((h) => {
+          const sn = h?.[0]?.ent?.[0]?.senses?.[0];
+          if (sn) defEl.textContent = sn.glosses.slice(0, 2).join('; ');
+        }).catch(() => {});
+      }
       const ctx = el('span', { class: 'ctx' });
       const c = n.ctx || '', i = c.indexOf(n.quote);
       const e2 = i + n.quote.length;
@@ -9088,7 +9209,7 @@ function renderWords(tab = S.wordsTab || 'w') {
       else ctx.textContent = c.slice(0, 160);
       ul.append(el('button', { class: 'word-row', type: 'button', onclick: () => lookUp(w, n.ctx || '', { note: n, open: true }) },
         el('span', { class: 'w', text: w }),
-        def ? el('span', { class: 'def', text: String(def) }) : null,
+        defEl,
         c ? ctx : null,
         el('span', { class: 'src', text: titleOf(n.bookId) })));
     } else {
@@ -9247,8 +9368,8 @@ async function importFile(file) {
     if (meta.cover) { try { await Store.putFile('cover-' + id, await meta.cover.arrayBuffer(), 'cover'); S.localFiles.add('cover-' + id); } catch {} }
     if (!existing) {
       title = meta.title || title; author = meta.author || author;
-      Store.put({ id, type: 'book', title, author, format, added: now(), lastPos: 0, size: buf.byteLength });
-    } else Store.emit();
+      Store.put({ id, type: 'book', title, author, format, added: now(), lastPos: 0, size: buf.byteLength, info: meta.info || undefined });
+    } else if (meta.info && !existing.info) { existing.info = meta.info; Store.put(existing); } else Store.emit();
     ui.close();
     toast(existing ? `“${title}” è di nuovo disponibile, con le sue note.` : `Aggiunto: ${title}`);
     keepOnline(id, buf);
@@ -9542,7 +9663,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 118;
+const APP_VERSION = 119;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
