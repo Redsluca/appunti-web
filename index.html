@@ -6881,7 +6881,7 @@ const Canvas = {
       ibtn('grid', 'Sfondo, rotazione, esporta', (e) => this.canvasMenu(e.currentTarget)),
       zl,
       ibtn('recall', 'Richiamo: ridisegna la mappa a memoria, poi confronta', () => this.startRecall()),
-      ibtn('tag', 'Evidenzia le note con un tag', (e) => {
+      !TAGS_ON ? null : ibtn('tag', 'Evidenzia le note con un tag', (e) => {
         const tags = allTags(this.book.id);
         if (!tags.length) { toast('Nessun tag: aggiungili dalle note'); return; }
         popMenu(e.currentTarget, [{ label: (this.tag ? '' : '✓ ') + 'Tutte le note', onClick: () => { this.tag = null; this.renderItems(); } }, 'sep',
@@ -9542,7 +9542,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 117;
+const APP_VERSION = 118;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
@@ -9696,8 +9696,6 @@ function showSelPill(r) {
   ub.addEventListener('pointerdown', (e) => { e.preventDefault(); highlightSelection(Read.color || 'yellow', false, 'u'); });
   const nb = el('button', { type: 'button', text: 'Nota' });
   nb.addEventListener('pointerdown', (e) => { e.preventDefault(); highlightSelection('yellow', true); });
-  const qb = el('button', { type: 'button', text: 'Domanda' });
-  qb.addEventListener('pointerdown', (e) => { e.preventDefault(); questionFromSelection(); });
   const db = el('button', { type: 'button', text: 'Definisci' });
   db.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -9707,7 +9705,7 @@ function showSelPill(r) {
     hideSelPill();
     if (w) lookUp(w, ctx);
   });
-  selPill.append(ub, qb, nb, db);
+  selPill.append(ub, nb, db); // no "Domanda" here (Luca, 6 Dec 2026): questions come from the notes panel
   document.body.append(selPill);
   const w = selPill.offsetWidth;
   let top = r.top - 52;
@@ -9853,8 +9851,11 @@ function forgetTag(t) { const l = (savedTags() || [...TAG_PRESETS]).filter((x) =
 function tagHue(t) { let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
 const tagStyle = (t) => ({ '--th': tagHue(t) });
 /** The note's tags as coloured chips, then the tags you can add with a tap and a field for a new one. */
+// Tags are hidden for now (Luca, 6 Dec 2026): notes keep the tags they have, the UI doesn't show them.
+const TAGS_ON = false;
 function tagEditor(d) {
   d.tags = d.tags || [];
+  if (!TAGS_ON) return el('div', { style: { display: 'none' } });
   const wrap = el('div', { class: 'tag-edit' });
   const input = el('input', { type: 'text', class: 'tag-input', placeholder: '+ nuovo tag', 'aria-label': 'Crea un tag', enterkeyhint: 'done', autocapitalize: 'off' });
   const sync = () => {
@@ -10012,7 +10013,7 @@ function renderNotes(side) {
   fill();
   const bookTags = allTags(S.book.id);
   if (notesTag && !bookTags.includes(notesTag)) notesTag = null;
-  const tagBar = bookTags.length ? el('div', { class: 'tag-filter', role: 'toolbar', 'aria-label': 'Filtra per tag' },
+  const tagBar = TAGS_ON && bookTags.length ? el('div', { class: 'tag-filter', role: 'toolbar', 'aria-label': 'Filtra per tag' },
     ...bookTags.map((t) => el('button', { type: 'button', class: 'tag' + (notesTag === t ? ' on' : ''), 'aria-pressed': String(notesTag === t), text: '#' + t, onclick: () => { notesTag = notesTag === t ? null : t; renderSide(); } }))) : null;
   side.replaceChildren(...[head, bookmarkList(), seg, search, tagBar, list].filter(Boolean));
 }
