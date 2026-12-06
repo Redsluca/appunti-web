@@ -761,7 +761,9 @@ label.btn { cursor: pointer; }
 .rel-chip b { font-size: 11px; font-weight: 600; opacity: .6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rel-chip span { font-size: 13px; line-height: 1.35; }
 @media (prefers-reduced-motion: no-preference) { .rel-chip { animation: relin .25s ease-out both; } .rel-chip:nth-child(2) { animation-delay: .05s; } .rel-chip:nth-child(3) { animation-delay: .1s; } @keyframes relin { from { opacity: 0; transform: translateX(12px); } } }
-.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); z-index: 70; background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 999px; font-size: 14px; max-width: calc(100vw - 32px); }
+.toast { pointer-events: none; position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); z-index: 70; background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 999px; font-size: 14px; max-width: calc(100vw - 32px); }
+/* In a study session the answer buttons sit at the bottom: messages show at the top instead. */
+body:has(.fc-review) .toast { bottom: auto; top: calc(64px + env(safe-area-inset-top, 0px)); }
 @media (prefers-reduced-motion: no-preference) { .toast { animation: rise .2s ease-out; } @keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } } }
 /* questions, notes tabs, canvas inbox and lasso */
 .seg { display: flex; gap: 2px; padding: 3px; margin: 6px 12px; background: var(--line); border-radius: 10px; }
@@ -1320,7 +1322,10 @@ function modal(build) {
   });
   scrim.addEventListener('pointercancel', () => { downOut = null; });
   // Fallback when the system turned the tap into a click only.
-  scrim.addEventListener('click', (e) => { if (e.target === scrim && performance.now() - Palm.penT > 600) close(); });
+  // Not for the click of the very tap that opened the window (a button that opens it on
+  // pointerdown, like Definisci: its click lands on the scrim and closed it at once).
+  const born = performance.now();
+  scrim.addEventListener('click', (e) => { if (e.target === scrim && performance.now() - Palm.penT > 600 && performance.now() - born > 500) close(); });
   document.addEventListener('keydown', onKey);
   build(box, close);
   if (!closed) document.body.append(scrim);
@@ -2201,7 +2206,13 @@ async function readMetadata(file, format) {
       const cover = await pdfCover(doc).catch(() => null);
       const info = meta?.info || {};
       doc.destroy();
-      return { title: (info.Title || '').trim() || null, author: (info.Author || '').trim() || null, cover };
+      // Many PDFs carry placeholder metadata ("untitled", "anonymous", "Microsoft Word - x.docx"):
+      // then the file name is the better title.
+      const junkT = /^(untitled|senza titolo|sans titre|unknown|document\d*|documento\d*|title|titolo|\.?)$/i;
+      const junkA = /^(anonymous|unknown|user|utente|admin|author|autore|owner|\.?)$/i;
+      let title = (info.Title || '').trim().replace(/^Microsoft (Word|PowerPoint) - /i, '').replace(/\.(docx?|pptx?|odt|pages|tex)$/i, '').trim();
+      const author = (info.Author || '').trim();
+      return { title: title && !junkT.test(title) ? title : null, author: author && !junkA.test(author) ? author : null, cover };
     }
     if (format === 'epub') {
       const b = await openEPUB(file);
@@ -2732,12 +2743,30 @@ async function FlowEngine(book, blob, pane) {
   const pageMask = el('div', { class: 'page-mask', hidden: true }), pageMaskTop = el('div', { class: 'page-mask top', hidden: true });
   // Reading by pages: where you are in the chapter ("3 / 12"), and the chapter's end.
   const pageNo = el('div', { class: 'page-badge epub-pages', hidden: true, 'aria-live': 'polite' });
+  // The page number: a turn moves less than a screen (it starts on a whole line and keeps a
+  // margin top and bottom), so the step is estimated from that, and the turns themselves
+  // are counted exactly (pageAt), so the number never lags behind.
+  let pageAt = null;
+  const pageStep = () => {
+    const lh = parseFloat(getComputedStyle(article.querySelector('p') || article).lineHeight) || 28;
+    return Math.max(1, scroller.clientHeight - 36 - Math.max(36, reserve()) - lh / 2);
+  };
   const syncPageNo = () => {
     if (!scroller.paged) { pageNo.hidden = true; return; }
-    const h = Math.max(1, scroller.clientHeight - 24), total = Math.max(1, Math.ceil((article.scrollHeight + 40) / h));
-    const at = Math.min(total, Math.floor((scroller.scrollTop + 4) / h) + 1);
+    const step = pageStep(), top = scroller.scrollTop;
+    const est = top < 2 ? 1 : Math.round(top / step) + 1;
+    const at = pageAt && Math.abs(pageAt.top - top) < 3 ? pageAt.n : est;
+    const total = pageTotal(step, at);
     const end = article.getBoundingClientRect().bottom <= scroller.getBoundingClientRect().bottom + 2;
     pageNo.hidden = false; pageNo.textContent = end ? `Fine del capitolo · gira pagina per il successivo` : `${at} / ${total}`;
+  };
+  const pageTotal = (step, at = 1) => Math.max(at, 1 + Math.ceil(Math.max(0, article.scrollHeight - scroller.clientHeight + 72) / step));
+  const curPage = () => {
+    const t = scroller.scrollTop, step = pageStep();
+    if (pageAt && Math.abs(pageAt.top - t) < 3) return pageAt.n;
+    // The chapter's end on screen: the last page, whatever the estimate says.
+    if (t >= 2 && article.getBoundingClientRect().bottom <= scroller.getBoundingClientRect().bottom + 2) return pageTotal(step);
+    return t < 2 ? 1 : Math.round(t / step) + 1;
   };
   scroller.addEventListener('scroll', debounce(syncPageNo, 80), { passive: true });
   pane.replaceChildren(scroller, pageMask, pageMaskTop, pageNo, el('nav', { class: 'chapbar' }, prev, gridBtn, select, next));
@@ -2805,6 +2834,7 @@ async function FlowEngine(book, blob, pane) {
   scroller.pageTurn = async (d) => {
     Chrome.hide();
     const sr = scroller.getBoundingClientRect(), top = scroller.scrollTop, h = scroller.clientHeight;
+    const was = curPage(); pageAt = null;
     if (d > 0) {
       const endShown = article.getBoundingClientRect().bottom <= sr.bottom + 2;
       // The chapter changes only with a deliberate hold on the edge (3 seconds), not a tap.
@@ -2839,6 +2869,7 @@ async function FlowEngine(book, blob, pane) {
       if (pageStack.length && pageStack[pageStack.length - 1] < top) scroller.scrollTop = pageStack.pop();
       else { pageStack = []; scroller.scrollTop = Math.max(0, top - h + Math.max(PM, reserve()) + PM + 8); if (scroller.scrollTop > 0) alignTop(); }
     }
+    pageAt = { top: scroller.scrollTop, n: scroller.scrollTop < 2 ? 1 : Math.max(1, was + (d > 0 ? 1 : -1)) };
     fitMask(); flash(); syncPageNo();
   };
   const setPaged = () => {
@@ -7471,7 +7502,21 @@ const Canvas = {
   },
   // New symbols no longer land on the canvas by themselves: they wait in the menu of the
   // link button ("Richiama"), which lists first the ones not on the canvas yet.
-  autoPlace() {},
+  /** A page clip (Ritaglia) goes straight onto the book's canvas, near the middle of its last
+   *  view; other notes wait in the Richiama menu. */
+  autoPlace(note) {
+    if (!note?.clip) return;
+    if (this.root && this.book?.id === note.bookId) { if (!this.items.some((i) => i.noteId === note.id)) { this.addCard(note); this.items[this.items.length - 1].auto = true; } return; }
+    const id = `cv-${note.bookId}`;
+    const rec = Store.get(id) || { id, type: 'canvas', bookId: note.bookId, items: [], chunks: 0 };
+    const items = rec.items || [];
+    if (items.some((i) => i.noteId === note.id)) return;
+    let v; try { v = { x: 0, y: 0, z: 1, ...JSON.parse(localStorage.getItem('appunti-cv-' + note.bookId)) }; } catch { v = { x: 0, y: 0, z: 1 }; }
+    const z = v.z || 1, k = items.filter((i) => !i.kind).length % 6;
+    const x = (innerWidth / 2 - 140 - v.x) / z + k * 28, y = (innerHeight / 2 - 120 - v.y) / z + k * 28;
+    rec.items = [...items, { id: 'c' + uid().slice(0, 8), noteId: note.id, x: Math.round(x), y: Math.round(y), auto: true }];
+    Store.put(rec);
+  },
 
   renderItems() {
     const box = this.els.items;
@@ -7479,8 +7524,8 @@ const Canvas = {
     // Cards of deleted symbols that were never arranged just go away.
     // Cards put there by themselves and never arranged leave the canvas (the menu calls them back).
     if (this.items.some((it) => it.inbox)) { this.items = this.items.filter((it) => !it.inbox); this.markDirty(); }
-    // Sheets whose page was deleted go away too.
-    this.items = this.items.filter((it) => it.kind !== 'sheet' || Store.get(it.pageId));
+    // Sheets whose page was deleted go away too, and so do clips placed by themselves and then undone.
+    this.items = this.items.filter((it) => (it.kind !== 'sheet' || Store.get(it.pageId)) && !(it.auto && !Store.get(it.noteId)));
     for (const it of this.items) {
       if (it.kind === 'sheet') {
         // A notebook page laid on the canvas: a small picture of it, tap to open.
@@ -9372,7 +9417,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 113;
+const APP_VERSION = 114;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
@@ -9508,9 +9553,12 @@ document.addEventListener('selectionchange', () => {
   const range = sel.getRangeAt(0);
   if (!S.engine.contains(range.commonAncestorContainer)) return;
   S.engine.cacheSelection(range);
+  // Kept for Definisci: the selection can be gone by the time its button is tapped.
+  selWord = { w: range.toString().trim(), ctx: contextOf(range) };
   showSelPill(range.getBoundingClientRect());
 });
 
+let selWord = null;
 function showSelPill(r) {
   hideSelPill();
   selPill = el('div', { class: 'selpill', role: 'toolbar', 'aria-label': 'Evidenzia selezione' });
@@ -9529,11 +9577,10 @@ function showSelPill(r) {
   db.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     const sel = window.getSelection();
-    if (!sel || !sel.rangeCount) return;
-    const range = sel.getRangeAt(0);
-    const w = sel.toString().trim(), ctx = contextOf(range);
+    const live = sel && sel.rangeCount && !sel.isCollapsed && sel.toString().trim();
+    const w = live ? sel.toString().trim() : selWord?.w, ctx = live ? contextOf(sel.getRangeAt(0)) : selWord?.ctx || '';
     hideSelPill();
-    lookUp(w, ctx);
+    if (w) lookUp(w, ctx);
   });
   selPill.append(ub, qb, nb, db);
   document.body.append(selPill);
