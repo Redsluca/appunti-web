@@ -828,6 +828,12 @@ body:has(.fc-review) .toast { bottom: auto; top: calc(64px + env(safe-area-inset
 .dl-bar { width: 120px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; align-self: center; }
 .dl-bar > div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
 .dict-src { margin-top: 6px; opacity: .8; }
+/* Hover dictionary: a small card beside the word, no backdrop. */
+.hover-dict { position: fixed; z-index: 75; max-width: min(360px, calc(100vw - 16px)); background: var(--sheet); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 24px rgba(20, 25, 40, .16); padding: 10px 14px; font-size: 14px; line-height: 1.4; }
+.hover-dict .hd-word { display: block; font-size: 15px; margin-bottom: 2px; }
+.hover-dict p { margin: 3px 0; }
+.hover-dict em { color: var(--muted); font-style: normal; }
+@media (prefers-reduced-motion: no-preference) { .hover-dict { animation: hdIn .12s ease-out; } @keyframes hdIn { from { opacity: 0; } } }
 .dict-head { margin: 8px 0 0; }
 .bm-btn.marked { color: var(--sym); }
 .bm-btn.marked svg { fill: currentColor; }
@@ -5587,7 +5593,9 @@ function newPenStroke(upp, x, y, e) {
 }
 function bindReaderPen(scroller, api) {
   let mode = null, pan = null, penActive = false, penTimer = null, pinch = null;
-  let cur = null, curInk = null, curPath = null, markStart = null, markRange = null, erased = null;
+  let cur = null, curInk = null, curPath = null, markStart = null, markRange = null, erased = null, markDown = null;
+  // The highlight or underline under a point (a Pencil tap on it opens it).
+  const noteUnder = (x, y) => api.noteAt?.(x, y) || ((m) => (m ? Store.get(m.dataset.note) : null))(document.elementsFromPoint(x, y).find((n) => n.matches?.('mark[data-note]')));
   let lastEnd = null, holdTimer = null, selStart = null;
   let progSel = false;
   const selectRange = (r) => { progSel = true; const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); progSel = false; };
@@ -5760,7 +5768,7 @@ function bindReaderPen(scroller, api) {
     } else {
       markStart = caretAt(e.clientX, e.clientY);
       if (!markStart) return;
-      mode = 'mark'; markRange = null; lastEnd = markStart;
+      mode = 'mark'; markRange = null; lastEnd = markStart; markDown = { x: e.clientX, y: e.clientY };
     }
   });
 
@@ -5895,7 +5903,13 @@ function bindReaderPen(scroller, api) {
       // like a scroll to it): the stroke is complete, so read the gestures all the same.
       const cancel = e.type === 'pointercancel' && !(e.pointerType === 'pen' && cur.p.length >= 15);
       // A Pencil tap beside a quoted passage opens its note (the dot isn't kept).
-      if (!cancel && isTap(cur.p, curInk.unitsPerPx())) { const sq = sideQuoteAt(e.clientX, e.clientY); if (sq) { PenHold.end(); curInk.remove(cur); cur = null; curInk = null; curPath = null; noteEditor({ ...sq }); return; } }
+      if (!cancel && isTap(cur.p, curInk.unitsPerPx())) {
+        const sq = sideQuoteAt(e.clientX, e.clientY);
+        if (sq) { PenHold.end(); curInk.remove(cur); cur = null; curInk = null; curPath = null; noteEditor({ ...sq }); return; }
+        // ...and a tap on a highlight or underline opens it, like the finger.
+        const mk = Read.tool !== 'quote' && noteUnder(e.clientX, e.clientY);
+        if (mk?.quote) { PenHold.end(); curInk.remove(cur); cur = null; curInk = null; curPath = null; Read.suppressClick = Date.now() + 400; openMark(mk); return; }
+      }
       // The quote tool: any line beside the text quotes the lines it spans; the line itself goes.
       if (Read.tool === 'quote') { PenHold.end(); if (!cancel || cur.p.length > 6) quoteStroke(curInk, cur); else curInk.remove(cur); cur = null; curInk = null; curPath = null; return; }
       // A circle around marks on the page turns them into a symbol, like in the margins.
@@ -5922,6 +5936,9 @@ function bindReaderPen(scroller, api) {
     } else if (m === 'mark') {
       hideMarkPreview();
       if (e.type === 'pointercancel') return;
+      const md = markDown; markDown = null;
+      // A Pencil tap with the highlighter on a highlight or underline opens it instead.
+      if (md && Math.hypot(e.clientX - md.x, e.clientY - md.y) < 6) { const mk = noteUnder(e.clientX, e.clientY); if (mk?.quote) { markRange = null; Read.suppressClick = Date.now() + 400; openMark(mk); return; } }
       const range = markRange || rangeBetween(markStart, lastEnd);
       markRange = null;
       if (!range.toString().trim()) return;
@@ -6691,6 +6708,88 @@ Rispondi solo con un oggetto JSON con queste chiavi:
   const reset = () => { clearTimeout(timer); id = null; off(); };
   window.addEventListener('pointerdown', reset, { capture: true, passive: true });
   window.addEventListener('pointerleave', reset, true);
+})();
+
+// ---- Hover dictionary (like the Kindle) ----
+// The Pencil held still above a word, without touching, shows its meaning in a small card
+// beside it: no dark backdrop, the page stays readable. A tap on the card opens the full
+// dictionary; touching the page, moving away or lifting the Pencil out of range hides it.
+const HoverDict = (() => {
+  let card = null, timer = null, at = null, shown = null, hideT = null, seq = 0, warm = false;
+  const hide = () => { clearTimeout(hideT); hideT = null; seq++; card?.remove(); card = null; shown = null; };
+  const wordAt = (x, y) => {
+    const c = caretAt1(x, y);
+    if (!c) return null;
+    const t = c.node.nodeValue;
+    let a = c.offset, b = c.offset;
+    while (a > 0 && WORDCH.test(t[a - 1])) a--;
+    while (b < t.length && WORDCH.test(t[b])) b++;
+    const w = t.slice(a, b).replace(/^['’-]+|['’-]+$/g, '');
+    if (w.length < 2 || /^\d+$/.test(w)) return null;
+    const r = document.createRange(); r.setStart(c.node, a); r.setEnd(c.node, b);
+    const box = r.getBoundingClientRect();
+    // The caret API answers with the nearest text even beside it: the word must be under the tip.
+    if (x < box.left - 4 || x > box.right + 4 || y < box.top - 6 || y > box.bottom + 6) return null;
+    return { w, box, ctx: contextOf(r) };
+  };
+  const place = (box) => {
+    const cw = card.offsetWidth, ch = card.offsetHeight;
+    let left = Math.max(8, Math.min(innerWidth - cw - 8, box.left + box.width / 2 - cw / 2));
+    let top = box.top - ch - 10;
+    if (top < 8) top = box.bottom + 10;
+    Object.assign(card.style, { left: left + 'px', top: top + 'px' });
+  };
+  const show = async (hit) => {
+    hide();
+    const my = ++seq;
+    shown = hit;
+    const body = el('div', { class: 'hd-body' }, el('p', { class: 'small', text: '…' }));
+    card = el('div', { class: 'hover-dict', role: 'tooltip' }, el('strong', { class: 'hd-word', text: hit.w }), body);
+    card.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); const h = shown; hide(); if (h) lookUp(h.w, h.ctx); });
+    document.body.append(card); place(hit.box);
+    if (!OfflineDict.installed()) { body.replaceChildren(el('p', { class: 'small', text: 'Scarica un dizionario nelle Impostazioni per vedere qui il significato.' })); place(hit.box); return; }
+    const hits = await OfflineDict.find(hit.w, OfflineDict.langOf(hit.ctx, hit.w)).catch(() => null);
+    if (my !== seq || !card) return;
+    const kids = [];
+    const ent = hits?.[0]?.ent?.[0];
+    if (ent) {
+      if (ent.head.toLowerCase() !== hit.w.toLowerCase()) kids.push(el('p', { class: 'small', text: ent.head }));
+      for (const sn of ent.senses.slice(0, 2)) {
+        kids.push(el('p', { class: 'hd-sense' }, el('em', { text: (POS_IT[sn.pos] || sn.pos || '') + (sn.pos ? ' · ' : '') }), document.createTextNode(sn.glosses.slice(0, 2).join('; '))));
+      }
+    } else kids.push(el('p', { class: 'small', text: 'Nessuna definizione nel dizionario offline.' }));
+    body.replaceChildren(...kids);
+    place(hit.box);
+  };
+  const usable = (e) => S.view === 'reader' && !document.querySelector('.scrim, .sheet-view, .cv-view, .qpage-view, .menu')
+    && e.target?.closest?.('.scroller') && !e.target.closest('.margin, .read-tools, .symbol, button, .overview');
+  document.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'pen') return;
+    // The first time the Pencil hovers, load the dictionary, so the first word shows at once.
+    if (!warm && S.view === 'reader' && OfflineDict.installed()) { warm = true; OfflineDict.find('casa', 'it').catch(() => {}); }
+    if (e.buttons) { clearTimeout(timer); at = null; return; }
+    if (card && e.target?.closest?.('.hover-dict')) { clearTimeout(hideT); return; }
+    // Moving on: the card stays while the tip is still near its word.
+    if (shown) {
+      const b = shown.box, near = e.clientX > b.left - 30 && e.clientX < b.right + 30 && e.clientY > b.top - 30 && e.clientY < b.bottom + 30;
+      if (!near && !hideT) hideT = setTimeout(hide, 350); else if (near) { clearTimeout(hideT); hideT = null; }
+    }
+    if (!usable(e)) { clearTimeout(timer); at = null; return; }
+    if (at && Math.hypot(e.clientX - at[0], e.clientY - at[1]) < 6) return;
+    at = [e.clientX, e.clientY];
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const hit = wordAt(at[0], at[1]);
+      if (!hit || (shown && shown.w === hit.w && Math.abs(shown.box.top - hit.box.top) < 2)) return;
+      show(hit);
+    }, 650);
+  }, { passive: true });
+  // Writing, a finger, scrolling, or the Pencil out of range: away it goes.
+  document.addEventListener('pointerdown', (e) => { clearTimeout(timer); at = null; if (card && !e.target?.closest?.('.hover-dict')) hide(); }, true);
+  document.addEventListener('pointerleave', (e) => { if (e.pointerType === 'pen') { clearTimeout(timer); at = null; } }, true);
+  document.addEventListener('pointerout', (e) => { if (e.pointerType === 'pen' && !e.relatedTarget) { clearTimeout(timer); at = null; if (card && !hideT) hideT = setTimeout(hide, 800); } }, true);
+  document.addEventListener('scroll', () => { if (card) hide(); }, true);
+  return { hide };
 })();
 // ---------- Infinite canvas ("Tela") ----------
 // One per book, made to feel like Concepts: the Pencil draws, a finger pans, two
@@ -9433,7 +9532,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 115;
+const APP_VERSION = 116;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
