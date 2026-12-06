@@ -1508,9 +1508,19 @@ const Kbd = {
     document.documentElement.classList.add('own-kbd');
     document.addEventListener('focusin', (e) => { if (this.isField(e.target)) this.show(e.target); }, true);
     // A tap anywhere else (not on a field, not on the keyboard) closes it, like the system one.
+    // On a button the keyboard closes only after its click: closing at once moves the window
+    // under the finger, and the tap then missed the button (Elimina in a note did nothing).
     document.addEventListener('pointerdown', (e) => {
       if (!this.el || this.el.hidden || this.el.contains(e.target) || this.isField(e.target)) return;
-      const f = this.field; this.hide(); f?.blur();
+      const close = () => { if (this.isField(document.activeElement) && document.activeElement !== this.field) return; const f = this.field; this.hide(); f?.blur(); };
+      if (e.target.closest?.('button, a, [role="button"], label, select, .swatch, .chip')) {
+        let done = false;
+        const later = () => { if (done) return; done = true; window.removeEventListener('click', later, true); setTimeout(close, 0); };
+        window.addEventListener('click', later, true);
+        setTimeout(later, 700);
+        return;
+      }
+      close();
     }, true);
     document.addEventListener('focusout', () => setTimeout(() => { if (!this.isField(document.activeElement)) this.hide(); }, 60), true);
   },
@@ -9532,7 +9542,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 116;
+const APP_VERSION = 117;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
