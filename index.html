@@ -6402,8 +6402,7 @@ function makeDictPack(cfg) {
     async download(onProgress) {
       const parts = []; let got = 0;
       for (const f of cfg.files) {
-        const res = await fetch(f, { cache: 'no-cache' });
-        if (!res.ok) throw new Error('download ' + res.status);
+        const res = await fetchDictFile(f);
         const rd = res.body.getReader();
         for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onProgress?.(Math.min(1, got / cfg.size)); }
       }
@@ -6469,6 +6468,23 @@ function englishBases(w) {
   }
   if (/ly$/.test(w)) { add(w.slice(0, -2)); if (/ily$/.test(w)) add(w.slice(0, -3) + 'y'); }
   return out;
+}
+/** A dictionary file: next to the page when it is served there (claude.ai, the test server),
+ *  otherwise from the appunti-web repository. The iPad app serves the page from its own
+ *  appunti:// address, where the dictionary files are not, so it always needs the second. */
+const DICT_REMOTE = 'https://raw.githubusercontent.com/Redsluca/appunti-web/main/';
+async function fetchDictFile(f) {
+  const urls = /^https?:$/.test(location.protocol) && location.hostname !== 'raw.githubusercontent.com' ? [f, DICT_REMOTE + f] : [DICT_REMOTE + f];
+  let last = null;
+  for (const u of urls) {
+    try {
+      const res = await fetch(u, { cache: 'no-cache' });
+      // A host that answers every address with a page (HTML) doesn't have the file either.
+      if (res.ok && !/html/i.test(res.headers.get('content-type') || '')) return res;
+      last = new Error('download ' + res.status);
+    } catch (e) { last = e; }
+  }
+  throw last || new Error('download');
 }
 const OfflineDict = {
   packs: DICT_PACKS.map(makeDictPack),
@@ -9417,7 +9433,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 114;
+const APP_VERSION = 115;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
