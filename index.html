@@ -2787,6 +2787,7 @@ async function FlowEngine(book, blob, pane) {
   };
   const syncPageNo = () => {
     if (!scroller.paged) { pageNo.hidden = true; return; }
+    if (zoom > 1) return; // zoomed in, still the same page
     const step = pageStep(), top = scroller.scrollTop;
     const est = top < 2 ? 1 : Math.round(top / step) + 1;
     const at = pageAt && Math.abs(pageAt.top - top) < 3 ? pageAt.n : est;
@@ -2834,28 +2835,92 @@ async function FlowEngine(book, blob, pane) {
     const all = boxes();
     for (let k = 0; k < 6; k++) {
       let nb = b;
-      for (const x of all) if (x.top < nb - 1 && x.bottom > nb + 1 && x.top > sr.top + PM + 40) nb = Math.min(nb, x.top);
+      for (const x of all) if (x.top < nb - 1 && x.bottom > nb + 0.5 && x.top > sr.top + PM + 40) nb = Math.min(nb, x.top);
       if (nb === b) break;
       b = nb;
     }
     return b;
   };
+  // The page's text, top and bottom, in the row's own px (unzoomed). Zoomed in, the page
+  // stays this page: the finger moves around it but never past its first and last line.
+  let band = null;
   const fitMask = () => {
     if (!scroller.paged) { pageMask.hidden = true; pageMaskTop.hidden = true; return; }
-    const sr = scroller.getBoundingClientRect(), pr = pane.getBoundingClientRect(), b = pageBottom();
+    const sr = scroller.getBoundingClientRect(), pr = pane.getBoundingClientRect(), rt = row.getBoundingClientRect().top;
+    let b, t;
+    if (zoom > 1 && band) { b = rt + band.bottom * zoom; t = rt + band.top * zoom; }
+    else {
+      b = pageBottom();
+      // The top margin hides the end of the previous page (not needed at the chapter's start).
+      t = scroller.scrollTop < 2 ? -Infinity : sr.top + PM;
+      band = { top: t - rt, bottom: b - rt };
+      keepAnchor();
+    }
     // A style may draw the page as a sheet inside the pane (Giardino): the mask stops at its edges.
     const pg = getComputedStyle(pane, '::before'), sheet = pg.content !== 'none' && pg.position === 'absolute';
     const bottom = sheet ? pr.bottom - (parseFloat(pg.bottom) || 0) : sr.bottom;
     const left = sheet ? pr.left + (parseFloat(pg.left) || 0) : sr.left, right = sheet ? pr.right - (parseFloat(pg.right) || 0) : sr.left + scroller.clientWidth;
+    const top = sheet ? pr.top + (parseFloat(pg.top) || 0) : sr.top;
+    b = Math.max(b, top); t = Math.min(t, bottom);
     pageMask.hidden = b >= bottom - 1;
     pageMask.style.top = (b - pr.top) + 'px'; pageMask.style.height = Math.max(0, bottom - b) + 'px';
     pageMask.style.left = (left - pr.left) + 'px'; pageMask.style.width = (right - left) + 'px';
-    // The top margin hides the end of the previous page (not needed at the chapter's start).
-    const top = sheet ? pr.top + (parseFloat(pg.top) || 0) : sr.top;
-    pageMaskTop.hidden = scroller.scrollTop < 2;
-    pageMaskTop.style.top = (top - pr.top) + 'px'; pageMaskTop.style.height = Math.max(0, sr.top + PM - top) + 'px';
+    pageMaskTop.hidden = t <= top + 1;
+    pageMaskTop.style.top = (top - pr.top) + 'px'; pageMaskTop.style.height = Math.max(0, t - top) + 'px';
     pageMaskTop.style.left = pageMask.style.left; pageMaskTop.style.width = pageMask.style.width;
   };
+  // Zoomed in: the view can't leave the page (above its first line, below its last).
+  const clampPage = () => {
+    if (!scroller.paged || zoom <= 1 || !band) return;
+    const sr = scroller.getBoundingClientRect(), rt = row.getBoundingClientRect().top, s = scroller.scrollTop;
+    const lo = Number.isFinite(band.top) ? s + rt + band.top * zoom - (sr.top + PM) : 0;
+    const hi = Math.max(lo, s + rt + band.bottom * zoom - (sr.bottom - Math.max(PM, reserve())));
+    if (s < lo - 0.5) scroller.scrollTop = lo; else if (s > hi + 0.5) scroller.scrollTop = hi;
+  };
+  scroller.pageClamp = () => { if (scroller.paged && zoom > 1) { clampPage(); fitMask(); } };
+  scroller.addEventListener('scroll', scroller.pageClamp, { passive: true });
+  // Back to 100%, on the same page: its first line at the top, as before the zoom.
+  const unzoomPage = () => {
+    setZoom(1); scroller.scrollLeft = 0;
+    if (band && Number.isFinite(band.top)) { const sr = scroller.getBoundingClientRect(), rt = row.getBoundingClientRect().top; scroller.scrollTop += rt + band.top - (sr.top + PM); }
+    else scroller.scrollTop = 0;
+    fitMask(); syncPageNo();
+  };
+  // Text that moves after the page is laid out (the book's font arriving late, a picture that
+  // loads, a highlight): the page starts again from the same first line, and the masks are
+  // laid out again, so no line is left cut, or shown again on the next page.
+  let anchor = null;
+  function keepAnchor() {
+    anchor = null;
+    if (!scroller.paged || zoom > 1 || scroller.scrollTop < 2) return;
+    const sr = scroller.getBoundingClientRect(), ar = article.getBoundingClientRect(), y = sr.top + PM + 6;
+    for (const x of [ar.left + 24, ar.left + ar.width / 2, ar.right - 24]) {
+      const c = document.caretRangeFromPoint?.(x, y);
+      if (!c || c.startContainer.nodeType !== 3 || !article.contains(c.startContainer)) continue;
+      const rc = anchorRect(c.startContainer, c.startOffset);
+      if (rc && rc.bottom > sr.top + PM - 2 && rc.top < y + 30) { anchor = { n: c.startContainer, o: c.startOffset, dy: rc.top - (sr.top + PM) }; return; }
+    }
+  }
+  function anchorRect(n, o) {
+    const r = document.createRange(), len = n.data.length;
+    if (!len) return null;
+    const a = Math.min(o, len - 1);
+    r.setStart(n, a); r.setEnd(n, a + 1);
+    return r.getClientRects()[0] || null;
+  }
+  const reflow = debounce(() => {
+    if (!scroller.paged || zoom > 1 || !document.body.contains(scroller)) return;
+    const a = anchor;
+    if (a && a.n.isConnected && article.contains(a.n)) {
+      const rc = anchorRect(a.n, a.o), sr = scroller.getBoundingClientRect();
+      if (rc) scroller.scrollTop += Math.round(rc.top - (sr.top + PM) - a.dy);
+    }
+    const n = pageAt?.n;
+    pageStack = [];
+    alignTop(); fitMask();
+    if (n) pageAt = { top: scroller.scrollTop, n };
+    syncPageNo();
+  }, 120);
   const alignTop = () => {
     // Start the page on a whole line: none may be cut at the top.
     const sr = scroller.getBoundingClientRect(), y = sr.top + PM + 1;
@@ -2866,6 +2931,22 @@ async function FlowEngine(book, blob, pane) {
   };
   const flash = () => scroller.animate?.([{ opacity: 0.55 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
   scroller.pageTurn = async (d) => {
+    // Zoomed in, the page turns at the same zoom: laid out at 100%, then zoomed again,
+    // at the new page's first line and at the same place across.
+    if (zoom > 1 && band) {
+      const z = zoom, sl = scroller.scrollLeft;
+      unzoomPage();
+      await turnPage(d);
+      if (!scroller.paged) return;
+      setZoom(z); scroller.scrollLeft = sl;
+      const sr = scroller.getBoundingClientRect(), rt = row.getBoundingClientRect().top;
+      if (Number.isFinite(band.top)) scroller.scrollTop += rt + band.top * z - (sr.top + PM); else scroller.scrollTop = 0;
+      clampPage(); fitMask();
+      return;
+    }
+    return turnPage(d);
+  };
+  const turnPage = async (d) => {
     Chrome.hide();
     const sr = scroller.getBoundingClientRect(), top = scroller.scrollTop, h = scroller.clientHeight;
     const was = curPage(); pageAt = null;
@@ -2907,14 +2988,19 @@ async function FlowEngine(book, blob, pane) {
     fitMask(); flash(); syncPageNo();
   };
   const setPaged = () => {
+    // Zoom and reading by pages: the switch starts again at 100%, on the same lines.
+    if (zoom > 1) { const fy = (scroller.scrollTop + scroller.clientHeight / 2) / zoom; setZoom(1); scroller.scrollLeft = 0; scroller.scrollTop = fy - scroller.clientHeight / 2; }
     scroller.paged = !!Read.paged;
     scroller.classList.toggle('paged', scroller.paged);
-    pageStack = [];
+    pageStack = []; pageAt = null;
     if (scroller.paged) alignTop();
     syncPageNo(); fitMask();
   };
-  const sro = new ResizeObserver(debounce(() => { if (scroller.paged) { alignTop(); fitMask(); } }, 150));
-  sro.observe(scroller); cleanup.push(() => sro.disconnect());
+  const sro = new ResizeObserver(() => reflow());
+  sro.observe(scroller); sro.observe(article); cleanup.push(() => sro.disconnect());
+  // The book's font arriving after the page was laid out, and pictures that load late.
+  document.fonts?.addEventListener?.('loadingdone', reflow); cleanup.push(() => document.fonts?.removeEventListener?.('loadingdone', reflow));
+  article.addEventListener('load', reflow, true);
 
   let index = -1;
   let cached = null;
@@ -2925,7 +3011,7 @@ async function FlowEngine(book, blob, pane) {
     const save = debounce(() => { try { localStorage.setItem(key, JSON.stringify(o)); } catch {} }, 400);
     return { get: (i) => o[i] || 0, set: (i, v) => { o[i] = Math.round(v); save(); } };
   })();
-  scroller.addEventListener('scroll', debounce(() => { if (index >= 0) chapPos.set(index, scroller.scrollTop); }, 300), { passive: true });
+  scroller.addEventListener('scroll', debounce(() => { if (index >= 0 && zoom === 1) chapPos.set(index, scroller.scrollTop); }, 300), { passive: true });
   let loading = Promise.resolve();
 
   async function show(i, note, frag) {
@@ -2960,7 +3046,7 @@ async function FlowEngine(book, blob, pane) {
         const t = article.querySelector(`[id="${CSS.escape(frag)}"], [name="${CSS.escape(frag)}"]`);
         if (t) t.scrollIntoView({ block: 'start' });
       }
-      if (scroller.paged) { pageStack = []; if (note || frag) alignTop(); fitMask(); flash(); }
+      if (scroller.paged) { pageStack = []; pageAt = null; alignTop(); fitMask(); flash(); }
       syncPageNo();
     });
     return loading;
@@ -3057,10 +3143,11 @@ async function FlowEngine(book, blob, pane) {
   };
   const rro = new ResizeObserver(() => fitBox());
   rro.observe(row);
-  const onResize = debounce(() => { if (zoom !== 1 && document.body.contains(scroller)) setZoom(1); }, 200);
+  const onResize = debounce(() => { if (zoom !== 1 && document.body.contains(scroller)) { if (scroller.paged) unzoomPage(); else setZoom(1); } }, 200);
   window.addEventListener('resize', onResize);
   cleanup.push(() => { rro.disconnect(); window.removeEventListener('resize', onResize); });
   const zl = el('button', { class: 'zoom-badge', type: 'button', title: 'Zoom: tocca per tornare al 100%', hidden: true, onclick: () => {
+    if (scroller.paged) { unzoomPage(); return; }
     const fy = (scroller.scrollTop + scroller.clientHeight / 2) / zoom;
     setZoom(1); scroller.scrollLeft = 0; scroller.scrollTop = fy - scroller.clientHeight / 2;
   } });
@@ -3084,11 +3171,14 @@ async function FlowEngine(book, blob, pane) {
       const p0 = pz; pz = null;
       if (!p0) return;
       const z = Math.max(1, Math.min(4, zoom * sc));
+      // Reading by pages, back to 100%: the same page as before the zoom, not a slice of two.
+      if (scroller.paged && zoom > 1 && z < 1.03) { unzoomPage(); return; }
       if (Math.abs(z - zoom) >= 0.02) setZoom(z < 1.03 ? 1 : z);
       // The spot grabbed at the start ends up exactly under the fingers.
       const nb = row.getBoundingClientRect();
       scroller.scrollLeft += nb.left + p0.px * zoom - cx;
       scroller.scrollTop += nb.top + p0.py * zoom - cy;
+      if (scroller.paged) { clampPage(); fitMask(); }
     },
   };
   cleanup.push(bindReaderPen(scroller, {
@@ -5591,7 +5681,9 @@ function bindReaderPen(scroller, api) {
   // for pinch, taps, swipes and the hold that selects text. Reading by pages
   // has no scrolling, so there the finger is handled entirely by the app.
   let tt = null, drawId = null;
-  const zoomedIn = () => scroller.scrollWidth > scroller.clientWidth + 2;
+  // Zoomed by a pinch (not a wide picture or table that sticks out of the page: those used
+  // to make reading by pages act as if zoomed, so swipes no longer turned the page).
+  const zoomedIn = () => (Read.zoom || 1) > 1.01;
   const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1;
   let pinchTail = false; // fingers left down after a pinch: they don't scroll
   scroller.addEventListener('touchstart', (e) => {
@@ -5667,7 +5759,7 @@ function bindReaderPen(scroller, api) {
     let last = performance.now();
     const step = (t) => {
       const dt = Math.min(32, t - last); last = t;
-      scroller.scrollLeft -= vx * dt; scroller.scrollTop -= vy * dt;
+      scroller.scrollLeft -= vx * dt; scroller.scrollTop -= vy * dt; scroller.pageClamp?.();
       // iPad-like glide after a flick.
       vx *= Math.pow(0.997, dt); vy *= Math.pow(0.997, dt);
       if (Math.abs(vx) + Math.abs(vy) > 0.02 && mode !== 'pan') requestAnimationFrame(step);
@@ -5780,6 +5872,7 @@ function bindReaderPen(scroller, api) {
       if (!scroller.paged || !zoomedIn()) return; // iPadOS scrolls; pages turn, they don't slide
       scroller.scrollLeft = pan.l - (e.clientX - pan.x);
       scroller.scrollTop = pan.t - (e.clientY - pan.y);
+      scroller.pageClamp?.();
       return;
     }
     if (mode === 'clip') {
@@ -5818,7 +5911,7 @@ function bindReaderPen(scroller, api) {
     if (t?.closest?.('a, mark, button, .para-sym, .symbol, input, textarea, select')) return;
     if (api.noteAt?.(e.clientX, e.clientY)) return;
     // Reading by pages, like a Kindle: a tap on the left or right third turns the page.
-    const r = scroller.getBoundingClientRect(), zone = scroller.paged && !zoomedIn() ? r.width * 0.3 : edgeZone(r);
+    const r = scroller.getBoundingClientRect(), zone = scroller.paged ? r.width * (zoomedIn() ? 0.15 : 0.3) : edgeZone(r);
     // The tool bar may sit on the edge: the strip starts beside it, not under it.
     let L = r.left, R = r.right;
     const bar = document.body.classList.contains('immersive') ? null : document.querySelector('.pane .read-tools')?.getBoundingClientRect();
@@ -9624,7 +9717,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 121;
+const APP_VERSION = 122;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
