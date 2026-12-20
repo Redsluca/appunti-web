@@ -2598,7 +2598,6 @@ async function PdfEngine(book, blob, pane) {
           if (onlyMine && !m) continue;
           const c = el('canvas', { class: 'pg-thumb', 'data-i': String(p.i), style: { aspectRatio: `${p.w} / ${p.h}` } });
           const tags = el('div', { class: 'pg-marks' });
-          if (m?.notes) tags.append(el('span', { class: 'pg-mark note', title: 'Note', text: String(m.notes) }));
           if (m?.ink) tags.append(el('span', { class: 'pg-mark ink', title: 'Scritto a mano', html: icon('pen') }));
           grid.append(el('button', { type: 'button', class: 'pg-tile' + (p.i === current ? ' here' : '') + (m ? ' marked' : ''), 'aria-label': `Pagina ${p.i + 1}` + (m ? ', con appunti' : ''), onclick: () => { close(); Back.mark(); scrollToPage(p.i); } },
             c, tags, el('span', { class: 'pg-num', text: String(p.i + 1) })));
@@ -2757,7 +2756,6 @@ async function FlowEngine(book, blob, pane) {
     show(i).then(() => toast(src.chapters[i]?.title || `Sezione ${i + 1}`));
   };
   select.addEventListener('change', () => { Back.mark(); show(+select.value); });
-  const ovBtn = ibtn('list', 'Panoramica del capitolo', () => showOverview(true));
   // All the chapters as tiles, with how many notes and whether you wrote by hand in each.
   const gridBtn = ibtn('grid', 'Capitoli e appunti', () => modal((box, close) => {
     box.classList.add('nav-modal', 'wide-modal');
@@ -2769,7 +2767,6 @@ async function FlowEngine(book, blob, pane) {
       let m = null;
       src.chapters.forEach((x, j) => { const mm = groupOf(j) === i && marks.get(j); if (mm) { m ||= { notes: 0, ink: false }; m.notes += mm.notes || 0; m.ink ||= !!mm.ink; } });
       const tags = el('div', { class: 'pg-marks' });
-      if (m?.notes) tags.append(el('span', { class: 'pg-mark note', title: 'Note', text: String(m.notes) }));
       if (m?.ink) tags.append(el('span', { class: 'pg-mark ink', title: 'Scritto a mano', html: icon('pen') }));
       grid.append(el('button', { type: 'button', class: 'pg-tile' + (i === groupOf(index) ? ' here' : '') + (m ? ' marked' : ''), 'aria-label': (c.title || `Sezione ${i + 1}`) + (m ? ', con appunti' : ''), onclick: () => { close(); Back.mark(); show(i); } },
         el('div', { class: 'chap-card' }, el('span', { class: 'chap-n', text: String(gi + 1) }), el('span', { class: 'chap-t', text: c.title || `Sezione ${i + 1}` })), tags));
@@ -2919,52 +2916,6 @@ async function FlowEngine(book, blob, pane) {
   const sro = new ResizeObserver(debounce(() => { if (scroller.paged) { alignTop(); fitMask(); } }, 150));
   sro.observe(scroller); cleanup.push(() => sro.disconnect());
 
-  // ---- Overview before reading (priming) ----
-  // The first time a chapter opens, a card lists its headings and asks 2-3 questions
-  // "what do I expect to find out?". They become Questions and land on the canvas.
-  const seenKey = 'appunti-seen-' + book.id;
-  const seen = () => { try { return new Set(JSON.parse(localStorage.getItem(seenKey)) || []); } catch { return new Set(); } };
-  const markSeen = (i) => { const s2 = seen(); s2.add(i); try { localStorage.setItem(seenKey, JSON.stringify([...s2])); } catch {} };
-  let ovEl = null;
-  // Open the first time; afterwards it waits folded at the top of the chapter
-  // (a thin bar: tap to unfold). The x removes it until the chapter is reopened.
-  function showOverview(force) {
-    ovEl?.remove(); ovEl = null;
-    if (index < 0) return;
-    if (!force && article.textContent.trim().length < 1500) return;
-    const folded = !force && seen().has(index);
-    markSeen(index);
-    const title = src.chapters[index]?.title || `Sezione ${index + 1}`;
-    const heads = [...article.querySelectorAll('h1, h2, h3, h4')].map((h) => ({ t: h.textContent.trim(), d: +h.tagName[1] })).filter((h) => h.t && h.t.length < 140).slice(0, 25);
-    const words = article.textContent.trim().split(/\s+/).length;
-    const ta = el('textarea', { rows: '2', placeholder: 'Cosa mi aspetto di scoprire? Una domanda per riga' });
-    const fold = () => { ovEl?.classList.add('folded'); requestAnimationFrame(() => S.engine?.relayout?.()); };
-    const close = () => { ovEl?.remove(); ovEl = null; requestAnimationFrame(() => S.engine?.relayout?.()); };
-    const head = el('div', { class: 'ov-head', role: 'button', tabindex: '0', 'aria-label': 'Apri o chiudi la panoramica' },
-      el('span', { class: 'ov-chev', 'aria-hidden': 'true', text: '›' }),
-      el('strong', { text: 'Panoramica' }), el('span', { class: 'small', text: `${Math.max(1, Math.round(words / 230))} min` }),
-      el('div', { class: 'spacer' }),
-      ibtn('close', 'Togli la panoramica', (e) => { e.stopPropagation(); close(); }, { cls: 'ov-x' }));
-    head.addEventListener('click', () => { ovEl?.classList.toggle('folded'); requestAnimationFrame(() => S.engine?.relayout?.()); });
-    ovEl = el('section', { class: 'overview' + (folded ? ' folded' : ''), 'aria-label': 'Panoramica del capitolo: ' + title },
-      head,
-      heads.length ? el('ul', { class: 'ov-heads' }, ...heads.map((h) => el('li', { text: h.t, style: { marginLeft: Math.max(0, h.d - 2) * 14 + 'px' } }))) : null,
-      ta,
-      el('div', { class: 'foot' },
-        el('button', { class: 'btn ghost', type: 'button', onclick: fold }, 'Abbassa'),
-        el('button', { class: 'btn primary', type: 'button', onclick: () => {
-          const qs = ta.value.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 8);
-          for (const q of qs) {
-            const n = Store.put({ id: 'n' + uid().replace(/-/g, '').slice(0, 16), type: 'note', bookId: book.id, quote: '', comment: q.endsWith('?') ? q : q + '?', color: 'yellow', q: true, pos: index, label: title, rects: null, occ: null, created: now() });
-            Canvas.autoPlace(n);
-          }
-          ta.value = ''; fold();
-          if (qs.length) toast(qs.length === 1 ? 'Domanda salvata' : `${qs.length} domande salvate`);
-        } }, 'Salva')));
-    zoomBox.before(ovEl);
-    if (!folded) scroller.scrollTop = 0;
-  }
-
   let index = -1;
   let cached = null;
   // Where you were in each chapter (kept for this book across reloads).
@@ -2999,8 +2950,6 @@ async function FlowEngine(book, blob, pane) {
         // changed by mistake costs nothing.
         const back = !note && !frag && chapPos.get(i);
         scroller.scrollTop = back || 0;
-        // The chapter overview (questions before reading) is off for now, at Luca's request.
-        ovEl?.remove(); ovEl = null;
         const b = Store.get(book.id);
         if (b && b.lastPos !== i) { b.lastPos = i; Store.put(b, { silent: true }); }
       }
@@ -9675,7 +9624,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 120;
+const APP_VERSION = 121;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
