@@ -1,3 +1,8 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Appunti</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -245,7 +250,9 @@ html:not([data-style]) body.reading .side .note, [data-style="classico"] body.re
 .g-pic { background: var(--sheet); border-radius: 10px; }
 .g-anim { display: block; width: 100%; height: auto; }
 [data-style="giardino"] .g-card { border: 0; border-radius: 18px; box-shadow: 0 4px 0 #f0dfc8; }
-html, body { height: 100%; }
+html, body { height: 100%; margin: 0; }
+img { max-width: 100%; }
+[hidden]:not([hidden="until-found"]) { display: none !important; }
 body {
   background: var(--paper); color: var(--ink); font-family: var(--font-ui); font-size: 15px;
   overflow: hidden; -webkit-tap-highlight-color: transparent;
@@ -337,6 +344,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* iPadOS must 
 mark.hl.wd { background: transparent; color: var(--word, #2f5fd0); text-decoration: underline dotted 2px; text-decoration-color: currentColor; text-underline-offset: 3px; }
 .hl-layer .wd { position: absolute; background: rgba(47, 95, 208, .16); border-bottom: 2px solid #2f5fd0; mix-blend-mode: multiply; }
 .segs { display: flex; gap: 2px; padding: 3px; background: var(--line); border-radius: 10px; }
+.segs > .small { align-self: center; padding: 0 4px 0 10px; }
 .seg { border: 0; background: transparent; padding: 6px 12px; border-radius: 8px; font: inherit; font-size: 14px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
 .seg.on { background: var(--sheet); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
 .seg .n { font-size: 12px; color: var(--muted); }
@@ -427,7 +435,7 @@ blockquote.cloze { line-height: 1.9; }
 .set-sw { display: flex; gap: 8px; flex-wrap: wrap; }
 .back-pill { position: fixed; z-index: 60; left: 50%; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 8px 14px 8px 10px; border: 0; border-radius: 999px; background: var(--ink); color: var(--sheet); font: inherit; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.25); cursor: pointer; animation: pp-in .18s ease-out; }
 .back-pill svg { width: 18px; height: 18px; }
-.zoom-badge { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 7; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--sheet); color: var(--ink); font: inherit; font-size: 13px; box-shadow: 0 2px 8px rgba(0,0,0,.12); cursor: pointer; }
+.zoom-badge { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 7; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--sheet); color: var(--ink); font: inherit; font-size: 13px; box-shadow: 0 2px 8px rgba(0,0,0,.12); cursor: pointer; }
 .pdf-page { position: relative; background: #fff; box-shadow: var(--page-shadow); }
 .pdf-page canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pdf-page .hl-layer { position: absolute; inset: 0; z-index: 1; pointer-events: none; mix-blend-mode: multiply; }
@@ -622,7 +630,7 @@ mark.hl { color: inherit; border-radius: 2px; cursor: pointer; padding: 0; }
 body.reading .app { position: relative; }
 body.reading .app > .bar { position: absolute; top: 0; left: 0; right: 0; z-index: 25; padding-top: calc(6px + env(safe-area-inset-top, 0px)); box-shadow: 0 2px 12px rgba(0,0,0,.08); transition: transform .22s ease, opacity .22s ease; }
 /* The chapter controls float under the top bar, away from the bottom edge (iPadOS's home gesture lives there). */
-body.reading .pane > .chapbar { position: absolute; top: calc(52px + env(safe-area-inset-top, 0px)); left: 0; right: 0; bottom: auto; width: auto; transform: none; z-index: 7; justify-content: center; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 2px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); box-shadow: 0 6px 14px -10px rgba(0,0,0,.25); transition: transform .22s ease, opacity .22s ease; }
+body.reading .pane > .chapbar { position: absolute; top: calc(64px + env(safe-area-inset-top, 0px)); left: 0; right: 0; bottom: auto; width: auto; transform: none; z-index: 7; justify-content: center; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 2px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); box-shadow: 0 6px 14px -10px rgba(0,0,0,.25); transition: transform .22s ease, opacity .22s ease; }
 body.reading .pane > .chapbar select { max-width: 560px; }
 /* With the chapter bar, the top bar and the chapter bar form one solid band from edge to edge. */
 body.reading .app > .bar, body.reading .pane > .chapbar { background: var(--band, var(--sheet)); }
@@ -633,16 +641,19 @@ body.reading .app:has(.pane > .chapbar) > .bar { box-shadow: none; border-bottom
 body.reading .page-badge, body.reading .zoom-badge, body.reading .read-tools { transition: opacity .22s ease; }
 body.reading .pane:has(.chapbar) .read-tools { top: 50%; max-height: calc(100% - 16px); }
 body.immersive .app > .bar { transform: translateY(-100%); opacity: 0; pointer-events: none; }
-body.immersive .pane > .chapbar { transform: translateY(calc(-100% - 60px - env(safe-area-inset-top, 0px))); opacity: 0; pointer-events: none; }
+body.immersive .pane > .chapbar { transform: translateY(calc(-100% - 72px - env(safe-area-inset-top, 0px))); opacity: 0; pointer-events: none; }
 body.immersive .page-badge, body.immersive .read-tools { opacity: 0; pointer-events: none; }
 /* The zoom stays reachable with the bars hidden: a tap goes back to 100%. */
 body.immersive .zoom-badge { opacity: .75; }
+/* With the bars shown it sits under them, or the top bar would cover it. */
+body.reading:is(:not(.immersive), .top-peek) .zoom-badge { top: calc(76px + env(safe-area-inset-top, 0px)); }
+body.reading:is(:not(.immersive), .top-peek) .pane:has(> .chapbar) .zoom-badge { top: calc(122px + env(safe-area-inset-top, 0px)); }
 .epub-pages { pointer-events: none; left: 50%; right: auto; transform: translateX(-50%); white-space: nowrap; }
 body.immersive .epub-pages { opacity: .7; }
 /* Room for the top band (bar + chapters), so the chapter title is never under it. */
 body.reading .flow { padding-top: calc(112px + env(safe-area-inset-top, 0px)); }
 /* The side panel starts below the floating top bar (beside the page, not under it) */
-body.reading .reader > .side { padding-top: calc(53px + env(safe-area-inset-top, 0px)); }
+body.reading .reader > .side { padding-top: calc(65px + env(safe-area-inset-top, 0px)); }
 @media (orientation: portrait) and (min-width: 600px) { body.reading .reader > .side { padding-top: 0; } }
 body.reading .scroller > .overview { margin-top: 64px; }
 body.reading .overview + .flow-zoom .flow { padding-top: 24px; }
@@ -717,6 +728,8 @@ body.immersive.top-peek .pane > .chapbar { transform: none; opacity: 1; pointer-
 .modal textarea { width: 100%; min-height: 150px; resize: vertical; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); line-height: 1.5; }
 .modal .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .modal .foot { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+/* A tall sheet scrolls under its buttons: Salva is always in sight. */
+.wide-modal > .foot { position: sticky; bottom: -18px; z-index: 3; margin: -8px 0 -18px; padding: 8px 0 18px; background: var(--sheet); }
 .modal label { font-size: 13px; color: var(--muted); font-weight: 600; }
 .modal input[type=text], .modal input[type=url] { width: 100%; height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
 .swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; }
@@ -729,6 +742,7 @@ body.immersive.top-peek .pane > .chapbar { transform: none; opacity: 1; pointer-
 /* The explanations under menu items and settings show only with the Pencil held over them
    (or a mouse pointer), so the lists stay short. */
 .menu button.pen-hover small, .set-row.pen-hover .set-l .small { display: block; }
+.menu button small.show { display: block; }
 @media (hover: hover) and (pointer: fine) { .menu button:hover small, .set-row:hover .set-l .small { display: block; } }
 .set-row .set-l .small { display: none; }
 .menu .sep { height: 1px; background: var(--line); margin: 4px 0; }
@@ -1349,7 +1363,7 @@ function popMenu(anchor, items) {
   for (const it of items) {
     if (it === 'sep') { m.append(el('div', { class: 'sep' })); continue; }
     const b = el('button', { type: 'button', role: 'menuitem', onclick: () => { m.remove(); it.onClick(); } }, it.label);
-    if (it.sub) b.append(el('small', { text: it.sub }));
+    if (it.sub) b.append(el('small', { class: it.show ? 'show' : null, text: it.sub })); // show: it tells the items apart, not just explains
     m.append(b);
   }
   document.body.append(m);
@@ -1508,6 +1522,7 @@ const Kbd = {
     this.on = forced === '1' || (forced !== '0' && !!window.appuntiNative);
     if (!this.on) return;
     document.documentElement.classList.add('own-kbd');
+    for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, () => this.stopErase(), true);
     document.addEventListener('focusin', (e) => { if (this.isField(e.target)) this.show(e.target); }, true);
     // A tap anywhere else (not on a field, not on the keyboard) closes it, like the system one.
     // On a button the keyboard closes only after its click: closing at once moves the window
@@ -1534,6 +1549,7 @@ const Kbd = {
   show(field) {
     this.field = field;
     if (!this.el) this.build();
+    this.layer = field.inputMode === 'numeric' ? '123' : 'abc';
     this.shift = !field.value; // a capital letter to start, like the system keyboard
     this.render();
     this.el.hidden = false;
@@ -1541,7 +1557,11 @@ const Kbd = {
     document.documentElement.classList.add('kbd-up');
     if (field.tagName === 'INPUT') requestAnimationFrame(() => field.scrollIntoView?.({ block: 'nearest' }));
   },
+  // Emptying the field redraws the keys, so the ⌫ that was pressed never hears the finger lift:
+  // the whole window listens, or it would go on erasing everything typed after.
+  stopErase() { clearTimeout(this._held); clearInterval(this._rep); },
   hide() {
+    this.stopErase();
     if (!this.el || this.el.hidden) return;
     this.el.hidden = true; this.field = null;
     document.documentElement.classList.remove('kbd-up');
@@ -1589,14 +1609,14 @@ const Kbd = {
     }))));
   },
   bindKey(b, k) {
-    let rep = 0, held = 0, pop = null, pick = -1;
+    let held = 0, pop = null, pick = -1;
     const alts = !(k in { SHIFT: 1, BS: 1, SPACE: 1, ENTER: 1, HIDE: 1, NUM: 1, ABC: 1, SYM: 1 }) && this.ALT[k.toLowerCase()];
     const caseOf = (c) => (this.shift || this.caps) ? c.toUpperCase() : c;
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       try { b.setPointerCapture(e.pointerId); } catch {}
       b.classList.add('down');
-      if (k === 'BS') { this.press(k); held = setTimeout(() => { rep = setInterval(() => this.press(k), 70); }, 420); }
+      if (k === 'BS') { this.stopErase(); this.press(k); this._held = setTimeout(() => { this._rep = setInterval(() => this.press(k), 70); }, 420); }
       else if (k === 'SHIFT') { const t = performance.now(); if (t - (this._shiftT || 0) < 320) { this.caps = true; this.shift = false; } else { this.caps = false; this.shift = !this.shift; } this._shiftT = t; this.render(); }
       else if (alts) held = setTimeout(() => {
         const chars = [k, ...alts].map(caseOf);
@@ -1618,7 +1638,7 @@ const Kbd = {
     });
     const up = (e) => {
       if (!b.classList.contains('down')) return;
-      b.classList.remove('down'); clearTimeout(held); clearInterval(rep);
+      b.classList.remove('down'); clearTimeout(held);
       if (pop) { const c = pop._chars[pick]; pop.remove(); pop = null; if (e.type === 'pointerup' && c) this.typeChar(c); return; }
       if (e.type === 'pointerup' && k !== 'BS' && k !== 'SHIFT') this.press(k);
     };
@@ -2539,7 +2559,7 @@ async function PdfEngine(book, blob, pane) {
     const toc = await loadOutline();
     modal((box, close) => {
       box.classList.add('nav-modal', 'wide-modal');
-      const inp = el('input', { type: 'number', min: '1', max: String(pages.length), inputmode: 'numeric', value: String(current + 1), 'aria-label': 'Numero di pagina' });
+      const inp = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', value: String(current + 1), 'aria-label': 'Numero di pagina', onfocus: () => setTimeout(() => inp.select()) }); // what you type replaces the page shown
       const go = () => { const n = parseInt(inp.value, 10); if (n >= 1 && n <= pages.length) { close(); Back.mark(); scrollToPage(n - 1); } else toast(`Scegli una pagina tra 1 e ${pages.length}`); };
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
       box.append(el('div', { class: 'row goto' }, el('span', { text: 'Pagina' }), inp, el('span', { class: 'small', text: `di ${pages.length}` }), el('button', { class: 'btn primary', type: 'button', onclick: go }, 'Vai')));
@@ -3382,7 +3402,6 @@ const Notebook = {
     this.page = Store.put(p, { silent: true });
   },
   snapshot() {
-    Read.undo.push({ kind: 'nb', book: this.book?.id }); // the one Annulla button undoes this too
     this.undo.push(JSON.stringify({ s: this.strokes, i: this.items }));
     if (this.undo.length > 60) this.undo.shift();
     this.redo = [];
@@ -3663,7 +3682,7 @@ const Notebook = {
       this.items.push({ id: 'i' + uid().slice(0, 8), kind: 'link', text, url, x: p.x, y: p.y, w: 640 });
       this.renderItems(); this.markDirty();
     };
-    const items = linkTargets().map((t) => ({ label: t.label, sub: t.sub, onClick: () => add(t.text, t.url) }));
+    const items = linkTargets().map((t) => ({ label: t.label, sub: t.sub, show: true, onClick: () => add(t.text, t.url) }));
     items.push('sep', { label: 'Link a un sito web…', onClick: () => this.textEditor({ id: 'i' + uid().slice(0, 8), kind: 'link', text: '', url: 'https://', x: p.x, y: p.y, w: 640 }, true) });
     popMenu(anchor, items);
   },
@@ -5433,7 +5452,7 @@ function applyTool(patch) {
   Object.assign(Read, patch);
   try { localStorage.setItem('appunti-tool', Read.tool); localStorage.setItem('appunti-hlc', Read.color); localStorage.setItem('appunti-penc', Read.pen); localStorage.setItem('appunti-size', Read.size); localStorage.setItem('appunti-erase', Read.eraseWhole ? 'whole' : 'part'); localStorage.setItem('appunti-scribble', Read.scribble === false ? 'off' : 'on'); } catch {}
   document.querySelector('.pane .read-tools')?.replaceWith(readerToolbar());
-  document.querySelector('.cv-view .read-tools')?.replaceWith(readerToolbar({ canvas: true }));
+  for (const x of document.querySelectorAll('.cv-view .read-tools, .sheet-view .read-tools')) x.replaceWith(readerToolbar({ canvas: true }));
 }
 /** A round palette around the Pencil tip, like Concepts: the tools on an inner ring, the
  *  colours on an outer arc. The Pencil (hovering or touching) or a finger picks. */
@@ -6047,7 +6066,7 @@ function bindReaderPen(scroller, api) {
     }
     const n = api.noteAt?.(cx, cy);
     if (n && n.quote && !erased.notes.some((x) => x.id === n.id)) {
-      if (n.comment) { if (!warned) { warned = true; toast('Questa evidenziazione ha una nota: aprila per eliminarla.'); } return; }
+      if (n.comment || n.sketch?.length) { if (!warned) { warned = true; toast('Questa evidenziazione ha una nota: aprila per eliminarla.'); } return; }
       erased.notes.push(JSON.parse(JSON.stringify(n)));
       S.engine?.removeHighlight(n.id); Store.remove(n.id);
     }
@@ -6059,13 +6078,27 @@ function bindReaderPen(scroller, api) {
 Read.undo.push = function (...a) { Read.redo.length = 0; return Array.prototype.push.apply(this, a); };
 const pushUndo = (a) => Array.prototype.push.call(Read.undo, a);
 
+/** The last action done where you are now: on the canvas only canvas steps, in the book only the
+ *  book's, so undoing never changes something that isn't on the screen. */
+function takeAction(list) {
+  const here = Canvas.root ? (a) => a.kind === 'cv' && a.book === Canvas.book?.id : (a) => a.kind !== 'cv';
+  for (let i = list.length - 1; i >= 0; i--) if (here(list[i])) return list.splice(i, 1)[0];
+  return null;
+}
+/** A sheet opened from the canvas keeps its own steps. */
+const sheetOpen = () => !!document.querySelector('.sheet-view');
+/** The page is drawn anew when a book opens: its old steps point to handwriting that is gone. */
+function forgetBookUndo() {
+  for (const list of [Read.undo, Read.redo]) for (let i = list.length - 1; i >= 0; i--) if (list[i].kind !== 'cv') list.splice(i, 1);
+}
+
 function undoReading() {
-  const a = Read.undo.pop();
+  if (sheetOpen()) { if (Notebook.undo.length) Notebook.doUndo(); else toast('Niente da annullare'); return; }
+  const a = takeAction(Read.undo);
   if (!a) { toast('Niente da annullare'); return; }
   if (a.kind === 'ink') a.ink.remove(a.s);
   else if (a.kind === 'cv') { a.after = Canvas.state(); Canvas.restore(a); }
   else if (a.kind === 'unsym') { a.rec = Store.get(a.id); Store.remove(a.id); a.ink.restore(a.list); }
-  else if (a.kind === 'nb') { if (Notebook.els && Notebook.book?.id === a.book) Notebook.doUndo(); }
   else if (a.kind === 'note') { a.rec = Store.get(a.id); S.engine?.removeHighlight(a.id); Store.remove(a.id); }
   else if (a.kind === 'erase') {
     for (const x of a.inks) { if (x.added?.length) x.ink.removeMany(x.added); x.ink.restore(x.list); }
@@ -6075,12 +6108,12 @@ function undoReading() {
 }
 
 function redoReading() {
-  const a = Read.redo.pop();
+  if (sheetOpen()) { if (Notebook.redo.length) Notebook.doRedo(); else toast('Niente da ripetere'); return; }
+  const a = takeAction(Read.redo);
   if (!a) { toast('Niente da ripetere'); return; }
   if (a.kind === 'ink') a.ink.restore([a.s]);
   else if (a.kind === 'cv') Canvas.restore({ ...a, ...a.after });
   else if (a.kind === 'unsym') { a.ink.removeMany(a.list); if (a.rec) Store.put(a.rec); }
-  else if (a.kind === 'nb') { if (Notebook.els && Notebook.book?.id === a.book) Notebook.doRedo(); }
   else if (a.kind === 'note') { if (a.rec) Store.put(a.rec); }
   else if (a.kind === 'erase') {
     for (const x of a.inks) { x.ink.removeMany(x.list); if (x.added?.length) x.ink.restore(x.added); }
@@ -6364,7 +6397,7 @@ function readerToolbar(opts = {}) {
   const sync = () => {
     S.engine?.scroller?.classList.add('penmode');
     const lassoHere = !!opts.canvas;
-    if (Read.tool === 'lasso' && !lassoHere && !opts.canvas) Read.tool = 'pen';
+    if (Read.tool === 'lasso' && !lassoHere && !opts.canvas && !Canvas.root) Read.tool = 'pen';
     const clipHere = !opts.canvas && S.book?.format === 'pdf';
     if (Read.tool === 'clip' && !clipHere) Read.tool = 'pen';
     // Compact, Concepts-like: the tools, one round button with the current color and
@@ -7456,14 +7489,14 @@ const Canvas = {
   linkMenu(anchor) {
     const notes = notesOf(this.book.id), on = new Set(this.items.map((it) => it.noteId));
     const fresh = notes.filter((n) => n.mark && !on.has(n.id)), placed = notes.filter((n) => n.mark && on.has(n.id)), other = notes.filter((n) => !n.mark && !on.has(n.id));
-    const item = (n, mark = '') => ({ label: mark + n.label + (n.mark ? ' · simbolo' : ''), sub: (n.comment || n.quote || '').slice(0, 60), onClick: () => this.addCard(n) });
+    const item = (n, mark = '') => ({ label: mark + n.label + (n.mark ? ' · simbolo' : ''), sub: (n.comment || n.quote || (n.sketch?.length ? 'Nota scritta a mano' : '')).slice(0, 60), show: true, onClick: () => this.addCard(n) });
     const items = [];
     if (fresh.length > 1) items.push({ label: `Richiama tutti i simboli nuovi (${fresh.length})`, onClick: () => this.addCards(fresh) });
     items.push(...fresh.map((n) => item(n)));
     if (items.length && other.length) items.push('sep');
     items.push(...other.map((n) => item(n)));
     if (placed.length) { if (items.length) items.push('sep'); items.push(...placed.map((n) => item(n, '✓ '))); }
-    if (!items.length) { toast('Non ci sono ancora note: fai un segno e giraci intorno due volte per creare un simbolo.'); return; }
+    if (!items.length) { toast('Non ci sono ancora note: fai un segno, cerchialo e tieni ferma la Pencil per creare un simbolo.'); return; }
     popMenu(anchor, items);
   },
   /** Several cards at once, in a column at the middle of the view. */
@@ -7477,8 +7510,10 @@ const Canvas = {
   addCard(n) {
     const r = this.els.stage.getBoundingClientRect();
     const [x, y] = this.toWorld(r.left + r.width / 2 - 90, r.top + r.height / 2 - 40);
+    let k = 0; // a card already there: this one goes below, not on top of it
+    while (this.items.some((it) => Math.abs(it.x - x) < 20 && Math.abs(it.y - (y + k * 84)) < 40)) k++;
     this.snapshot();
-    this.items.push({ id: 'c' + uid().slice(0, 8), noteId: n.id, x: Math.round(x), y: Math.round(y) });
+    this.items.push({ id: 'c' + uid().slice(0, 8), noteId: n.id, x: Math.round(x), y: Math.round(y + k * 84) });
     this.renderItems(); this.markDirty();
   },
   // ---- lasso: select strokes and cards, then move, scale, turn, duplicate, recolour ----
@@ -8262,12 +8297,14 @@ function fcDays(d) {
   if (d < 365) { const m = d / 30; return `${m < 10 ? m.toFixed(1).replace('.0', '').replace('.', ',') : Math.round(m)} ${m < 1.05 ? 'mese' : 'mesi'}`; }
   const y = d / 365; return `${y.toFixed(1).replace('.0', '').replace('.', ',')} ${y < 1.05 ? 'anno' : 'anni'}`;
 }
-function fcLog(deckId, c, g, ms, t = now()) {
+/** free: a "Ripassa tutto" answer. It counts as study, not as one of the day's new or due cards. */
+function fcLog(deckId, c, g, ms, t = now(), free = false) {
   const id = 'fcd-' + dayKey(t);
   const r = Store.get(id) || { id, type: 'fcday', day: dayKey(t), n: 0, g: [0, 0, 0, 0], newN: 0, rev: 0, revOk: 0, ms: 0, decks: {} };
   const d = (r.decks[deckId] ||= { n: 0, newN: 0, rev: 0, revOk: 0, ms: 0 });
   for (const x of [r, d]) {
     x.n++; x.ms += ms;
+    if (free) continue;
     if (c.state === 'new') x.newN++;
     if (c.state === 'review') { x.rev++; if (g > 1) x.revOk++; }
   }
@@ -8347,7 +8384,7 @@ function fcDecksView(main) {
   if (!decks.length) {
     main.append(el('section', { class: 'fc-empty' },
       el('div', { class: 'fc-empty-art', html: fcArt('cards') }),
-      el('p', { text: 'Crea un mazzo e scrivi le carte, oppure metti il tag «domande» a una nota di un libro.' }),
+      el('p', { text: 'Crea un mazzo e scrivi le carte, oppure aggiungi una domanda dalle Note di un libro.' }),
       el('div', { class: 'row' },
         el('button', { class: 'btn primary', type: 'button', onclick: () => fcNewDeck() }, 'Nuovo mazzo'),
         el('button', { class: 'btn ghost', type: 'button', onclick: () => fcGuide() }, 'Come funziona'))));
@@ -8631,7 +8668,7 @@ function fcStudy({ deckIds, cram = false }) {
   const stats = { n: 0, ok: 0, g: [0, 0, 0, 0], start: t0 };
   const total0 = main.length + learn.length;
   const undo = [];
-  let item = null, shownAt = 0, flipped = false;
+  let item = null, shownAt = 0, flipped = false, nextT = 0;
 
   const view = el('div', { class: 'fc-review', role: 'dialog', 'aria-label': 'Studio' });
   const counts = el('div', { class: 'fc-counts' });
@@ -8700,7 +8737,7 @@ function fcStudy({ deckIds, cram = false }) {
     undo.push({ item, main: [...main], learn: [...learn], cardRec: Store.get(c.id) ? JSON.stringify(Store.get(c.id)) : null, day: Store.get(dayId) ? JSON.stringify(Store.get(dayId)) : null, dayId, stats: JSON.stringify(stats) });
     if (undo.length > 30) undo.shift();
     stats.n++; stats.g[g - 1]++; if (g > 1) stats.ok++;
-    fcLog(item.deckId, c, g, ms, t);
+    fcLog(item.deckId, c, g, ms, t, cram);
     if (cram) { if (g === 1) main.push(item); }
     else {
       const n = fcNext(c, g, t);
@@ -8710,11 +8747,13 @@ function fcStudy({ deckIds, cram = false }) {
     const wrap = stage.querySelector('.fc-card-wrap');
     if (wrap) { wrap.classList.remove('enter'); wrap.classList.add('leave', 'g' + g); }
     item = null;
-    setTimeout(showCard, 170);
+    undoBtn.disabled = false;
+    nextT = setTimeout(showCard, 170);
   };
   const doUndo = () => {
     const u = undo.pop();
     if (!u) return;
+    clearTimeout(nextT); // undone before the next card came in: that one stays in the pile
     const c = u.item.card;
     if (u.cardRec) Store.put(JSON.parse(u.cardRec), { silent: true }); else if (Store.get(c.id)) Store.remove(c.id);
     if (u.day) Store.put(JSON.parse(u.day), { silent: true }); else if (Store.get(u.dayId)) Store.remove(u.dayId);
@@ -8733,6 +8772,7 @@ function fcStudy({ deckIds, cram = false }) {
   let done = false;
   function finish(early) {
     if (done) return;
+    clearTimeout(nextT);
     if (early || !stats.n) { done = true; close(); return; }
     done = true;
     const mins = Math.max(1, Math.round((now() - stats.start) / MIN));
@@ -8938,7 +8978,7 @@ function fcGuide() {
     ['think', 'Rispondi prima di girarla', 'Prova a ricordare la risposta, a mente o su un foglio, prima di toccare “Mostra la risposta”. È lo sforzo di ricordare che fissa la memoria, non la rilettura.'],
     ['grades', 'Quattro tasti, sii onesto', '“Di nuovo” se non la sapevi: torna tra un minuto. “Difficile” se l’hai ricordata a fatica, “Bene” se l’hai ricordata, “Facile” se era troppo facile. Sotto ogni tasto vedi quando la rivedrai.'],
     ['curve', 'Le carte si allontanano', 'Ogni volta che ricordi una carta, la rivedi più tardi: un giorno, tre, una settimana, un mese. La ripassi proprio quando stai per dimenticarla, e così resta.'],
-    ['book', 'Le domande dei libri', 'Metti il tag «domande» a una nota, o usa la scheda a buchi: la domanda diventa una carta nel mazzo del libro. Dietro trovi il passo, e puoi riaprirlo nel libro.'],
+    ['book', 'Le domande dei libri', 'Scrivi una domanda dalle Note del libro, o usa la scheda a buchi: diventa una carta nel mazzo del libro. Dietro trovi il passo, e puoi riaprirlo nel libro.'],
     ['daily', 'Un po’ ogni giorno', 'Dieci minuti al giorno valgono più di due ore la sera prima. Nelle Statistiche trovi i giorni di fila, quante ne ricordi e le carte dei prossimi giorni.'],
   ];
   let i = 0;
@@ -9456,6 +9496,11 @@ async function exportAll() {
       const c = await Store.getFile('cover-' + b.id);
       if (c) zip.file(`files/cover-${b.id}.jpg`, c);
     }
+    // The pictures cut out of PDF pages.
+    for (const n of Store.all('note', (x) => x.clip)) {
+      const c = await Store.getFile('clip-' + n.id).catch(() => null);
+      if (c) zip.file(`files/clip-${n.id}.png`, c);
+    }
     ui.step('Copia di sicurezza', 'Comprimo il file…');
     const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
     ui.close();
@@ -9563,6 +9608,7 @@ async function openBook(id, then) {
   if (blob && !book.blobs?.length) blob.arrayBuffer().then((buf) => keepOnline(id, buf));
   if (!blob) { document.querySelector('.book-splash')?.remove(); toast('Il file di questo libro non è su questo iPad. Importalo di nuovo: le note torneranno al loro posto.'); $('#filePick').click(); return; }
   S.engine?.destroy?.();
+  forgetBookUndo();
   S.view = 'reader';
   S.book = book;
   // The book always opens clean: no panel, the page fills the screen.
@@ -9688,7 +9734,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 123;
+const APP_VERSION = 124;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
@@ -10341,7 +10387,8 @@ function readwiseCSV(books) {
   const rows = [['Highlight', 'Title', 'Author', 'URL', 'Note', 'Location', 'Date']];
   const d2 = (t) => { const d = new Date(t || Date.now()), z = (x) => String(x).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
   for (const b of books) notesOf(b.id).forEach((n, i) => {
-    const hl = (n.quote || '').replace(/\s+/g, ' ').trim() || (n.q ? n.comment : '');
+    // Free notes and summaries have no quote: their own text stands in for it.
+    const hl = (n.quote || '').replace(/\s+/g, ' ').trim() || n.comment || (n.sketch?.length || n.mark ? '(nota scritta a mano)' : n.clip ? '(ritaglio)' : '');
     if (!hl) return;
     const tags = [...(n.tags || []), n.q ? 'domanda' : ''].filter(Boolean).map((t) => '.' + t.replace(/\s+/g, '_'));
     const note = [n.quote && n.comment ? n.comment : '', tags.join(' ')].filter(Boolean).join('\n');
@@ -10366,7 +10413,15 @@ const exportMd = (b) => saveOut(`${safeName(b.title)} - appunti.md`, bookMarkdow
 const exportCsv = (books, name) => saveOut(name, '﻿' + readwiseCSV(books), 'text/csv', 'CSV esportato');
 async function exportAllMd() {
   const zip = new JSZip();
-  for (const b of Store.all('book')) if (notesOf(b.id).length) zip.file(`${safeName(b.title)}.md`, bookMarkdown(b));
+  const used = new Set();
+  for (const b of Store.all('book')) {
+    if (!notesOf(b.id).length) continue;
+    // Two books can have the same title: each keeps its own file.
+    let name = safeName(b.title);
+    for (let i = 2; used.has(name.toLowerCase()); i++) name = `${safeName(b.title)} (${i})`;
+    used.add(name.toLowerCase());
+    zip.file(`${name}.md`, bookMarkdown(b));
+  }
   saveOut(`Appunti-note-${new Date().toISOString().slice(0, 10)}.zip`, await zip.generateAsync({ type: 'blob' }), 'application/zip', 'Note esportate: un file Markdown per libro');
 }
 function exportNotes(e) {
