@@ -344,6 +344,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* iPadOS must 
 mark.hl.wd { background: transparent; color: var(--word, #2f5fd0); text-decoration: underline dotted 2px; text-decoration-color: currentColor; text-underline-offset: 3px; }
 .hl-layer .wd { position: absolute; background: rgba(47, 95, 208, .16); border-bottom: 2px solid #2f5fd0; mix-blend-mode: multiply; }
 .segs { display: flex; gap: 2px; padding: 3px; background: var(--line); border-radius: 10px; }
+/* The notes of a removed book, on a page of their own. */
+.kept #kept { width: min(720px, 100%); margin: 0 auto; }
 .segs > .small { align-self: center; padding: 0 4px 0 10px; }
 .seg { border: 0; background: transparent; padding: 6px 12px; border-radius: 8px; font: inherit; font-size: 14px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
 .seg.on { background: var(--sheet); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
@@ -9035,6 +9037,8 @@ async function boot() {
   Store.on(() => {
     if (S.view === 'words') { renderWords(); return; }
     if (S.view === 'study') { if (S.studyDeck) renderDeck(S.studyDeck); else renderStudy(); return; }
+    if (S.view === 'removed') { renderRemoved(); return; }
+    if (S.view === 'kept') { if (Canvas.root) Canvas.renderItems(); else if (!Store.get(S.book?.id)?.removed) { S.book = null; renderLibrary(); } else renderNotes($('#kept')); return; }
     if (S.view === 'library') renderLibrary();
     else { if (S.panel === 'notes') renderSide(); S.engine?.refreshHighlights?.(); for (const k of PageInks) k.renderSyms(); if (Canvas.root) Canvas.renderItems(); }
   });
@@ -9046,7 +9050,7 @@ function renderLibrary() {
   Back.hide();
   S.view = 'library';
   document.body.classList.remove('reading', 'immersive');
-  const books = Store.all('book').sort((a, b) => (b.lastOpened || b.added) - (a.lastOpened || a.added));
+  const books = Store.all('book', (b) => !b.removed).sort((a, b) => (b.lastOpened || b.added) - (a.lastOpened || a.added));
 
   const search = el('input', { class: 'search', type: 'search', id: 'libsearch', placeholder: 'Cerca', value: S.query, 'aria-label': 'Cerca nella libreria' });
   search.addEventListener('input', () => { S.query = search.value; renderGrid(); });
@@ -9064,6 +9068,7 @@ function renderLibrary() {
     ]) },
     'sep',
     { label: 'Ripristina un backup', onClick: () => $('#filePick').click() },
+    ...(removedBooks().length ? ['sep', { label: 'Libri eliminati', onClick: () => renderRemoved() }] : []),
   ]));
   const bar = el('header', { class: 'bar lib-bar' + (S.query ? ' searching' : '') },
     el('h1', { text: 'Libreria' }),
@@ -9228,26 +9233,84 @@ const LibHover = (() => {
   return { hide };
 })();
 
+/** Everything written about a book: notes, handwriting, canvas, bookmarks, its flashcards. */
+function writtenFor(id) {
+  const deck = bookDeckId(id);
+  return [...Store.recs.values()].filter((r) => r.type !== 'book' && (r.bookId === id || r.deckId === deck));
+}
+const hasWriting = (id) => writtenFor(id).some((r) => (r.type === 'ink' ? r.chunks : r.type === 'canvas' ? r.chunks || r.items?.length : r.type !== 'deck'));
+
+/** Takes the book's file away. What was written stays (Luca, 21 Dec 2026): the record is only marked
+ *  `removed`, so the notes are in "Libri eliminati" and go back in place when the book is imported again. */
+async function deleteBook(b) {
+  await Store.delFile(b.id); S.localFiles.delete(b.id);
+  const blobs = b.blobs || [];
+  delete b.blobs;
+  if (hasWriting(b.id)) { b.removed = now(); Store.put(b); toast('Libro eliminato, appunti conservati'); } else { await purgeBook(b); toast('Libro eliminato'); }
+  if (blobs.length) { const assets = await assetsApi(); for (const id of blobs) await assets?.delete(id).catch(() => {}); }
+}
+/** Deletes a book's writing too, for good. */
+async function purgeBook(b) {
+  for (const r of writtenFor(b.id)) {
+    if (r.chunks) Store.saveStrokes(r.id, [], r.chunks);
+    if (r.clip) await Store.delFile('clip-' + r.id);
+    if (r.type === 'note' && Store.get(cardId(r.id))) Store.remove(cardId(r.id));
+    Store.remove(r.id);
+  }
+  await Store.delFile(b.id); await Store.delFile('cover-' + b.id);
+  S.localFiles.delete(b.id); S.localFiles.delete('cover-' + b.id);
+  Store.remove(b.id);
+}
+
 function confirmDeleteBook(b) {
+  const forGood = !!b.removed;
   modal((box, close) => {
     box.append(
-      el('h3', { text: `Eliminare “${b.title}”?` }),
-      el('p', { class: 'small', text: 'Si eliminano anche le sue note.' }),
+      el('h3', { text: forGood ? `Eliminare per sempre gli appunti di “${b.title}”?` : `Eliminare “${b.title}”?` }),
+      forGood ? el('p', { class: 'small', text: 'Note, scrittura, tela e flashcard di questo libro non si potranno recuperare.' })
+        : hasWriting(b.id) ? el('p', { class: 'small', text: 'Gli appunti restano in ⋯ › Libri eliminati. Se reimporti il libro, tornano al loro posto.' }) : null,
       el('div', { class: 'foot' },
         el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Annulla'),
         el('button', { class: 'btn primary', type: 'button', style: { background: 'var(--danger)' }, onclick: async () => {
           close();
-          for (const n of Store.all('note', (x) => x.bookId === b.id)) Store.remove(n.id);
-          for (const p of Store.all('page', (x) => x.bookId === b.id)) { Store.saveStrokes(p.id, [], p.chunks); Store.remove(p.id); }
-          await Store.delFile(b.id); await Store.delFile('cover-' + b.id);
-          if (b.blobs?.length) { const assets = await assetsApi(); for (const id of b.blobs) await assets?.delete(id).catch(() => {}); }
-          S.localFiles.delete(b.id); S.localFiles.delete('cover-' + b.id);
-          Store.remove(b.id);
-          toast('Libro eliminato');
-        } }, 'Elimina'),
+          if (forGood) { await purgeBook(b); toast('Appunti eliminati'); } else await deleteBook(b);
+        } }, forGood ? 'Elimina per sempre' : 'Elimina'),
       ),
     );
   });
+}
+
+// ---------- Libri eliminati: the notes of books that are gone ----------
+const removedBooks = () => Store.all('book', (b) => b.removed).sort((x, y) => y.removed - x.removed);
+function renderRemoved() {
+  const books = removedBooks();
+  if (!books.length) { renderLibrary(); return; }
+  Back.hide();
+  S.view = 'removed'; S.book = null;
+  document.body.classList.remove('reading', 'immersive');
+  const grid = el('div', { class: 'grid' }, ...books.map((b) => bookCard(b, notesOf(b.id).length)));
+  root.replaceChildren(
+    el('header', { class: 'bar lib-bar' }, ibtn('back', 'Libreria', () => renderLibrary()), el('h1', { text: 'Libri eliminati' }), el('div', { class: 'spacer' })),
+    el('main', { class: 'library' }, grid));
+}
+/** The notes of one removed book: the same list as the side panel, on a page of its own. */
+function renderKept(b) {
+  Back.hide();
+  S.view = 'kept'; S.book = b; S.panel = null;
+  document.body.classList.remove('reading', 'immersive');
+  const cv = Store.get('cv-' + b.id);
+  const more = ibtn('more', 'Altro', () => popMenu(more, [
+    { label: 'Reimporta il libro', onClick: () => $('#filePick').click() },
+    'sep',
+    { label: 'Elimina per sempre', onClick: () => confirmDeleteBook(b) },
+  ]));
+  root.replaceChildren(
+    el('header', { class: 'bar' }, ibtn('back', 'Libri eliminati', () => { notesQuery = ''; renderRemoved(); }), el('div', { class: 'title', text: b.title }),
+      cv && (cv.chunks || cv.items?.length) ? ibtn('canvas', 'Tela infinita', () => Canvas.open(b), { cls: 'tog-canvas' }) : null,
+      notesOf(b.id).length ? ibtn('share', 'Esporta le note', exportNotes) : null,
+      more),
+    el('main', { class: 'library kept' }, el('div', { id: 'kept' })));
+  renderNotes($('#kept'));
 }
 
 // ---------- Words to review and underlines, from every book ----------
@@ -9454,7 +9517,11 @@ async function importFile(file) {
     if (!existing) {
       title = meta.title || title; author = meta.author || author;
       Store.put({ id, type: 'book', title, author, format, added: now(), lastPos: 0, size: buf.byteLength, info: meta.info || undefined });
-    } else if (meta.info && !existing.info) { existing.info = meta.info; Store.put(existing); } else Store.emit();
+    } else if (existing.removed || (meta.info && !existing.info)) {
+      if (existing.removed) { delete existing.removed; existing.lastOpened = now(); }
+      if (meta.info) existing.info = meta.info;
+      Store.put(existing);
+    } else Store.emit();
     ui.close();
     toast(existing ? `“${title}” è di nuovo disponibile, con le sue note.` : `Aggiunto: ${title}`);
     keepOnline(id, buf);
@@ -9492,7 +9559,7 @@ async function exportAll() {
     for (const [k, b] of books.entries()) {
       ui.step('Copia di sicurezza', `Aggiungo i libri (${k + 1} di ${books.length})…`);
       const f = await Store.getFile(b.id);
-      if (f) zip.file(`files/${b.id}.${b.format}`, f); else missing++;
+      if (f) zip.file(`files/${b.id}.${b.format}`, f); else if (!b.removed) missing++;
       const c = await Store.getFile('cover-' + b.id);
       if (c) zip.file(`files/cover-${b.id}.jpg`, c);
     }
@@ -9541,6 +9608,8 @@ async function restoreBackup(file) {
       if (S.localFiles.has(id)) continue;
       await Store.putFile(id, await f.async('arraybuffer'), ext === 'jpg' ? 'cover' : ext);
       S.localFiles.add(id);
+      const b = Store.get(id);
+      if (b?.removed) { delete b.removed; Store.put(b, { silent: true }); } // the copy brings the book back
     }
     ui.close();
     Store.emit();
@@ -9600,6 +9669,7 @@ function bookSplash(book) {
 async function openBook(id, then) {
   const book = Store.get(id);
   if (!book) return;
+  if (book.removed) { renderKept(book); return; }
   document.querySelectorAll('.toast').forEach((t) => t.remove()); // "Aggiunto: …" doesn't stay over the book
   // The cover first, painted before the book's heavy opening work starts (which would keep it from showing).
   if (!then) { bookSplash(book); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); }
@@ -9734,7 +9804,7 @@ async function reloadApp() {
   if (location.hostname === 'raw.githubusercontent.com') location.replace(APP_SRC + '?t=' + Date.now());
   else location.reload();
 }
-const APP_VERSION = 124;
+const APP_VERSION = 125;
 /** Stile: the app's look (Impostazioni → Stile). Saved on this iPad. */
 const STYLES = [['classico', 'Classico'], ['giardino', 'Giardino'], ['carta', 'Carta'], ['notte', 'Notte']];
 function setStyle(id) {
@@ -9810,6 +9880,7 @@ function togglePanel(name) {
 }
 
 function renderSide() {
+  if (S.view === 'kept') { renderNotes($('#kept')); return; }
   const side = $('#side');
   if (!side) return;
   document.querySelector('.pane .read-tools')?.replaceWith(readerToolbar()); // the lasso shows only with the notebook
@@ -10093,7 +10164,8 @@ let notesQuery = ''; let notesView = 'all';
 
 function renderNotes(side) {
   const all = notesOf(S.book.id);
-  const head = el('div', { class: 'side-head' },
+  const kept = S.view === 'kept'; // a removed book: its notes only, there are no pages to go to
+  const head = kept ? null : el('div', { class: 'side-head' },
     el('h2', {}, 'Note ', el('span', { class: 'count', text: String(all.length) })),
     ibtn('plus', 'Nuova nota o domanda', (e) => popMenu(e.currentTarget, [
       { label: 'Nuova domanda', onClick: () => newFreeNote(true) },
@@ -10136,7 +10208,7 @@ function renderNotes(side) {
   if (notesTag && !bookTags.includes(notesTag)) notesTag = null;
   const tagBar = TAGS_ON && bookTags.length ? el('div', { class: 'tag-filter', role: 'toolbar', 'aria-label': 'Filtra per tag' },
     ...bookTags.map((t) => el('button', { type: 'button', class: 'tag' + (notesTag === t ? ' on' : ''), 'aria-pressed': String(notesTag === t), text: '#' + t, onclick: () => { notesTag = notesTag === t ? null : t; renderSide(); } }))) : null;
-  side.replaceChildren(...[head, bookmarkList(), seg, search, tagBar, list].filter(Boolean));
+  side.replaceChildren(...[head, kept ? null : bookmarkList(), seg, search, tagBar, list].filter(Boolean));
 }
 
 // ---------- Bookmarks ----------
@@ -10206,8 +10278,9 @@ function noteRow(n) {
     S.engine?.removeHighlight(n.id); Store.remove(n.id);
   } });
   row.append(el('div', { class: 'acts' },
-    el('button', { class: 'btn', type: 'button', text: 'Modifica', onclick: (e) => { e.stopPropagation(); if (n.mark) sketchEditor(n); else noteEditor({ ...n }); } }), del));
-  const go = () => { closeOverlayOnNarrow(); Back.mark(); S.engine?.goTo(n.pos, n); };
+    el('button', { class: 'btn', type: 'button', text: 'Modifica', onclick: (e) => { e.stopPropagation(); edit(); } }), del));
+  const edit = () => { if (n.mark) sketchEditor(n); else noteEditor({ ...n }); };
+  const go = () => { if (S.view === 'kept') { edit(); return; } closeOverlayOnNarrow(); Back.mark(); S.engine?.goTo(n.pos, n); };
   row.addEventListener('click', (e) => { if (!e.target.closest('a,button')) go(); });
   row.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   return row;
